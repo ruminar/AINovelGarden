@@ -1,16 +1,40 @@
-# Build outputs
-bin/
-obj/
+# Build & publish outputs
+[Bb]in/
+[Oo]bj/
 dist/
+packages/
+*.cache
+*.log
+*.tmp
+*.bak
+
+# Test results & coverage
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+# Visual Studio / IDE user & cache files
+.vs/
+.idea/
 *.user
 *.suo
-.vs/
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
 
-# Local portable user data & secrets
+# Windows / macOS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Local portable user data, secrets & signing material
 data/
 secrets.dat
+update-profile.json
 *.pfx
 *.p12
+*.cer
 *.key
 *.pem
 *.snk
