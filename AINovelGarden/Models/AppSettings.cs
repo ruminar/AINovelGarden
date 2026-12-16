@@ -1,0 +1,159 @@
+using System.Text.Json.Serialization;
+
+namespace AINovelGarden.Models;
+
+public enum TextAiProviderKind
+{
+    AntigravityCli,
+    GeminiApi
+}
+
+public enum ImageAiProviderKind
+{
+    AntigravityCliNanoBanana,
+    GeminiApiNanobanana,
+    OfflinePlaceholder
+}
+
+public enum NovelFontFamilyKind
+{
+    Mincho,
+    Gothic
+}
+
+public enum AppThemeMode
+{
+    Light,
+    Dark,
+    System
+}
+
+public sealed class PanelWidths
+{
+    public double? NovelExplorer { get; set; }
+    public double? EditorAiPane { get; set; }
+    public double? BibleCharactersList { get; set; }
+    public double? BibleLoreList { get; set; }
+    public double? BibleForeshadowingList { get; set; }
+    public double? IllustrationList { get; set; }
+    public double? IllustrationPreview { get; set; }
+    public double? PreviewExportPane { get; set; }
+    public double? ReferenceAssetDetails { get; set; }
+}
+
+public sealed class AppSettings
+{
+    private PanelWidths _panelWidths = new();
+
+    public PanelWidths PanelWidths
+    {
+        get => _panelWidths;
+        set => _panelWidths = value ?? new();
+    }
+
+    public int SchemaVersion { get; set; } = 1;
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public TextAiProviderKind TextAiProvider { get; set; } = TextAiProviderKind.AntigravityCli;
+
+    /// <summary>
+    /// Executable name or full path for Antigravity CLI (default: "agy", auto-detects %LOCALAPPDATA%\agy\bin\agy.exe).
+    /// </summary>
+    public string AntigravityCliExecutable { get; set; } = "agy";
+
+    /// <summary>
+    /// Optional model slug for Antigravity CLI (--model). Leave blank for CLI default.
+    /// </summary>
+    public string AntigravityCliModel { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Optional reasoning effort for Antigravity CLI (--effort: low|medium|high|xhigh|max).
+    /// </summary>
+    public string AntigravityCliEffort { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Optional extra CLI flags appended when invoking Antigravity CLI.
+    /// </summary>
+    public string AntigravityCliExtraArgs { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Optional model slug for Antigravity CLI when invoking built-in Nano Banana image generation.
+    /// </summary>
+    public string AntigravityImageCliModel { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Model name used ONLY when the user explicitly selects GeminiApi (pay-as-you-go).
+    /// </summary>
+    public string GeminiApiTextModel { get; set; } = "gemini-2.5-flash";
+
+    public int AiTimeoutSeconds { get; set; } = 240;
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public ImageAiProviderKind ImageAiProvider { get; set; } = ImageAiProviderKind.AntigravityCliNanoBanana;
+
+    /// <summary>
+    /// Nano Banana REST API model identifier used ONLY when the user explicitly selects GeminiApiNanobanana.
+    /// </summary>
+    public string NanoBananaApiModel { get; set; } = "gemini-3.1-flash-image-preview";
+
+    /// <summary>
+    /// Optional custom command template for advanced image generation workflows.
+    /// Supported placeholders: {promptFile}, {outputDir}, {outputFile}, {aspectRatio}, {refArgs}.
+    /// </summary>
+    public string NanoBananaCustomCommandTemplate { get; set; } = string.Empty;
+
+    public string DefaultNovelStyle { get; set; } = "三人称一元視点・情景描写と心理描写を大切にした自然な小説文体";
+
+    public int DefaultEpisodeWordCount { get; set; } = 3000;
+
+    public string DefaultArtStyleHint { get; set; } = "繊細な光と色彩のライトノベル・文芸挿絵風、豊かな背景描写、物語の情緒が伝わる構図";
+
+    public const double MinEditorFontSize = 10.0;
+    public const double MaxEditorFontSize = 36.0;
+    public const double DefaultEditorFontSize = 15.0;
+
+    public const double MinPreviewFontSize = 11.0;
+    public const double MaxPreviewFontSize = 36.0;
+    public const double DefaultPreviewFontSize = 17.0;
+
+    public const double MinConsultationFontSize = 10.0;
+    public const double MaxConsultationFontSize = 28.0;
+    public const double DefaultConsultationFontSize = 13.0;
+
+    private double _editorFontSize = DefaultEditorFontSize;
+    private double _previewFontSize = DefaultPreviewFontSize;
+    private double _consultationFontSize = DefaultConsultationFontSize;
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public NovelFontFamilyKind BodyFontFamily { get; set; } = NovelFontFamilyKind.Mincho;
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
+
+    public double EditorFontSize
+    {
+        get => _editorFontSize;
+        set => _editorFontSize = ClampFontSize(value, MinEditorFontSize, MaxEditorFontSize, DefaultEditorFontSize);
+    }
+
+    public double PreviewFontSize
+    {
+        get => _previewFontSize;
+        set => _previewFontSize = ClampFontSize(value, MinPreviewFontSize, MaxPreviewFontSize, DefaultPreviewFontSize);
+    }
+
+    public double ConsultationFontSize
+    {
+        get => _consultationFontSize;
+        set => _consultationFontSize = ClampFontSize(value, MinConsultationFontSize, MaxConsultationFontSize, DefaultConsultationFontSize);
+    }
+
+    public static double ClampFontSize(double value, double min, double max, double fallback) =>
+        double.IsFinite(value) ? Math.Round(Math.Clamp(value, min, max), 1) : fallback;
+
+    public bool AutoExportPreviewOnSave { get; set; } = true;
+
+    public bool PreviewVerticalWriting { get; set; }
+
+    public bool CheckUpdatesOnStartup { get; set; } = true;
+}

@@ -1,0 +1,735 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Media.Imaging;
+using AINovelGarden.Infrastructure;
+using AINovelGarden.Models;
+using AINovelGarden.Services;
+using Microsoft.Win32;
+
+namespace AINovelGarden.ViewModels;
+
+public sealed partial class MainViewModel
+{
+    private string _consistencySummary = string.Empty;
+    public string ConsistencySummary
+    {
+        get => _consistencySummary;
+        set => SetProperty(ref _consistencySummary, value);
+    }
+
+    private bool _isSendingConsultation;
+    public bool IsSendingConsultation
+    {
+        get => _isSendingConsultation;
+        private set
+        {
+            if (SetProperty(ref _isSendingConsultation, value))
+            {
+                OnPropertyChanged(nameof(CanSendConsultation));
+                RelayCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool CanSendConsultation => SelectedNovel is not null && !IsBusy && !IsSendingConsultation;
+
+    private IllustrationSlotViewModel? _selectedIllustration;
+    public IllustrationSlotViewModel? SelectedIllustration
+    {
+        get => _selectedIllustration;
+        set
+        {
+            if (SetProperty(ref _selectedIllustration, value))
+            {
+                OnPropertyChanged(nameof(HasSelectedIllustration));
+                RebuildSelectedSlotReferenceOptions();
+            }
+        }
+    }
+
+    public bool HasSelectedIllustration => SelectedIllustration is not null;
+
+    private List<NovelEpisode> GetPreviousEpisodesForCurrent()
+    {
+        if (SelectedEpisode is null) return [];
+        var currentNum = SelectedEpisode.EpisodeNumber;
+        return CurrentEpisodes
+            .Select(e => e.Model)
+            .Where(e => e.Id != SelectedEpisode.Id && e.EpisodeNumber < currentNum)
+            .OrderBy(e => e.EpisodeNumber)
+            .ToList();
+    }
+
+    private async Task DraftEpisodeWithAiAsync()
+    {
+        if (SelectedNovel is null || SelectedEpisode is null) return;
+        if (string.IsNullOrWhiteSpace(EpisodeOutlineMemo))
+        {
+            MessageBox.Show("まずは「今回の展開メモ・箇条書き指示」に書きたい場面や流れを入力してください。", "AI小説執筆", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(EpisodeBodyText))
+        {
+            var confirm = MessageBox.Show(
+                "現在の本文を上書きして新しく執筆しますか？\n（今の本文の続きを書きたい場合は「➕ 続きを執筆」をお使いください）",
+                "本文の上書き確認",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
+        }
+
+        await RunBusyAsync("Antigravity CLI (AI) が設定資料とこれまでの流れを踏まえて小説本文を執筆しています...", async ct =>
+        {
+            var chapter = SelectedNovel.Model.Chapters.FirstOrDefault(c => c.Id == SelectedEpisode.ChapterId);
+            var req = new EpisodeDraftRequest
+            {
+                Novel = SelectedNovel.Model,
+                Chapter = chapter,
+                EpisodeNumber = EpisodeNumber,
+                EpisodeTitleHint = EpisodeTitle,
+                OutlineMemo = EpisodeOutlineMemo,
+                TargetWordCount = EpisodeTargetWordCount,
+                PreviousEpisodes = GetPreviousEpisodesForCurrent()
+            };
+
+            var res = await AiService.DraftEpisodeAsync(req, Settings, ct);
+            EpisodeTitle = res.Title;
+            EpisodeBodyText = res.BodyText;
+            if (!string.IsNullOrWhiteSpace(res.Summary))
+                EpisodeSummary = res.Summary;
+            if (!string.IsNullOrWhiteSpace(res.KeyEventsAndChanges))
+                EpisodeKeyEventsAndChanges = res.KeyEventsAndChanges;
+
+            if (res.NewSettingCandidates.Count > 0)
+            {
+                var epLabel = $"{SelectedEpisode.EpisodeLabel}『{EpisodeTitle}』";
+                foreach (var c in res.NewSettingCandidates)
+                {
+                    c.SourceEpisodeTitle = epLabel;
+                    SelectedEpisode.Model.ExtractedCandidates.Add(c);
+                }
+                RefreshPendingCandidates();
+            }
+
+            SaveCurrentEpisode(showStatus: false);
+            SaveCurrentNovel(showStatus: false);
+
+            var candNote = res.NewSettingCandidates.Count > 0
+                ? $"（新設定候補 {res.NewSettingCandidates.Count} 件を抽出しました）"
+                : string.Empty;
+            StatusMessage = $"AIが小説本文を執筆しました（{CurrentWordCountText}）{candNote}";
+        });
+    }
+
+    private async Task ContinueEpisodeWithAiAsync()
+    {
+        if (SelectedNovel is null || SelectedEpisode is null) return;
+        if (string.IsNullOrWhiteSpace(EpisodeBodyText))
+        {
+            MessageBox.Show("本文がまだ空です。「✨ メモから本文を執筆」を使うか、書き出しを入力してからお試しください。", "続きの執筆", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await RunBusyAsync("現在の本文の続きをAIが執筆しています...", async ct =>
+        {
+            var chapter = SelectedNovel.Model.Chapters.FirstOrDefault(c => c.Id == SelectedEpisode.ChapterId);
+            var req = new EpisodeContinueRequest
+            {
+                Novel = SelectedNovel.Model,
+                Episode = SelectedEpisode.Model,
+                Chapter = chapter,
+                ContinuationGuidance = ContinuationGuidance,
+                AdditionalWordCount = ContinueAdditionalWordCount,
+                PreviousEpisodes = GetPreviousEpisodesForCurrent()
+            };
+
+            var res = await AiService.ContinueEpisodeAsync(req, Settings, ct);
+            var existing = EpisodeBodyText.TrimEnd();
+            EpisodeBodyText = string.IsNullOrEmpty(existing)
+                ? res.ContinuationText.Trim()
+                : $"{existing}\n\n{res.ContinuationText.Trim()}";
+            ContinuationGuidance = string.Empty;
+            SaveCurrentEpisode(showStatus: false);
+
+            StatusMessage = $"続きを追記しました（現在 {CurrentWordCountText}）。{res.Notes}";
+        });
+    }
+
+    private async Task ReviseSelectedExcerptAsync()
+    {
+        if (SelectedNovel is null || SelectedEpisode is null || !HasEditorSelection) return;
+        if (string.IsNullOrWhiteSpace(RevisionInstruction))
+        {
+            MessageBox.Show("修正指示を入力してください（例: 緊張感を高める / キャラの口調を丁寧にする）。", "部分修正", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var selectedCopy = EditorSelectedText;
+        var selStart = EditorSelectionStart;
+        var selLen = EditorSelectionLength;
+
+        await RunBusyAsync("選択箇所をAIがリライトしています...", async ct =>
+        {
+            var req = new EpisodeRevisionRequest
+            {
+                Novel = SelectedNovel.Model,
+                Episode = SelectedEpisode.Model,
+                SelectedExcerpt = selectedCopy,
+                RevisionInstruction = RevisionInstruction,
+                PreviousEpisodes = GetPreviousEpisodesForCurrent()
+            };
+
+            var res = await AiService.ReviseEpisodeAsync(req, Settings, ct);
+            var body = EpisodeBodyText;
+            if (selStart >= 0 && selStart + selLen <= body.Length &&
+                string.Equals(body.Substring(selStart, selLen), selectedCopy, StringComparison.Ordinal))
+            {
+                EpisodeBodyText = body[..selStart] + res.RevisedText + body[(selStart + selLen)..];
+            }
+            else
+            {
+                var idx = body.IndexOf(selectedCopy, StringComparison.Ordinal);
+                if (idx >= 0)
+                {
+                    EpisodeBodyText = body[..idx] + res.RevisedText + body[(idx + selectedCopy.Length)..];
+                }
+                else
+                {
+                    EpisodeBodyText = body + "\n\n" + res.RevisedText;
+                }
+            }
+
+            SaveCurrentEpisode(showStatus: false);
+            StatusMessage = $"選択箇所を部分修正しました: {res.ChangeNotes}";
+        });
+    }
+
+    private async Task ReviseWholeEpisodeAsync()
+    {
+        if (SelectedNovel is null || SelectedEpisode is null) return;
+        if (string.IsNullOrWhiteSpace(EpisodeBodyText))
+        {
+            MessageBox.Show("修正対象の本文が空です。", "全体修正", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(RevisionInstruction))
+        {
+            MessageBox.Show("修正指示を入力してください。", "全体修正", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await RunBusyAsync("エピソード本文全体をAIが推敲・修正しています...", async ct =>
+        {
+            var req = new EpisodeRevisionRequest
+            {
+                Novel = SelectedNovel.Model,
+                Episode = SelectedEpisode.Model,
+                SelectedExcerpt = null,
+                RevisionInstruction = RevisionInstruction,
+                PreviousEpisodes = GetPreviousEpisodesForCurrent()
+            };
+
+            var res = await AiService.ReviseEpisodeAsync(req, Settings, ct);
+            if (!string.IsNullOrWhiteSpace(res.Title))
+                EpisodeTitle = res.Title;
+            EpisodeBodyText = res.RevisedText;
+            SaveCurrentEpisode(showStatus: false);
+            StatusMessage = $"本文全体を修正しました: {res.ChangeNotes}";
+        });
+    }
+
+    internal async Task SendConsultationAsync()
+    {
+        if (SelectedNovel is null || IsSendingConsultation || IsBusy) return;
+        var text = ConsultationInput.Trim();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        IsSendingConsultation = true;
+        try
+        {
+            await RunBusyAsync("AI創作パートナーと考えています...", async ct =>
+            {
+                var userMsg = new ConsultationMessage { Role = "user", Content = text };
+                SelectedNovel.Model.ConsultationHistory.Add(userMsg);
+                ConsultationMessages.Add(userMsg);
+                ConsultationInput = string.Empty;
+
+                var req = new ConsultationRequest
+                {
+                    Novel = SelectedNovel.Model,
+                    CurrentEpisode = SelectedEpisode?.Model,
+                    AllEpisodes = CurrentEpisodes.Select(e => e.Model).ToList(),
+                    UserMessage = text
+                };
+
+                var res = await AiService.ConsultStoryAsync(req, Settings, ct);
+                var aiMsg = new ConsultationMessage { Role = "assistant", Content = res.Reply };
+                SelectedNovel.Model.ConsultationHistory.Add(aiMsg);
+                ConsultationMessages.Add(aiMsg);
+                LastSuggestedOutlineSnippet = res.SuggestedOutlineSnippet?.Trim() ?? string.Empty;
+
+                SaveCurrentNovel(showStatus: false);
+                StatusMessage = "AI創作パートナーから返答が届きました。";
+            });
+        }
+        finally
+        {
+            IsSendingConsultation = false;
+        }
+    }
+
+    private void AppendConsultationSnippetToOutline()
+    {
+        if (SelectedEpisode is null || !HasSuggestedOutlineSnippet) return;
+        EpisodeOutlineMemo = string.IsNullOrWhiteSpace(EpisodeOutlineMemo)
+            ? LastSuggestedOutlineSnippet
+            : $"{EpisodeOutlineMemo.TrimEnd()}\n\n{LastSuggestedOutlineSnippet}";
+        ActiveEditorSideTab = "AiWrite";
+        SaveCurrentEpisode(showStatus: false);
+        StatusMessage = "AIの提案を展開メモへ追記しました。";
+    }
+
+    private void ClearConsultationHistory()
+    {
+        if (SelectedNovel is null) return;
+        var confirm = MessageBox.Show("この作品のAI相談履歴をクリアしますか？", "相談履歴のクリア", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        SelectedNovel.Model.ConsultationHistory.Clear();
+        ConsultationMessages.Clear();
+        LastSuggestedOutlineSnippet = string.Empty;
+        SaveCurrentNovel(showStatus: false);
+        StatusMessage = "AI相談履歴をクリアしました。";
+    }
+
+    private async Task AnalyzeAndExtractSettingsAsync()
+    {
+        if (SelectedNovel is null || SelectedEpisode is null) return;
+        if (string.IsNullOrWhiteSpace(EpisodeBodyText))
+        {
+            MessageBox.Show("先にエピソード本文を入力または執筆してください。", "あらすじ・設定抽出", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await RunBusyAsync("本文からあらすじ・重要な出来事・新設定候補を抽出しています...", async ct =>
+        {
+            var res = await AiService.AnalyzeEpisodeAndExtractSettingsAsync(SelectedNovel.Model, SelectedEpisode.Model, Settings, ct);
+            if (!string.IsNullOrWhiteSpace(res.Summary))
+                EpisodeSummary = res.Summary;
+            if (!string.IsNullOrWhiteSpace(res.KeyEventsAndChanges))
+                EpisodeKeyEventsAndChanges = res.KeyEventsAndChanges;
+
+            var added = 0;
+            foreach (var c in res.Candidates)
+            {
+                var dup = SelectedEpisode.Model.ExtractedCandidates.Any(x =>
+                    !x.IsDismissed &&
+                    x.Kind == c.Kind &&
+                    string.Equals(x.Name, c.Name, StringComparison.OrdinalIgnoreCase));
+                if (!dup)
+                {
+                    SelectedEpisode.Model.ExtractedCandidates.Add(c);
+                    added++;
+                }
+            }
+
+            SaveCurrentEpisode(showStatus: false);
+            SaveCurrentNovel(showStatus: false);
+            RefreshPendingCandidates();
+
+            StatusMessage = $"あらすじ・出来事を更新し、新設定候補を {added} 件抽出しました（「設定資料 → AI新設定候補」で確認できます）。";
+        });
+    }
+
+    private async Task CheckConsistencyAsync(bool allEpisodes)
+    {
+        if (SelectedNovel is null) return;
+        SaveCurrentEpisode(showStatus: false);
+        SaveCurrentNovel(showStatus: false);
+
+        var targets = allEpisodes
+            ? CurrentEpisodes.Select(e => e.Model).Where(e => !string.IsNullOrWhiteSpace(e.BodyText)).ToList()
+            : SelectedEpisode is not null && !string.IsNullOrWhiteSpace(SelectedEpisode.Model.BodyText)
+                ? [SelectedEpisode.Model]
+                : new List<NovelEpisode>();
+
+        if (targets.Count == 0)
+        {
+            MessageBox.Show("チェック対象の本文がありません。", "矛盾チェック", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await RunBusyAsync($"最新の設定資料と本文（{targets.Count}話分）の矛盾を確認しています...", async ct =>
+        {
+            var res = await AiService.CheckConsistencyAsync(SelectedNovel.Model, targets, Settings, ct);
+            ConsistencySummary = res.Summary;
+            ConsistencyIssues.Clear();
+            foreach (var issue in res.Issues)
+            {
+                ConsistencyIssues.Add(issue);
+            }
+
+            ActiveTab = "Bible";
+            ActiveBibleTab = "Consistency";
+            StatusMessage = res.Issues.Count == 0
+                ? "設定資料と本文の間に大きな矛盾は見つかりませんでした。"
+                : $"設定との確認ポイントを {res.Issues.Count} 件検出しました。";
+        });
+    }
+
+    private void JumpToConsistencyIssue(ConsistencyIssue issue)
+    {
+        var ep = CurrentEpisodes.FirstOrDefault(e => string.Equals(e.Id, issue.EpisodeId, StringComparison.OrdinalIgnoreCase));
+        if (ep is not null)
+        {
+            SelectedEpisode = ep;
+        }
+
+        RevisionInstruction = $"【設定矛盾の修正】{issue.Description}\n修正方針: {issue.Suggestion}" +
+                              (string.IsNullOrWhiteSpace(issue.Excerpt) ? string.Empty : $"\n該当箇所: 「{issue.Excerpt}」");
+        ActiveTab = "Writing";
+        ActiveEditorSideTab = "AiWrite";
+        StatusMessage = $"{issue.EpisodeLabel} を開き、矛盾修正の指示をセットしました。";
+    }
+
+    // --- Illustrations workflow ---
+
+    private async Task ProposeIllustrationsAsync()
+    {
+        if (SelectedNovel is null || SelectedEpisode is null) return;
+        if (string.IsNullOrWhiteSpace(EpisodeBodyText))
+        {
+            MessageBox.Show("挿絵を提案するには、先にエピソード本文を入力または執筆してください。", "挿絵提案", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await RunBusyAsync("本文と設定資料からAIが挿絵案と挿入位置を提案しています...", async ct =>
+        {
+            var scopedAssets = GetRelevantReferenceAssetsForCurrentNovel();
+            var proposalRes = await AiService.ProposeIllustrationsAsync(
+                SelectedNovel.Model,
+                SelectedEpisode.Model,
+                scopedAssets.Select(a => a.Model).ToList(),
+                Settings,
+                ct);
+
+            var nextOrder = SelectedEpisode.Model.Illustrations.Count;
+            foreach (var item in proposalRes.Proposals)
+            {
+                var slot = new IllustrationSlot
+                {
+                    Order = nextOrder++,
+                    Title = string.IsNullOrWhiteSpace(item.Title) ? $"挿絵 {nextOrder}" : item.Title.Trim(),
+                    PlacementDescription = item.PlacementDescription,
+                    Purpose = item.Purpose,
+                    Prompt = item.Prompt,
+                    Caption = item.Caption,
+                    AspectRatio = string.IsNullOrWhiteSpace(item.AspectRatio) ? "16:9" : item.AspectRatio,
+                    IsCoverOrFrontispiece = item.IsCoverOrFrontispiece,
+                    Status = IllustrationStatus.Proposed
+                };
+
+                // Auto-match suggested reference images by name
+                foreach (var name in item.SuggestedReferenceAssetNames ?? [])
+                {
+                    var match = scopedAssets.FirstOrDefault(a =>
+                        string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase) ||
+                        a.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
+                    if (match is not null && !slot.ReferenceAssetIds.Contains(match.Id))
+                    {
+                        slot.ReferenceAssetIds.Add(match.Id);
+                    }
+                }
+
+                // Fallback to novel default reference assets if none matched
+                if (slot.ReferenceAssetIds.Count == 0 && SelectedNovel.Model.DefaultReferenceAssetIds.Count > 0)
+                {
+                    slot.ReferenceAssetIds.AddRange(SelectedNovel.Model.DefaultReferenceAssetIds);
+                }
+
+                SelectedEpisode.Model.Illustrations.Add(slot);
+                CurrentIllustrations.Add(CreateSlotViewModel(slot));
+
+                EpisodeBodyText = NovelExportService.InsertMarkerInBody(
+                    EpisodeBodyText,
+                    slot.Id,
+                    item.InsertAfterLine,
+                    slot.IsCoverOrFrontispiece);
+            }
+
+            SelectedIllustration = CurrentIllustrations.FirstOrDefault();
+            SaveCurrentEpisode(showStatus: false);
+            ActiveTab = "Illustrations";
+            StatusMessage = $"AIが {proposalRes.Proposals.Count} 点の挿絵案を提案しました。作画指示を確認・承認して生成してください。";
+        });
+    }
+
+    private void AddManualIllustrationSlot()
+    {
+        if (SelectedNovel is null || SelectedEpisode is null) return;
+        var slot = new IllustrationSlot
+        {
+            Order = SelectedEpisode.Model.Illustrations.Count,
+            Title = $"挿絵 {SelectedEpisode.Model.Illustrations.Count + 1}",
+            PlacementDescription = "任意の場面",
+            AspectRatio = "16:9",
+            Status = IllustrationStatus.Proposed
+        };
+        if (SelectedNovel.Model.DefaultReferenceAssetIds.Count > 0)
+        {
+            slot.ReferenceAssetIds.AddRange(SelectedNovel.Model.DefaultReferenceAssetIds);
+        }
+
+        SelectedEpisode.Model.Illustrations.Add(slot);
+        var vm = CreateSlotViewModel(slot);
+        CurrentIllustrations.Add(vm);
+        SelectedIllustration = vm;
+        SaveCurrentEpisode(showStatus: false);
+        StatusMessage = $"手動の挿絵枠「{slot.Title}」を追加しました。";
+    }
+
+    private void DeleteSelectedIllustration()
+    {
+        if (SelectedEpisode is null || SelectedIllustration is null) return;
+        var target = SelectedIllustration;
+        SelectedEpisode.Model.Illustrations.Remove(target.Model);
+        CurrentIllustrations.Remove(target);
+        EpisodeBodyText = NovelExportService.RemoveMarkerFromBody(EpisodeBodyText, target.Id);
+        SelectedIllustration = CurrentIllustrations.FirstOrDefault();
+        SaveCurrentEpisode(showStatus: false);
+        StatusMessage = $"挿絵枠「{target.Title}」を削除しました。";
+    }
+
+    private void InsertSelectedIllustrationMarker()
+    {
+        if (SelectedEpisode is null || SelectedIllustration is null) return;
+        EpisodeBodyText = NovelExportService.InsertMarkerInBody(
+            EpisodeBodyText,
+            SelectedIllustration.Id,
+            null,
+            SelectedIllustration.IsCoverOrFrontispiece);
+        SaveCurrentEpisode(showStatus: false);
+        StatusMessage = $"マーカー {SelectedIllustration.MarkerToken} を本文へ挿入しました。";
+    }
+
+    private void ToggleApproveSelectedIllustration()
+    {
+        if (SelectedIllustration is null) return;
+        if (SelectedIllustration.IsApproved)
+        {
+            SelectedIllustration.Model.Status = IllustrationStatus.Proposed;
+            SelectedIllustration.Model.ApprovedAt = null;
+            StatusMessage = $"「{SelectedIllustration.Title}」の承認を解除しました。";
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(SelectedIllustration.Prompt))
+            {
+                MessageBox.Show("承認する前に作画指示プロンプトを入力してください。", "承認確認", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            SelectedIllustration.Model.Status = IllustrationStatus.Approved;
+            SelectedIllustration.Model.ApprovedAt = DateTimeOffset.Now;
+            SelectedIllustration.Model.LastError = null;
+            StatusMessage = $"「{SelectedIllustration.Title}」の作画指示を承認しました。Nano Banana で生成できます。";
+        }
+        SelectedIllustration.RefreshVersions();
+        SaveCurrentEpisode(showStatus: false);
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private async Task GenerateSelectedIllustrationAsync()
+    {
+        if (SelectedNovel is null || SelectedEpisode is null || SelectedIllustration is null) return;
+        SaveCurrentEpisode(showStatus: false);
+        await RunBusyAsync($"Nano Banana で「{SelectedIllustration.Title}」を生成しています...", async ct =>
+        {
+            await GenerateSlotCoreAsync(SelectedIllustration, ct);
+        });
+    }
+
+    private async Task GenerateAllApprovedIllustrationsAsync()
+    {
+        if (SelectedNovel is null || SelectedEpisode is null) return;
+        var targets = CurrentIllustrations.Where(s => s.IsApproved).ToList();
+        if (targets.Count == 0)
+        {
+            MessageBox.Show("承認済みの挿絵枠がありません。先に作画指示を確認して「✅ 作画指示を承認する」を押してください。", "一括生成", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        SaveCurrentEpisode(showStatus: false);
+        await RunBusyAsync($"承認済みの挿絵 {targets.Count} 点を Nano Banana で順次生成しています...", async ct =>
+        {
+            var successCount = 0;
+            for (var i = 0; i < targets.Count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                BusyMessage = $"挿絵を生成中 ({i + 1}/{targets.Count}): {targets[i].Title}";
+                if (await GenerateSlotCoreAsync(targets[i], ct))
+                {
+                    successCount++;
+                }
+            }
+            StatusMessage = $"一括生成完了: {successCount} / {targets.Count} 点の挿絵を生成しました。";
+        });
+    }
+
+    private async Task<bool> GenerateSlotCoreAsync(IllustrationSlotViewModel slotVm, CancellationToken ct)
+    {
+        if (SelectedNovel is null || SelectedEpisode is null) return false;
+        slotVm.Model.Status = IllustrationStatus.Generating;
+        slotVm.Model.LastError = null;
+        slotVm.RefreshVersions();
+
+        var refs = new List<ResolvedReferenceAsset>();
+        foreach (var refId in slotVm.Model.ReferenceAssetIds)
+        {
+            var assetVm = ReferenceAssets.FirstOrDefault(a => a.Id == refId);
+            if (assetVm is not null && File.Exists(assetVm.AbsoluteImagePath))
+            {
+                refs.Add(new ResolvedReferenceAsset { Asset = assetVm.Model, AbsoluteImagePath = assetVm.AbsoluteImagePath });
+            }
+        }
+
+        var epDir = Paths.GetEpisodeDirectory(SelectedNovel.Model.FolderName, SelectedEpisode.Model.FolderName);
+        var artStyle = !string.IsNullOrWhiteSpace(SelectedNovel.Model.Bible.ArtStyleHint)
+            ? SelectedNovel.Model.Bible.ArtStyleHint
+            : Settings.DefaultArtStyleHint;
+
+        var req = new IllustrationGenerationRequest
+        {
+            Slot = slotVm.Model,
+            EpisodeFolderAbsolutePath = epDir,
+            ArtStyleHint = artStyle,
+            ReferenceAssets = refs
+        };
+
+        var result = await ImageService.GenerateAsync(req, Settings, ct);
+        if (result.Success && !string.IsNullOrWhiteSpace(result.RelativeImagePath))
+        {
+            slotVm.Model.Versions.Add(new IllustrationVersion
+            {
+                RelativeImagePath = result.RelativeImagePath,
+                PromptUsed = slotVm.Model.Prompt,
+                Source = result.SourceLabel,
+                CreatedAt = DateTimeOffset.Now
+            });
+            slotVm.Model.SelectedImageRelativePath = result.RelativeImagePath;
+            slotVm.Model.Status = IllustrationStatus.Generated;
+            slotVm.Model.LastError = null;
+            slotVm.RefreshVersions();
+            SaveCurrentEpisode(showStatus: false);
+            StatusMessage = result.Message ?? $"「{slotVm.Title}」を生成しました。";
+            return true;
+        }
+        else
+        {
+            slotVm.Model.Status = IllustrationStatus.Error;
+            slotVm.Model.LastError = result.ErrorDetail ?? "挿絵生成に失敗しました。";
+            slotVm.RefreshVersions();
+            SaveCurrentEpisode(showStatus: false);
+            StatusMessage = $"挿絵生成エラー ({slotVm.Title}): {slotVm.Model.LastError}";
+            return false;
+        }
+    }
+
+    private void ReplaceSelectedIllustrationImage()
+    {
+        if (SelectedNovel is null || SelectedEpisode is null || SelectedIllustration is null) return;
+        var dlg = new OpenFileDialog
+        {
+            Title = "差し替える画像ファイルを選択",
+            Filter = "画像ファイル|*.png;*.jpg;*.jpeg;*.webp|すべてのファイル|*.*"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        Repository.ImportLocalImageForSlot(SelectedNovel.Model, SelectedEpisode.Model, SelectedIllustration.Model, dlg.FileName);
+        SelectedIllustration.RefreshVersions();
+        SaveCurrentEpisode(showStatus: false);
+        StatusMessage = $"「{SelectedIllustration.Title}」の画像を差し替えました。";
+    }
+
+    private void SelectIllustrationVersion(IllustrationVersionViewModel versionVm)
+    {
+        if (SelectedIllustration is null) return;
+        SelectedIllustration.Model.SelectedImageRelativePath = versionVm.Model.RelativeImagePath;
+        SelectedIllustration.Model.Status = IllustrationStatus.Generated;
+        SelectedIllustration.RefreshVersions();
+        SaveCurrentEpisode(showStatus: false);
+        StatusMessage = $"「{SelectedIllustration.Title}」の表示バージョンを v{versionVm.VersionNumber} に切り替えました。";
+    }
+
+    private void CopyIllustrationImage(IllustrationSlotViewModel? slotVm)
+    {
+        if (slotVm is null || !slotVm.HasImage || !File.Exists(slotVm.SelectedImageAbsolutePath))
+            return;
+
+        try
+        {
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.UriSource = new Uri(slotVm.SelectedImageAbsolutePath, UriKind.Absolute);
+            bmp.EndInit();
+            bmp.Freeze();
+            Clipboard.SetImage(bmp);
+            StatusMessage = $"挿絵「{slotVm.Title}」をクリップボードへコピーしました。";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"クリップボードへのコピーに失敗しました: {ex.Message}";
+        }
+    }
+
+    private void OpenSelectedIllustrationExternal()
+    {
+        if (SelectedIllustration is null || !SelectedIllustration.HasImage || !File.Exists(SelectedIllustration.SelectedImageAbsolutePath))
+            return;
+        Process.Start(new ProcessStartInfo(SelectedIllustration.SelectedImageAbsolutePath) { UseShellExecute = true });
+    }
+
+    private void RebuildSelectedSlotReferenceOptions()
+    {
+        SelectedSlotReferenceOptions.Clear();
+        if (SelectedIllustration is null) return;
+
+        var selectedIds = SelectedIllustration.Model.ReferenceAssetIds.ToHashSet(StringComparer.Ordinal);
+        foreach (var asset in GetRelevantReferenceAssetsForCurrentNovel())
+        {
+            SelectedSlotReferenceOptions.Add(new SelectableReferenceAssetViewModel(
+                asset,
+                selectedIds.Contains(asset.Id),
+                (id, isChecked) =>
+                {
+                    if (SelectedIllustration is null) return;
+                    if (isChecked)
+                    {
+                        if (!SelectedIllustration.Model.ReferenceAssetIds.Contains(id))
+                            SelectedIllustration.Model.ReferenceAssetIds.Add(id);
+                    }
+                    else
+                    {
+                        SelectedIllustration.Model.ReferenceAssetIds.Remove(id);
+                    }
+                    SaveCurrentEpisode(showStatus: false);
+                }));
+        }
+    }
+
+    private List<ReferenceAssetViewModel> GetRelevantReferenceAssetsForCurrentNovel()
+    {
+        var novelId = SelectedNovel?.Id;
+        return ReferenceAssets
+            .Where(a => string.IsNullOrWhiteSpace(a.NovelId) || string.Equals(a.NovelId, novelId, StringComparison.Ordinal))
+            .OrderByDescending(a => string.Equals(a.NovelId, novelId, StringComparison.Ordinal))
+            .ThenBy(a => a.Category)
+            .ThenBy(a => a.Name)
+            .ToList();
+    }
+}

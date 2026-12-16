@@ -1,24 +1,70 @@
-﻿using System.Text;
+﻿using System.ComponentModel;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using AINovelGarden.Services;
+using AINovelGarden.ViewModels;
 
-namespace AINovelGarden
+namespace AINovelGarden;
+
+public partial class MainWindow : Window
 {
-    /// <summary>
-    /// Interaction logic for MainWindow.xaml
-    /// </summary>
-    public partial class MainWindow : Window
+    private readonly MainViewModel _viewModel;
+    private readonly CancellationTokenSource _windowLifetime = new();
+
+    internal bool ProbeSucceeded { get; private set; }
+
+    public MainWindow()
     {
-        public MainWindow()
+        InitializeComponent();
+        var paths = new PortablePathService(App.PortableRootDirectory, readOnly: App.IsProbe);
+        _viewModel = new MainViewModel(paths, readOnlyProbe: App.IsProbe);
+        _viewModel.CheckForUpdatesHandlerAsync = () => CheckForAppUpdateAsync(automatic: false);
+        DataContext = _viewModel;
+
+        ThemeService.ApplyTheme(_viewModel.Settings.ThemeMode);
+        SourceInitialized += (_, _) => ThemeService.ApplyWindowChrome(this);
+
+        if (App.IsProbe)
         {
-            InitializeComponent();
+            IsEnabled = false;
+            ProbeSucceeded = true;
         }
+
+        Loaded += OnWindowLoaded;
+        Closing += OnWindowClosing;
+    }
+
+    private void OnWindowLoaded(object sender, RoutedEventArgs e)
+    {
+        ThemeService.ApplyWindowChrome(this);
+        if (!App.IsProbe && _viewModel.Settings.CheckUpdatesOnStartup)
+        {
+            _ = CheckForAppUpdateAsync(automatic: true);
+        }
+    }
+
+    private void OnWindowClosing(object? sender, CancelEventArgs e)
+    {
+        if (App.IsProbe)
+        {
+            _windowLifetime.Cancel();
+            return;
+        }
+
+        try
+        {
+            _viewModel.SaveCurrentEpisode(showStatus: false);
+            _viewModel.SaveCurrentNovel(showStatus: false);
+            _viewModel.Repository.SaveSettings(_viewModel.Settings);
+        }
+        catch
+        {
+            if (App.ExitForUpdate)
+            {
+                e.Cancel = true;
+                return;
+            }
+        }
+
+        _windowLifetime.Cancel();
     }
 }

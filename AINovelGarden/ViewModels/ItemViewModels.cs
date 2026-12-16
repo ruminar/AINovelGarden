@@ -1,0 +1,617 @@
+using System.Collections.ObjectModel;
+using AINovelGarden.Infrastructure;
+using AINovelGarden.Models;
+using AINovelGarden.Services;
+
+namespace AINovelGarden.ViewModels;
+
+public sealed class NovelItemViewModel : ObservableObject
+{
+    public NovelProject Model { get; }
+
+    public NovelItemViewModel(NovelProject model)
+    {
+        Model = model;
+    }
+
+    public string Id => Model.Id;
+    public string DisplayTitle => Model.DisplayTitle;
+    public string Author => Model.Author;
+    public string Genre => Model.Genre;
+    public DateTimeOffset UpdatedAt => Model.UpdatedAt;
+
+    public void NotifyChanged()
+    {
+        OnPropertyChanged(nameof(DisplayTitle));
+        OnPropertyChanged(nameof(Author));
+        OnPropertyChanged(nameof(Genre));
+        OnPropertyChanged(nameof(UpdatedAt));
+    }
+}
+
+public sealed class ChapterItemViewModel : ObservableObject
+{
+    public NovelChapter Model { get; }
+
+    public ChapterItemViewModel(NovelChapter model)
+    {
+        Model = model;
+    }
+
+    public string Id => Model.Id;
+
+    public int Order
+    {
+        get => Model.Order;
+        set
+        {
+            if (Model.Order != value)
+            {
+                Model.Order = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(DisplayTitle));
+            }
+        }
+    }
+
+    public string Title
+    {
+        get => Model.Title;
+        set
+        {
+            if (Model.Title != value)
+            {
+                Model.Title = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(DisplayTitle));
+            }
+        }
+    }
+
+    public string Summary
+    {
+        get => Model.Summary;
+        set
+        {
+            if (Model.Summary != value)
+            {
+                Model.Summary = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string DisplayTitle => Model.DisplayTitle;
+}
+
+public sealed class EpisodeItemViewModel : ObservableObject
+{
+    public NovelEpisode Model { get; }
+    private string _chapterDisplayName;
+
+    public EpisodeItemViewModel(NovelEpisode model, string chapterDisplayName)
+    {
+        Model = model;
+        _chapterDisplayName = chapterDisplayName;
+    }
+
+    public string Id => Model.Id;
+    public string ChapterId => Model.ChapterId;
+    public int EpisodeNumber => Model.EpisodeNumber;
+    public string EpisodeLabel => Model.EpisodeLabel;
+    public string DisplayTitle => Model.DisplayTitle;
+    public string StatusDisplayName => Model.StatusDisplayName;
+    public DateTimeOffset UpdatedAt => Model.UpdatedAt;
+    public string ChapterDisplayName => _chapterDisplayName;
+    public int WordCount => NovelExportService.CountReadableChars(Model.BodyText);
+    public string WordCountText => $"{WordCount:N0}字";
+    public int GeneratedIllustrationCount => Model.Illustrations.Count(i => i.HasImage);
+    public int TotalIllustrationCount => Model.Illustrations.Count;
+    public string SummaryPreview => string.IsNullOrWhiteSpace(Model.Summary) ? "(あらすじ未記入)" : Model.Summary;
+
+    public void NotifyChanged(string? chapterDisplayName = null)
+    {
+        if (chapterDisplayName is not null)
+        {
+            _chapterDisplayName = chapterDisplayName;
+            OnPropertyChanged(nameof(ChapterDisplayName));
+        }
+
+        OnPropertyChanged(nameof(ChapterId));
+        OnPropertyChanged(nameof(EpisodeNumber));
+        OnPropertyChanged(nameof(EpisodeLabel));
+        OnPropertyChanged(nameof(DisplayTitle));
+        OnPropertyChanged(nameof(StatusDisplayName));
+        OnPropertyChanged(nameof(UpdatedAt));
+        OnPropertyChanged(nameof(WordCount));
+        OnPropertyChanged(nameof(WordCountText));
+        OnPropertyChanged(nameof(GeneratedIllustrationCount));
+        OnPropertyChanged(nameof(TotalIllustrationCount));
+        OnPropertyChanged(nameof(SummaryPreview));
+    }
+}
+
+public sealed class CharacterItemViewModel : ObservableObject
+{
+    public CharacterProfile Model { get; }
+
+    public CharacterItemViewModel(CharacterProfile model)
+    {
+        Model = model;
+    }
+
+    public string Id => Model.Id;
+
+    public string Name
+    {
+        get => Model.Name;
+        set { if (Model.Name != value) { Model.Name = value; OnPropertyChanged(); OnPropertyChanged(nameof(DisplayName)); } }
+    }
+
+    public string Reading
+    {
+        get => Model.Reading;
+        set { if (Model.Reading != value) { Model.Reading = value; OnPropertyChanged(); } }
+    }
+
+    public string Role
+    {
+        get => Model.Role;
+        set { if (Model.Role != value) { Model.Role = value; OnPropertyChanged(); } }
+    }
+
+    public string Appearance
+    {
+        get => Model.Appearance;
+        set { if (Model.Appearance != value) { Model.Appearance = value; OnPropertyChanged(); } }
+    }
+
+    public string Personality
+    {
+        get => Model.Personality;
+        set { if (Model.Personality != value) { Model.Personality = value; OnPropertyChanged(); } }
+    }
+
+    public string SpeechStyle
+    {
+        get => Model.SpeechStyle;
+        set { if (Model.SpeechStyle != value) { Model.SpeechStyle = value; OnPropertyChanged(); } }
+    }
+
+    public string Abilities
+    {
+        get => Model.Abilities;
+        set { if (Model.Abilities != value) { Model.Abilities = value; OnPropertyChanged(); } }
+    }
+
+    public string CurrentStatusAndChanges
+    {
+        get => Model.CurrentStatusAndChanges;
+        set { if (Model.CurrentStatusAndChanges != value) { Model.CurrentStatusAndChanges = value; OnPropertyChanged(); } }
+    }
+
+    public string DisplayName => Model.DisplayName;
+    public int LinkedAssetCount => Model.ReferenceAssetIds.Count;
+
+    public void RefreshAssetCount() => OnPropertyChanged(nameof(LinkedAssetCount));
+}
+
+public sealed class RelationshipItemViewModel : ObservableObject
+{
+    public CharacterRelationship Model { get; }
+
+    public RelationshipItemViewModel(CharacterRelationship model)
+    {
+        Model = model;
+    }
+
+    public string FromCharacterName
+    {
+        get => Model.FromCharacterName;
+        set { if (Model.FromCharacterName != value) { Model.FromCharacterName = value; OnPropertyChanged(); OnPropertyChanged(nameof(SummaryLine)); } }
+    }
+
+    public string ToCharacterName
+    {
+        get => Model.ToCharacterName;
+        set { if (Model.ToCharacterName != value) { Model.ToCharacterName = value; OnPropertyChanged(); OnPropertyChanged(nameof(SummaryLine)); } }
+    }
+
+    public string RelationType
+    {
+        get => Model.RelationType;
+        set { if (Model.RelationType != value) { Model.RelationType = value; OnPropertyChanged(); OnPropertyChanged(nameof(SummaryLine)); } }
+    }
+
+    public string Description
+    {
+        get => Model.Description;
+        set { if (Model.Description != value) { Model.Description = value; OnPropertyChanged(); } }
+    }
+
+    public string SummaryLine => Model.SummaryLine;
+}
+
+public sealed class LoreItemViewModel : ObservableObject
+{
+    public LoreEntry Model { get; }
+
+    public LoreItemViewModel(LoreEntry model)
+    {
+        Model = model;
+    }
+
+    public string Name
+    {
+        get => Model.Name;
+        set { if (Model.Name != value) { Model.Name = value; OnPropertyChanged(); } }
+    }
+
+    public LoreCategory Category
+    {
+        get => Model.Category;
+        set { if (Model.Category != value) { Model.Category = value; OnPropertyChanged(); OnPropertyChanged(nameof(CategoryDisplayName)); } }
+    }
+
+    public string Summary
+    {
+        get => Model.Summary;
+        set { if (Model.Summary != value) { Model.Summary = value; OnPropertyChanged(); } }
+    }
+
+    public string Details
+    {
+        get => Model.Details;
+        set { if (Model.Details != value) { Model.Details = value; OnPropertyChanged(); } }
+    }
+
+    public string CategoryDisplayName => Model.CategoryDisplayName;
+}
+
+public sealed class ForeshadowingItemViewModel : ObservableObject
+{
+    public ForeshadowingEntry Model { get; }
+
+    public ForeshadowingItemViewModel(ForeshadowingEntry model)
+    {
+        Model = model;
+    }
+
+    public string Title
+    {
+        get => Model.Title;
+        set { if (Model.Title != value) { Model.Title = value; OnPropertyChanged(); } }
+    }
+
+    public string Description
+    {
+        get => Model.Description;
+        set { if (Model.Description != value) { Model.Description = value; OnPropertyChanged(); } }
+    }
+
+    public string PlantedInEpisode
+    {
+        get => Model.PlantedInEpisode;
+        set { if (Model.PlantedInEpisode != value) { Model.PlantedInEpisode = value; OnPropertyChanged(); } }
+    }
+
+    public ForeshadowingStatus Status
+    {
+        get => Model.Status;
+        set { if (Model.Status != value) { Model.Status = value; OnPropertyChanged(); OnPropertyChanged(nameof(StatusDisplayName)); } }
+    }
+
+    public string ResolutionNotes
+    {
+        get => Model.ResolutionNotes;
+        set { if (Model.ResolutionNotes != value) { Model.ResolutionNotes = value; OnPropertyChanged(); } }
+    }
+
+    public string StatusDisplayName => Model.StatusDisplayName;
+}
+
+public sealed class TimelineEventItemViewModel : ObservableObject
+{
+    public TimelineEvent Model { get; }
+
+    public TimelineEventItemViewModel(TimelineEvent model)
+    {
+        Model = model;
+    }
+
+    public string EpisodeLabel
+    {
+        get => Model.EpisodeLabel;
+        set { if (Model.EpisodeLabel != value) { Model.EpisodeLabel = value; OnPropertyChanged(); } }
+    }
+
+    public string Title
+    {
+        get => Model.Title;
+        set { if (Model.Title != value) { Model.Title = value; OnPropertyChanged(); } }
+    }
+
+    public string Description
+    {
+        get => Model.Description;
+        set { if (Model.Description != value) { Model.Description = value; OnPropertyChanged(); } }
+    }
+
+    public string CharacterChanges
+    {
+        get => Model.CharacterChanges;
+        set { if (Model.CharacterChanges != value) { Model.CharacterChanges = value; OnPropertyChanged(); } }
+    }
+}
+
+public sealed class CandidateItemViewModel : ObservableObject
+{
+    public SettingCandidate Model { get; }
+    public NovelEpisode SourceEpisode { get; }
+
+    public CandidateItemViewModel(SettingCandidate model, NovelEpisode sourceEpisode)
+    {
+        Model = model;
+        SourceEpisode = sourceEpisode;
+    }
+
+    public string KindDisplayName => Model.KindDisplayName;
+    public string Name => Model.Name;
+    public string SubCategory => Model.SubCategory;
+    public string Summary => Model.Summary;
+    public string Details => Model.Details;
+    public string SourceEpisodeTitle => string.IsNullOrWhiteSpace(Model.SourceEpisodeTitle) ? SourceEpisode.DisplayTitle : Model.SourceEpisodeTitle;
+    public bool IsAdopted => Model.IsAdopted;
+    public bool IsDismissed => Model.IsDismissed;
+
+    public string ExtraSummary
+    {
+        get
+        {
+            var parts = new[] { Model.ExtraField1, Model.ExtraField2, Model.ExtraField3, Model.ExtraField4 }
+                .Where(s => !string.IsNullOrWhiteSpace(s));
+            return string.Join(" / ", parts);
+        }
+    }
+}
+
+public sealed class ReferenceAssetViewModel : ObservableObject
+{
+    private readonly PortablePathService _paths;
+    public ReferenceAsset Model { get; }
+
+    public ReferenceAssetViewModel(ReferenceAsset model, PortablePathService paths)
+    {
+        Model = model;
+        _paths = paths;
+    }
+
+    public string Id => Model.Id;
+
+    public string Name
+    {
+        get => Model.Name;
+        set { if (Model.Name != value) { Model.Name = value; OnPropertyChanged(); } }
+    }
+
+    public ReferenceAssetCategory Category
+    {
+        get => Model.Category;
+        set { if (Model.Category != value) { Model.Category = value; OnPropertyChanged(); OnPropertyChanged(nameof(CategoryDisplayName)); } }
+    }
+
+    public string CategoryDisplayName => Model.CategoryDisplayName;
+
+    public string Description
+    {
+        get => Model.Description;
+        set { if (Model.Description != value) { Model.Description = value; OnPropertyChanged(); } }
+    }
+
+    public string PromptHint
+    {
+        get => Model.PromptHint;
+        set { if (Model.PromptHint != value) { Model.PromptHint = value; OnPropertyChanged(); } }
+    }
+
+    public string TagsText
+    {
+        get => Model.TagsText;
+        set { if (Model.TagsText != value) { Model.TagsText = value; OnPropertyChanged(); } }
+    }
+
+    public string? NovelId
+    {
+        get => Model.NovelId;
+        set { if (Model.NovelId != value) { Model.NovelId = value; OnPropertyChanged(); OnPropertyChanged(nameof(ScopeLabel)); } }
+    }
+
+    public string? CharacterId
+    {
+        get => Model.CharacterId;
+        set { if (Model.CharacterId != value) { Model.CharacterId = value; OnPropertyChanged(); OnPropertyChanged(nameof(ScopeLabel)); } }
+    }
+
+    public string ScopeLabel => string.IsNullOrWhiteSpace(Model.NovelId)
+        ? "全作品共通"
+        : string.IsNullOrWhiteSpace(Model.CharacterId) ? "作品専用" : "キャラクター紐づけ";
+
+    public string AbsoluteImagePath => _paths.ResolveDataRelativePath(Model.RelativeImagePath);
+}
+
+public sealed class SelectableReferenceAssetViewModel : ObservableObject
+{
+    private bool _isSelected;
+    private readonly Action<string, bool> _onToggled;
+
+    public ReferenceAssetViewModel Asset { get; }
+
+    public SelectableReferenceAssetViewModel(ReferenceAssetViewModel asset, bool isSelected, Action<string, bool> onToggled)
+    {
+        Asset = asset;
+        _isSelected = isSelected;
+        _onToggled = onToggled;
+    }
+
+    public string Id => Asset.Id;
+    public string Name => Asset.Name;
+    public string CategoryDisplayName => Asset.CategoryDisplayName;
+    public string AbsoluteImagePath => Asset.AbsoluteImagePath;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (SetProperty(ref _isSelected, value))
+            {
+                _onToggled(Asset.Id, value);
+            }
+        }
+    }
+}
+
+public sealed class IllustrationVersionViewModel : ObservableObject
+{
+    public IllustrationVersion Model { get; }
+    public string AbsoluteImagePath { get; }
+    public int VersionNumber { get; }
+    public bool IsCurrent { get; }
+
+    public IllustrationVersionViewModel(IllustrationVersion model, string absoluteImagePath, int versionNumber, bool isCurrent)
+    {
+        Model = model;
+        AbsoluteImagePath = absoluteImagePath;
+        VersionNumber = versionNumber;
+        IsCurrent = isCurrent;
+    }
+
+    public string Label => IsCurrent ? $"v{VersionNumber} (使用中) - {Model.Source}" : $"v{VersionNumber} - {Model.Source}";
+    public string TimestampText => Model.CreatedAt.ToString("yyyy/MM/dd HH:mm");
+}
+
+public sealed class IllustrationSlotViewModel : ObservableObject
+{
+    private readonly PortablePathService _paths;
+    private readonly Func<string> _novelFolderProvider;
+    private readonly Func<string> _episodeFolderProvider;
+
+    public IllustrationSlot Model { get; }
+    public ObservableCollection<IllustrationVersionViewModel> Versions { get; } = [];
+
+    public IllustrationSlotViewModel(
+        IllustrationSlot model,
+        PortablePathService paths,
+        Func<string> novelFolderProvider,
+        Func<string> episodeFolderProvider)
+    {
+        Model = model;
+        _paths = paths;
+        _novelFolderProvider = novelFolderProvider;
+        _episodeFolderProvider = episodeFolderProvider;
+        RefreshVersions();
+    }
+
+    public string Id => Model.Id;
+    public string MarkerToken => Model.MarkerToken;
+
+    public string Title
+    {
+        get => Model.Title;
+        set { if (Model.Title != value) { Model.Title = value; OnPropertyChanged(); } }
+    }
+
+    public string PlacementDescription
+    {
+        get => Model.PlacementDescription;
+        set { if (Model.PlacementDescription != value) { Model.PlacementDescription = value; OnPropertyChanged(); } }
+    }
+
+    public string Purpose
+    {
+        get => Model.Purpose;
+        set { if (Model.Purpose != value) { Model.Purpose = value; OnPropertyChanged(); } }
+    }
+
+    public string Prompt
+    {
+        get => Model.Prompt;
+        set { if (Model.Prompt != value) { Model.Prompt = value; OnPropertyChanged(); } }
+    }
+
+    public string Caption
+    {
+        get => Model.Caption;
+        set { if (Model.Caption != value) { Model.Caption = value; OnPropertyChanged(); } }
+    }
+
+    public string AspectRatio
+    {
+        get => Model.AspectRatio;
+        set { if (Model.AspectRatio != value) { Model.AspectRatio = value; OnPropertyChanged(); } }
+    }
+
+    public bool IsCoverOrFrontispiece
+    {
+        get => Model.IsCoverOrFrontispiece;
+        set { if (Model.IsCoverOrFrontispiece != value) { Model.IsCoverOrFrontispiece = value; OnPropertyChanged(); } }
+    }
+
+    public IllustrationStatus Status => Model.Status;
+    public string StatusDisplayName => Model.StatusDisplayName;
+    public bool IsApproved => Model.IsApproved;
+    public bool HasImage => Model.HasImage;
+    public string? LastError => Model.LastError;
+
+    public string SelectedImageAbsolutePath
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Model.SelectedImageRelativePath))
+                return string.Empty;
+
+            var novelFolder = _novelFolderProvider();
+            var epFolder = _episodeFolderProvider();
+            if (string.IsNullOrWhiteSpace(novelFolder) || string.IsNullOrWhiteSpace(epFolder))
+                return string.Empty;
+
+            return _paths.ResolveEpisodeRelativePath(novelFolder, epFolder, Model.SelectedImageRelativePath);
+        }
+    }
+
+    public string ApproveButtonLabel => IsApproved ? "承認済み（解除する）" : "✅ 作画指示を承認する";
+
+    public void RefreshVersions()
+    {
+        Versions.Clear();
+        var novelFolder = _novelFolderProvider();
+        var epFolder = _episodeFolderProvider();
+        for (var i = 0; i < Model.Versions.Count; i++)
+        {
+            var v = Model.Versions[i];
+            var abs = string.IsNullOrWhiteSpace(novelFolder) || string.IsNullOrWhiteSpace(epFolder)
+                ? string.Empty
+                : _paths.ResolveEpisodeRelativePath(novelFolder, epFolder, v.RelativeImagePath);
+            var isCurrent = string.Equals(v.RelativeImagePath, Model.SelectedImageRelativePath, StringComparison.OrdinalIgnoreCase);
+            Versions.Add(new IllustrationVersionViewModel(v, abs, i + 1, isCurrent));
+        }
+
+        OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(StatusDisplayName));
+        OnPropertyChanged(nameof(IsApproved));
+        OnPropertyChanged(nameof(HasImage));
+        OnPropertyChanged(nameof(LastError));
+        OnPropertyChanged(nameof(SelectedImageAbsolutePath));
+        OnPropertyChanged(nameof(ApproveButtonLabel));
+    }
+}
+
+public sealed class ScopeOption
+{
+    public string? Id { get; init; }
+    public string DisplayName { get; init; } = string.Empty;
+}
+
+public sealed record ThemeModeOption(AppThemeMode Mode, string DisplayName);
+public sealed record BodyFontOption(NovelFontFamilyKind Kind, string DisplayName);
+public sealed record PreviewAppearanceState(NovelFontFamilyKind FontKind, double FontSize, bool IsDark);

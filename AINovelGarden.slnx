@@ -1,3 +1,7 @@
 <Solution>
   <Project Path="AINovelGarden/AINovelGarden.csproj" />
+  <Project Path="AINovelGarden.Update/AINovelGarden.Update.csproj" />
+  <Project Path="AINovelGarden.Launcher/AINovelGarden.Launcher.csproj" />
+  <Project Path="AINovelGarden.Tests/AINovelGarden.Tests.csproj" />
+  <Project Path="AINovelGarden.Update.Tests/AINovelGarden.Update.Tests.csproj" />
 </Solution>

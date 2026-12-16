@@ -1,0 +1,575 @@
+<UserControl x:Class="AINovelGarden.Views.StoryBibleView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:infra="clr-namespace:AINovelGarden.Infrastructure">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Story Bible Sub-Navigation Header -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="12,9" Margin="0,0,0,10">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="💾 設定資料を保存" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveNovelCommand}" />
+                <WrapPanel VerticalAlignment="Center">
+                    <Button Content="🌍 作品・世界観・章" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleWorldActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="World" />
+                    <Button Content="👤 登場人物" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleCharactersActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="Characters" />
+                    <Button Content="🔗 人物関係" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleRelationshipsActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="Relationships" />
+                    <Button Content="🏛 固有設定" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleLoreActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="Lore" />
+                    <Button Content="📜 あらすじ・出来事" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleTimelineActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="Timeline" />
+                    <Button Content="🧩 伏線管理" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleForeshadowingActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="Foreshadowing" />
+                    <Button Content="🌱 AI新設定候補" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleCandidatesActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="Candidates" />
+                    <Button Content="🔍 矛盾チェック" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleConsistencyActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="Consistency" />
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Sub-view Content Stack -->
+        <Grid Grid.Row="1">
+            <!-- 1. World, Style & Chapters -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsBibleWorldActive, Converter={StaticResource BoolToVis}}">
+                <StackPanel MaxWidth="1020" HorizontalAlignment="Left">
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="作品の基本情報" Style="{StaticResource SectionTitleStyle}" />
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="作品タイトル" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding NovelTitle, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="著者名（青空文庫・HTML出力に使用）" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding NovelAuthor, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="ジャンル" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding NovelGenre, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="作品概要・全体の構想" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Text="{Binding NovelSynopsis, UpdateSourceTrigger=PropertyChanged}"
+                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="80" Margin="0,0,0,10" />
+
+                            <TextBlock Text="世界観・舞台設定（時代背景、地理、社会構造、ルールなど）" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Text="{Binding BibleWorldSetting, UpdateSourceTrigger=PropertyChanged}"
+                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Height="150" Margin="0,0,0,10" />
+
+                            <TextBlock Text="文体・語り口ルール（視点・一人称/三人称・文体の雰囲気など）" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Text="{Binding BibleStyleGuide, UpdateSourceTrigger=PropertyChanged}"
+                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="74" Margin="0,0,0,10" />
+
+                            <TextBlock Text="挿絵の共通画風ヒント（Nano Banana作画時に引き継ぎ）" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Text="{Binding BibleArtStyleHint, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Chapter Management -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Content="＋ 章を追加" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding AddChapterCommand}" Margin="0,0,6,0" />
+                                    <Button Content="↑" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding MoveChapterUpCommand}" Margin="0,0,4,0" />
+                                    <Button Content="↓" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding MoveChapterDownCommand}" Margin="0,0,6,0" />
+                                    <Button Content="🗑 章を削除" Style="{StaticResource DangerButtonStyle}" Command="{Binding DeleteChapterCommand}" />
+                                </StackPanel>
+                                <TextBlock Text="章構成の管理" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ListBox ItemsSource="{Binding CurrentChapters}"
+                                     SelectedItem="{Binding SelectedChapterForManagement, Mode=TwoWay}"
+                                     BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch" MaxHeight="240">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="7" Padding="8" Margin="0,0,0,6" Background="{DynamicResource SurfaceSubtleBrush}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="260" />
+                                                    <ColumnDefinition Width="10" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold" />
+                                                <TextBox Grid.Column="2" Text="{Binding Summary, UpdateSourceTrigger=PropertyChanged}" ToolTip="この章の概要メモ" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 2. Characters & Character Reference Images -->
+            <infra:SplitPanelGrid PanelWidth="{Binding Settings.PanelWidths.BibleCharactersList}"
+                                  Visibility="{Binding IsBibleCharactersActive, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="260" MinWidth="200" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" MinWidth="460" />
+                </Grid.ColumnDefinitions>
+                <GridSplitter Style="{StaticResource PanelSplitterStyle}" />
+
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="10">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Top" Content="＋ 登場人物を追加" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddCharacterCommand}" Margin="0,0,0,8" />
+                        <ListBox ItemsSource="{Binding BibleCharacters}"
+                                 SelectedItem="{Binding SelectedCharacter, Mode=TwoWay}"
+                                 BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,6" Background="{DynamicResource CardBgBrush}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="Bold" FontSize="13" />
+                                            <TextBlock Text="{Binding Role}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding LinkedAssetCount, StringFormat='参考画像: {0}枚'}" FontSize="10.5" Foreground="{DynamicResource AccentBrush}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                    <Grid>
+                        <TextBlock Text="左の一覧から登場人物を選択するか、新しく追加してください。" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding HasSelectedCharacter, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelectedCharacter, Converter={StaticResource BoolToVis}}">
+                            <StackPanel DataContext="{Binding SelectedCharacter}">
+                                <DockPanel Margin="0,0,0,10">
+                                    <Button DockPanel.Dock="Right" Content="🗑 この人物を削除" Style="{StaticResource DangerButtonStyle}"
+                                            Command="{Binding DataContext.DeleteCharacterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    <TextBlock Text="登場人物プロフィール" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="名前" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="読み仮名" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding Reading, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="役割・立場" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding Role, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="容姿・服装・外見の特徴（挿絵生成にも反映されます）" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding Appearance, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="74" Margin="0,0,0,10" />
+
+                                <TextBlock Text="性格・価値観・行動傾向" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding Personality, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="74" Margin="0,0,0,10" />
+
+                                <TextBlock Text="口調・一人称・話し方のクセ" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding SpeechStyle, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="64" Margin="0,0,0,10" />
+
+                                <TextBlock Text="能力・特技・弱点" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding Abilities, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="64" Margin="0,0,0,10" />
+
+                                <TextBlock Text="現在の状態・物語を通じた変化メモ" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding CurrentStatusAndChanges, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="64" Margin="0,0,0,14" />
+
+                                <!-- Character Reference Sheets -->
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Content="＋ この人物の参考画像を登録" Style="{StaticResource SecondaryButtonStyle}" Padding="9,4" FontSize="11.5"
+                                            Command="{Binding DataContext.ImportCharacterReferenceAssetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    <TextBlock Text="この登場人物に紐づける参考画像・キャラクターシート" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0" />
+                                </DockPanel>
+                                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Background="{DynamicResource SurfaceSubtleBrush}" MaxHeight="160">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding DataContext.SelectedCharacterReferenceOptions, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="6" Margin="0,0,8,8" Background="{DynamicResource CardBgBrush}" Width="175">
+                                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <Image Source="{Binding AbsoluteImagePath, Converter={StaticResource FilePathToImage}, ConverterParameter=80}" Width="34" Height="34" Stretch="UniformToFill" Margin="2,0,6,0" />
+                                                                <TextBlock Text="{Binding Name}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Width="105" />
+                                                            </StackPanel>
+                                                        </CheckBox>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </infra:SplitPanelGrid>
+
+            <!-- 3. Character Relationships -->
+            <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding IsBibleRelationshipsActive, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Content="＋ 関係を追加" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddRelationshipCommand}" />
+                        <TextBlock Text="登場人物間の関係性" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding BibleRelationships}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8" Background="{DynamicResource SurfaceSubtleBrush}">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="26" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="10" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0" Text="{Binding FromCharacterName, UpdateSourceTrigger=PropertyChanged}" ToolTip="人物A" />
+                                                <TextBlock Grid.Column="1" Text="⇔" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" />
+                                                <TextBox Grid.Column="2" Text="{Binding ToCharacterName, UpdateSourceTrigger=PropertyChanged}" ToolTip="人物B" />
+                                                <TextBox Grid.Column="4" Text="{Binding RelationType, UpdateSourceTrigger=PropertyChanged}" ToolTip="関係（例: 幼馴染・師弟・宿敵）" />
+                                                <Button Grid.Column="5" Content="削除" Style="{StaticResource DangerButtonStyle}" Padding="8,4" Margin="8,0,0,0"
+                                                        Command="{Binding DataContext.DeleteRelationshipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" />
+                                            </Grid>
+                                            <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" ToolTip="関係の詳細・経緯・感情の変化" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- 4. Lore Entries (Locations, Facilities, Organizations, Magic, Items) -->
+            <infra:SplitPanelGrid PanelWidth="{Binding Settings.PanelWidths.BibleLoreList}"
+                                  Visibility="{Binding IsBibleLoreActive, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="270" MinWidth="200" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" MinWidth="460" />
+                </Grid.ColumnDefinitions>
+                <GridSplitter Style="{StaticResource PanelSplitterStyle}" />
+
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="10">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Top" Content="＋ 固有設定を追加" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddLoreEntryCommand}" Margin="0,0,0,8" />
+                        <ListBox ItemsSource="{Binding BibleLoreEntries}" SelectedItem="{Binding SelectedLore, Mode=TwoWay}"
+                                 BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,6" Background="{DynamicResource CardBgBrush}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding CategoryDisplayName}" FontSize="10.5" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" />
+                                            <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                    <Grid>
+                        <TextBlock Text="地名・施設・組織・魔法などの固有設定を選択するか、新しく追加してください。" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding HasSelectedLore, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelectedLore, Converter={StaticResource BoolToVis}}">
+                            <StackPanel DataContext="{Binding SelectedLore}">
+                                <DockPanel Margin="0,0,0,10">
+                                    <Button DockPanel.Dock="Right" Content="🗑 削除" Style="{StaticResource DangerButtonStyle}"
+                                            Command="{Binding DataContext.DeleteLoreEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    <TextBlock Text="固有設定の詳細" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="名称" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="カテゴリ" Style="{StaticResource FieldLabelStyle}" />
+                                        <ComboBox ItemsSource="{Binding DataContext.LoreCategories, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  SelectedItem="{Binding Category, Mode=TwoWay}" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="概要（一言まとめ）" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding Summary, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="64" Margin="0,0,0,10" />
+                                <TextBlock Text="詳細設定・制約・歴史・ルール" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding Details, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Height="220" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </infra:SplitPanelGrid>
+
+            <!-- 5. Episode Summaries & Timeline Events -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsBibleTimelineActive, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" Content="＋ 重要な出来事を追加" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddTimelineEventCommand}" />
+                                <TextBlock Text="重要な出来事・人物の変化（物語年表）" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding BibleTimelineEvents}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8" Background="{DynamicResource SurfaceSubtleBrush}">
+                                            <StackPanel>
+                                                <Grid Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="120" />
+                                                        <ColumnDefinition Width="8" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBox Grid.Column="0" Text="{Binding EpisodeLabel, UpdateSourceTrigger=PropertyChanged}" ToolTip="該当話（例: 第3話）" />
+                                                    <TextBox Grid.Column="2" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold" ToolTip="出来事タイトル" />
+                                                    <Button Grid.Column="3" Content="削除" Style="{StaticResource DangerButtonStyle}" Padding="8,4" Margin="8,0,0,0"
+                                                            Command="{Binding DataContext.DeleteTimelineEventCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}" />
+                                                </Grid>
+                                                <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,5" ToolTip="出来事の内容" />
+                                                <TextBox Text="{Binding CharacterChanges, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" ToolTip="人物の変化・影響" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel>
+                            <TextBlock Text="各エピソードのあらすじ一覧" Style="{StaticResource SectionTitleStyle}" />
+                            <ItemsControl ItemsSource="{Binding CurrentEpisodes}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,6" Background="{DynamicResource CardBgBrush}">
+                                            <StackPanel>
+                                                <TextBlock FontWeight="Bold" FontSize="13">
+                                                    <Run Text="{Binding EpisodeLabel, Mode=OneWay}" />
+                                                    <Run Text="『" /><Run Text="{Binding DisplayTitle, Mode=OneWay}" /><Run Text="』" />
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding SummaryPreview}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 6. Foreshadowing Tracker -->
+            <infra:SplitPanelGrid PanelWidth="{Binding Settings.PanelWidths.BibleForeshadowingList}"
+                                  Visibility="{Binding IsBibleForeshadowingActive, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="270" MinWidth="200" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" MinWidth="460" />
+                </Grid.ColumnDefinitions>
+                <GridSplitter Style="{StaticResource PanelSplitterStyle}" />
+
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="10">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Top" Content="＋ 伏線を追加" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddForeshadowingCommand}" Margin="0,0,0,8" />
+                        <ListBox ItemsSource="{Binding BibleForeshadowings}" SelectedItem="{Binding SelectedForeshadowing, Mode=TwoWay}"
+                                 BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,6" Background="{DynamicResource CardBgBrush}">
+                                        <StackPanel>
+                                            <Border Background="{Binding Status, Converter={StaticResource FshStatusToBrush}}" CornerRadius="99" Padding="7,1" HorizontalAlignment="Left" Margin="0,0,0,4">
+                                                <TextBlock Text="{Binding StatusDisplayName}" Foreground="#FFFFFF" FontSize="10" FontWeight="SemiBold" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding PlantedInEpisode, StringFormat='設置: {0}'}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                    <Grid>
+                        <TextBlock Text="未回収の伏線を選択するか、新しく追加してください。" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding HasSelectedForeshadowing, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelectedForeshadowing, Converter={StaticResource BoolToVis}}">
+                            <StackPanel DataContext="{Binding SelectedForeshadowing}">
+                                <DockPanel Margin="0,0,0,10">
+                                    <Button DockPanel.Dock="Right" Content="🗑 削除" Style="{StaticResource DangerButtonStyle}"
+                                            Command="{Binding DataContext.DeleteForeshadowingCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    <TextBlock Text="伏線の詳細" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="伏線タイトル" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="設置した話" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding PlantedInEpisode, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="回収ステータス" Style="{StaticResource FieldLabelStyle}" />
+                                        <ComboBox ItemsSource="{Binding DataContext.ForeshadowingStatuses, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  SelectedItem="{Binding Status, Mode=TwoWay}" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="伏線の内容・ヒント" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="110" Margin="0,0,0,10" />
+                                <TextBlock Text="回収予定・回収済みメモ" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding ResolutionNotes, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="110" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </infra:SplitPanelGrid>
+
+            <!-- 7. AI Extracted Setting Candidates -->
+            <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding IsBibleCandidatesActive, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Content="✨ 現在の話から新設定候補を抽出" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AnalyzeAndExtractSettingsCommand}" />
+                        <StackPanel>
+                            <TextBlock Text="🌱 AIが本文から抽出した新設定・人物・伏線候補" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,2" />
+                            <TextBlock Text="AIが執筆中に新しく考案した設定を確認し、ワンクリックで正式な設定資料へ取り込めます。" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Grid>
+                        <TextBlock Text="現在、未確認の新設定候補はありません。「✨ 現在の話から新設定候補を抽出」を押すと本文を解析します。"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding HasPendingCandidates, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasPendingCandidates, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl ItemsSource="{Binding PendingSettingCandidates}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8" Background="{DynamicResource SurfaceSubtleBrush}">
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                                    <Button Content="✅ 設定資料へ採用" Style="{StaticResource PrimaryButtonStyle}" Padding="10,5" FontSize="12" Margin="0,0,6,0"
+                                                            Command="{Binding DataContext.AdoptCandidateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}" />
+                                                    <Button Content="✕ 却下" Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="12"
+                                                            Command="{Binding DataContext.DismissCandidateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}" />
+                                                </StackPanel>
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                                        <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="99" Padding="8,2" Margin="0,0,8,0">
+                                                            <TextBlock Text="{Binding KindDisplayName}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                                                        </Border>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding SubCategory, StringFormat='（{0}）'}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"
+                                                                   Visibility="{Binding SubCategory, Converter={StaticResource NullToVis}}" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Summary}" FontSize="12.5" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding Details}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                               Visibility="{Binding Details, Converter={StaticResource NullToVis}}" />
+                                                    <TextBlock Text="{Binding ExtraSummary}" FontSize="11.5" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,3,0,0"
+                                                               Visibility="{Binding ExtraSummary, Converter={StaticResource NullToVis}}" />
+                                                    <TextBlock Text="{Binding SourceEpisodeTitle, StringFormat='抽出元: {0}'}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- 8. Consistency Checker -->
+            <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding IsBibleConsistencyActive, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <DockPanel Margin="0,0,0,6">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="🔍 現在の話をチェック" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding CheckConsistencyCurrentCommand}" Margin="0,0,8,0" />
+                                <Button Content="🔍 全エピソードを一括チェック" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CheckConsistencyAllCommand}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="🔍 設定変更と過去本文の矛盾チェック" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,2" />
+                                <TextBlock Text="最新の「設定資料」を基準に、既存エピソード本文との食い違い（容姿・口調・関係性・固有設定・時系列・伏線）をAIが確認します。"
+                                           FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10"
+                                Visibility="{Binding ConsistencySummary, Converter={StaticResource NullToVis}}">
+                            <TextBlock Text="{Binding ConsistencySummary}" FontSize="12.5" TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding ConsistencyIssues}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8" Background="{DynamicResource CardBgBrush}">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="📝 該当話を開いて修正指示セット" Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                    Command="{Binding DataContext.JumpToConsistencyIssueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" />
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                                    <Border Background="{Binding Severity, Converter={StaticResource IssueSeverityToBrush}}" CornerRadius="99" Padding="8,2" Margin="0,0,8,0">
+                                                        <TextBlock Text="{Binding SeverityDisplayName}" Foreground="#FFFFFF" FontSize="10.5" FontWeight="Bold" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding EpisodeLabel}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <TextBlock Text="{Binding Category}" FontSize="12" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Description}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,4" />
+                                                <TextBlock Text="{Binding Excerpt, StringFormat='該当本文: 「{0}」'}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                                           Visibility="{Binding Excerpt, Converter={StaticResource NullToVis}}" />
+                                                <TextBlock Text="{Binding Suggestion, StringFormat='修正案: {0}'}" FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

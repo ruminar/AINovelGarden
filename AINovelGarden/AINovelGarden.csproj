@@ -6,6 +6,24 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <AssemblyName>AINovelGarden</AssemblyName>
+    <Product>AINovelGarden</Product>
+    <Version>0.1.0</Version>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <Description>AIと共同で長編・連載小説を執筆し世界観や挿絵を育てるポータブルデスクトップアプリ</Description>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AINovelGarden.Update\AINovelGarden.Update.csproj" />
+    <EmbeddedResource Include="$(UpdateProfileFile)" LogicalName="AINovelGarden.UpdateProfile.json" Condition="'$(UpdateProfileFile)' != ''" />
+    <InternalsVisibleTo Include="AINovelGarden.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
+  </ItemGroup>
 
 </Project>

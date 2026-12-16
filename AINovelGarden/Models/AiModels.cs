@@ -1,0 +1,186 @@
+using System.Text.Json.Serialization;
+
+namespace AINovelGarden.Models;
+
+public enum ConsistencySeverity
+{
+    Low,
+    Medium,
+    High
+}
+
+public enum ExportFormatKind
+{
+    PlainTextUtf8,
+    MarkdownWithImages,
+    AozoraBunkoWithImages,
+    HtmlWithImages
+}
+
+public sealed class EpisodeDraftRequest
+{
+    public required NovelProject Novel { get; set; }
+    public NovelChapter? Chapter { get; set; }
+    public int EpisodeNumber { get; set; } = 1;
+    public string EpisodeTitleHint { get; set; } = string.Empty;
+    public string OutlineMemo { get; set; } = string.Empty;
+    public int TargetWordCount { get; set; } = 3000;
+    public List<NovelEpisode> PreviousEpisodes { get; set; } = [];
+}
+
+public sealed class EpisodeDraftResult
+{
+    public string Title { get; set; } = string.Empty;
+    public string BodyText { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
+    public string KeyEventsAndChanges { get; set; } = string.Empty;
+    public List<SettingCandidate> NewSettingCandidates { get; set; } = [];
+    public string RawResponse { get; set; } = string.Empty;
+}
+
+public sealed class EpisodeContinueRequest
+{
+    public required NovelProject Novel { get; set; }
+    public required NovelEpisode Episode { get; set; }
+    public NovelChapter? Chapter { get; set; }
+    public string ContinuationGuidance { get; set; } = string.Empty;
+    public int AdditionalWordCount { get; set; } = 1500;
+    public List<NovelEpisode> PreviousEpisodes { get; set; } = [];
+}
+
+public sealed class EpisodeContinueResult
+{
+    public string ContinuationText { get; set; } = string.Empty;
+    public string Notes { get; set; } = string.Empty;
+}
+
+public sealed class EpisodeRevisionRequest
+{
+    public required NovelProject Novel { get; set; }
+    public required NovelEpisode Episode { get; set; }
+    public string? SelectedExcerpt { get; set; }
+    public string RevisionInstruction { get; set; } = string.Empty;
+    public List<NovelEpisode> PreviousEpisodes { get; set; } = [];
+}
+
+public sealed class EpisodeRevisionResult
+{
+    public string Title { get; set; } = string.Empty;
+    public string RevisedText { get; set; } = string.Empty;
+    public bool IsPartialReplacement { get; set; }
+    public string ChangeNotes { get; set; } = string.Empty;
+}
+
+public sealed class ConsultationRequest
+{
+    public required NovelProject Novel { get; set; }
+    public NovelEpisode? CurrentEpisode { get; set; }
+    public List<NovelEpisode> AllEpisodes { get; set; } = [];
+    public required string UserMessage { get; set; }
+}
+
+public sealed class ConsultationResult
+{
+    public string Reply { get; set; } = string.Empty;
+    public string SuggestedOutlineSnippet { get; set; } = string.Empty;
+}
+
+public sealed class EpisodeAnalysisResult
+{
+    public string Summary { get; set; } = string.Empty;
+    public string KeyEventsAndChanges { get; set; } = string.Empty;
+    public List<SettingCandidate> Candidates { get; set; } = [];
+}
+
+public sealed class ConsistencyIssue
+{
+    public string EpisodeId { get; set; } = string.Empty;
+    public string EpisodeLabel { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public ConsistencySeverity Severity { get; set; } = ConsistencySeverity.Medium;
+
+    public string Excerpt { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string Suggestion { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public string SeverityDisplayName => Severity switch
+    {
+        ConsistencySeverity.High => "重大な矛盾",
+        ConsistencySeverity.Medium => "要注意",
+        _ => "軽微な確認"
+    };
+}
+
+public sealed class ConsistencyCheckResult
+{
+    public string Summary { get; set; } = string.Empty;
+    public List<ConsistencyIssue> Issues { get; set; } = [];
+}
+
+public sealed class IllustrationProposalItem
+{
+    public string Title { get; set; } = string.Empty;
+    public string PlacementDescription { get; set; } = string.Empty;
+    public string InsertAfterLine { get; set; } = string.Empty;
+    public string Purpose { get; set; } = string.Empty;
+    public string Prompt { get; set; } = string.Empty;
+    public string Caption { get; set; } = string.Empty;
+    public string AspectRatio { get; set; } = "16:9";
+    public bool IsCoverOrFrontispiece { get; set; }
+    public List<string> SuggestedReferenceAssetNames { get; set; } = [];
+}
+
+public sealed class IllustrationProposalResult
+{
+    public List<IllustrationProposalItem> Proposals { get; set; } = [];
+    public string RawResponse { get; set; } = string.Empty;
+}
+
+public sealed class IllustrationGenerationRequest
+{
+    public required IllustrationSlot Slot { get; set; }
+    public required string EpisodeFolderAbsolutePath { get; set; }
+    public string ArtStyleHint { get; set; } = string.Empty;
+    public List<ResolvedReferenceAsset> ReferenceAssets { get; set; } = [];
+}
+
+public sealed class ResolvedReferenceAsset
+{
+    public required ReferenceAsset Asset { get; set; }
+    public required string AbsoluteImagePath { get; set; }
+}
+
+public sealed class IllustrationGenerationResult
+{
+    public bool Success { get; set; }
+    public string? RelativeImagePath { get; set; }
+    public string? AbsoluteImagePath { get; set; }
+    public string SourceLabel { get; set; } = "Nano Banana";
+    public string? Message { get; set; }
+    public string? ErrorDetail { get; set; }
+}
+
+public sealed class CliDiagnosticResult
+{
+    public bool IsAvailable { get; set; }
+    public bool IsAuthenticated { get; set; }
+    public string ResolvedExecutable { get; set; } = string.Empty;
+    public string VersionInfo { get; set; } = string.Empty;
+    public string UsageSummary { get; set; } = string.Empty;
+    public List<string> AvailableModels { get; set; } = [];
+    public string Message { get; set; } = string.Empty;
+}
+
+public sealed record PreviewNavigationTarget(
+    string BaseDirectory,
+    string PreviewHtmlPath,
+    long VersionTicks);
+
+public sealed record ExportOutputResult(
+    ExportFormatKind Format,
+    string OutputDirectory,
+    string MainFilePath,
+    int CopiedImageCount);

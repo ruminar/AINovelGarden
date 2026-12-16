@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>AINovelGarden</AssemblyName>
+    <PackageId>AINovelGarden.Launcher</PackageId>
+    <Version>0.1.0</Version>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AINovelGarden.Update\AINovelGarden.Update.csproj" />
+    <EmbeddedResource Include="$(UpdateProfileFile)" LogicalName="AINovelGarden.UpdateProfile.json" Condition="'$(UpdateProfileFile)' != ''" />
+    <InternalsVisibleTo Include="AINovelGarden.Update.Tests" />
+  </ItemGroup>
+
+</Project>
