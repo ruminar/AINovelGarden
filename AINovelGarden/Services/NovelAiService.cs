@@ -17,7 +17,13 @@ public interface INovelAiService
     Task<IllustrationProposalResult> ProposeIllustrationsAsync(NovelProject novel, NovelEpisode episode, IReadOnlyList<ReferenceAsset> availableAssets, AppSettings settings, CancellationToken ct = default);
 }
 
-public sealed partial class NovelAiService : INovelAiService
+public interface IAiGenerationStatusReporter
+{
+    string? LastGenerationWarning { get; }
+    event EventHandler<string>? GenerationStatusUpdated;
+}
+
+public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatusReporter
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -164,40 +170,49 @@ public sealed partial class NovelAiService : INovelAiService
     private readonly AntigravityCliRunner _cliRunner;
     private readonly ISecretStore _secretStore;
     private readonly HttpClient _httpClient;
+    private readonly IOllamaClient _ollamaClient;
 
-    public NovelAiService(AntigravityCliRunner cliRunner, ISecretStore secretStore, HttpClient? httpClient = null)
+    public string? LastGenerationWarning { get; private set; }
+    public event EventHandler<string>? GenerationStatusUpdated;
+
+    public NovelAiService(
+        AntigravityCliRunner cliRunner,
+        ISecretStore secretStore,
+        HttpClient? httpClient = null,
+        IOllamaClient? ollamaClient = null)
     {
         _cliRunner = cliRunner;
         _secretStore = secretStore;
         _httpClient = httpClient ?? new HttpClient();
+        _ollamaClient = ollamaClient ?? new OllamaClient();
     }
 
     public async Task<EpisodeDraftResult> DraftEpisodeAsync(EpisodeDraftRequest request, AppSettings settings, CancellationToken ct = default)
     {
         var prompt = BuildDraftPrompt(request);
         var raw = await InvokeTextAiAsync(prompt, DraftJsonSchema, settings, ct);
-        return ParseDraftResult(raw, request.EpisodeTitleHint, request.EpisodeNumber);
+        return ParseDraftResult(raw, request.EpisodeTitleHint, request.EpisodeNumber, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
     public async Task<EpisodeContinueResult> ContinueEpisodeAsync(EpisodeContinueRequest request, AppSettings settings, CancellationToken ct = default)
     {
         var prompt = BuildContinuePrompt(request);
         var raw = await InvokeTextAiAsync(prompt, ContinueJsonSchema, settings, ct);
-        return ParseContinueResult(raw);
+        return ParseContinueResult(raw, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
     public async Task<EpisodeRevisionResult> ReviseEpisodeAsync(EpisodeRevisionRequest request, AppSettings settings, CancellationToken ct = default)
     {
         var prompt = BuildRevisionPrompt(request);
         var raw = await InvokeTextAiAsync(prompt, RevisionJsonSchema, settings, ct);
-        return ParseRevisionResult(raw, !string.IsNullOrWhiteSpace(request.SelectedExcerpt), request.Episode.Title);
+        return ParseRevisionResult(raw, !string.IsNullOrWhiteSpace(request.SelectedExcerpt), request.Episode.Title, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
     public async Task<ConsultationResult> ConsultStoryAsync(ConsultationRequest request, AppSettings settings, CancellationToken ct = default)
     {
         var prompt = BuildConsultationPrompt(request);
         var raw = await InvokeTextAiAsync(prompt, ConsultationJsonSchema, settings, ct);
-        return ParseConsultationResult(raw);
+        return ParseConsultationResult(raw, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
     public async Task<EpisodeAnalysisResult> AnalyzeEpisodeAndExtractSettingsAsync(
@@ -208,7 +223,7 @@ public sealed partial class NovelAiService : INovelAiService
     {
         var prompt = BuildAnalysisPrompt(novel, episode);
         var raw = await InvokeTextAiAsync(prompt, AnalysisJsonSchema, settings, ct);
-        return ParseAnalysisResult(raw, $"{episode.EpisodeLabel}『{episode.DisplayTitle}』");
+        return ParseAnalysisResult(raw, $"{episode.EpisodeLabel}『{episode.DisplayTitle}』", strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
     public async Task<ConsistencyCheckResult> CheckConsistencyAsync(
@@ -219,7 +234,7 @@ public sealed partial class NovelAiService : INovelAiService
     {
         var prompt = BuildConsistencyCheckPrompt(novel, targetEpisodes);
         var raw = await InvokeTextAiAsync(prompt, ConsistencyJsonSchema, settings, ct);
-        return ParseConsistencyResult(raw);
+        return ParseConsistencyResult(raw, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
     public async Task<IllustrationProposalResult> ProposeIllustrationsAsync(
@@ -236,6 +251,32 @@ public sealed partial class NovelAiService : INovelAiService
 
     private async Task<string> InvokeTextAiAsync(string prompt, string jsonSchema, AppSettings settings, CancellationToken ct)
     {
+        LastGenerationWarning = null;
+
+        if (settings.TextAiProvider == TextAiProviderKind.Ollama)
+        {
+            // Strictly uses the configured Ollama server; NEVER silently falls back to Antigravity CLI or pay-as-you-go APIs.
+            var progress = new Progress<OllamaGenerationProgress>(p =>
+            {
+                GenerationStatusUpdated?.Invoke(
+                    this,
+                    LocalizationService.Instance.Format("Status.OllamaGeneratingProgress", p.ModelName, p.GeneratedChars));
+            });
+
+            var res = await _ollamaClient.GenerateChatAsync(
+                settings,
+                new OllamaChatRequest
+                {
+                    Prompt = prompt,
+                    JsonSchema = jsonSchema,
+                    Progress = progress
+                },
+                ct);
+
+            LastGenerationWarning = res.ContextWarning;
+            return res.Content;
+        }
+
         if (settings.TextAiProvider == TextAiProviderKind.AntigravityCli)
         {
             // Strictly uses Antigravity CLI subscription quota; NEVER silently falls back to pay-as-you-go API.
@@ -490,7 +531,7 @@ public sealed partial class NovelAiService : INovelAiService
             episode.BodyText);
     }
 
-    public static EpisodeDraftResult ParseDraftResult(string raw, string fallbackTitle, int episodeNumber)
+    public static EpisodeDraftResult ParseDraftResult(string raw, string fallbackTitle, int episodeNumber, bool strictJson = false)
     {
         var json = ExtractJsonBlock(raw);
         if (!string.IsNullOrWhiteSpace(json))
@@ -509,8 +550,16 @@ public sealed partial class NovelAiService : INovelAiService
             }
             catch
             {
-                // Fallback below
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
             }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
         }
 
         return new EpisodeDraftResult
@@ -521,7 +570,7 @@ public sealed partial class NovelAiService : INovelAiService
         };
     }
 
-    public static EpisodeContinueResult ParseContinueResult(string raw)
+    public static EpisodeContinueResult ParseContinueResult(string raw, bool strictJson = false)
     {
         var json = ExtractJsonBlock(raw);
         if (!string.IsNullOrWhiteSpace(json))
@@ -536,8 +585,16 @@ public sealed partial class NovelAiService : INovelAiService
             }
             catch
             {
-                // Fallback
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
             }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
         }
 
         return new EpisodeContinueResult
@@ -547,7 +604,7 @@ public sealed partial class NovelAiService : INovelAiService
         };
     }
 
-    public static EpisodeRevisionResult ParseRevisionResult(string raw, bool isPartial, string fallbackTitle)
+    public static EpisodeRevisionResult ParseRevisionResult(string raw, bool isPartial, string fallbackTitle, bool strictJson = false)
     {
         var json = ExtractJsonBlock(raw);
         if (!string.IsNullOrWhiteSpace(json))
@@ -565,8 +622,16 @@ public sealed partial class NovelAiService : INovelAiService
             }
             catch
             {
-                // Fallback
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
             }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
         }
 
         return new EpisodeRevisionResult
@@ -578,7 +643,7 @@ public sealed partial class NovelAiService : INovelAiService
         };
     }
 
-    public static ConsultationResult ParseConsultationResult(string raw)
+    public static ConsultationResult ParseConsultationResult(string raw, bool strictJson = false)
     {
         var json = ExtractJsonBlock(raw);
         if (!string.IsNullOrWhiteSpace(json))
@@ -593,8 +658,16 @@ public sealed partial class NovelAiService : INovelAiService
             }
             catch
             {
-                // Fallback
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
             }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
         }
 
         return new ConsultationResult
@@ -604,7 +677,7 @@ public sealed partial class NovelAiService : INovelAiService
         };
     }
 
-    public static EpisodeAnalysisResult ParseAnalysisResult(string raw, string sourceEpisodeTitle)
+    public static EpisodeAnalysisResult ParseAnalysisResult(string raw, string sourceEpisodeTitle, bool strictJson = false)
     {
         var json = ExtractJsonBlock(raw);
         if (!string.IsNullOrWhiteSpace(json))
@@ -624,8 +697,16 @@ public sealed partial class NovelAiService : INovelAiService
             }
             catch
             {
-                // Fallback
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
             }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
         }
 
         return new EpisodeAnalysisResult
@@ -636,7 +717,7 @@ public sealed partial class NovelAiService : INovelAiService
         };
     }
 
-    public static ConsistencyCheckResult ParseConsistencyResult(string raw)
+    public static ConsistencyCheckResult ParseConsistencyResult(string raw, bool strictJson = false)
     {
         var json = ExtractJsonBlock(raw);
         if (!string.IsNullOrWhiteSpace(json))
@@ -652,8 +733,16 @@ public sealed partial class NovelAiService : INovelAiService
             }
             catch
             {
-                // Fallback
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
             }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
         }
 
         return new ConsistencyCheckResult
@@ -661,6 +750,14 @@ public sealed partial class NovelAiService : INovelAiService
             Summary = raw.Trim(),
             Issues = []
         };
+    }
+
+    private static bool LooksLikeStructuredPayload(string raw)
+    {
+        var trimmed = (raw ?? string.Empty).TrimStart();
+        return trimmed.StartsWith('{') ||
+               trimmed.StartsWith('[') ||
+               trimmed.StartsWith("```", StringComparison.Ordinal);
     }
 
     public static IllustrationProposalResult ParseIllustrationProposalResult(string raw)

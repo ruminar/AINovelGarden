@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using AINovelGarden.Infrastructure;
@@ -360,6 +361,237 @@ public sealed partial class MainViewModel
         set => SetProperty(ref _cliDiagnosticMessage, value);
     }
 
+    // --- Text AI Provider & Ollama Settings ---
+    public TextAiProviderKind TextAiProvider
+    {
+        get => Settings.TextAiProvider;
+        set
+        {
+            if (Settings.TextAiProvider == value) return;
+            Settings.TextAiProvider = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsAntigravityCliSelected));
+            OnPropertyChanged(nameof(IsOllamaSelected));
+            OnPropertyChanged(nameof(IsGeminiApiSelected));
+        }
+    }
+
+    public bool IsAntigravityCliSelected => Settings.TextAiProvider == TextAiProviderKind.AntigravityCli;
+    public bool IsOllamaSelected => Settings.TextAiProvider == TextAiProviderKind.Ollama;
+    public bool IsGeminiApiSelected => Settings.TextAiProvider == TextAiProviderKind.GeminiApi;
+
+    public ObservableCollection<string> OllamaModelNames { get; } = [];
+
+    private bool _hasDiagnosedOllama;
+    private string _ollamaDiagnosticMessage = string.Empty;
+    public string OllamaDiagnosticMessage
+    {
+        get => _ollamaDiagnosticMessage;
+        set => SetProperty(ref _ollamaDiagnosticMessage, value);
+    }
+
+    public string OllamaBaseUrl
+    {
+        get => Settings.OllamaBaseUrl;
+        set
+        {
+            var normalized = value ?? string.Empty;
+            if (Settings.OllamaBaseUrl == normalized) return;
+            Settings.OllamaBaseUrl = normalized;
+            OllamaClient.InvalidateModelInfoCache();
+            OnPropertyChanged();
+        }
+    }
+
+    public string OllamaModel
+    {
+        get => Settings.OllamaModel;
+        set
+        {
+            var normalized = value ?? string.Empty;
+            if (Settings.OllamaModel == normalized) return;
+            Settings.OllamaModel = normalized;
+            OnPropertyChanged();
+        }
+    }
+
+    private string _ollamaContextLengthText = string.Empty;
+    public string OllamaContextLengthText
+    {
+        get => _ollamaContextLengthText;
+        set
+        {
+            var text = value ?? string.Empty;
+            if (!SetProperty(ref _ollamaContextLengthText, text)) return;
+            Settings.OllamaContextLength = TryParseOptionalPositiveInt(text);
+        }
+    }
+
+    private string _ollamaTemperatureText = string.Empty;
+    public string OllamaTemperatureText
+    {
+        get => _ollamaTemperatureText;
+        set
+        {
+            var text = value ?? string.Empty;
+            if (!SetProperty(ref _ollamaTemperatureText, text)) return;
+            Settings.OllamaTemperature = TryParseOptionalNonNegativeDouble(text);
+        }
+    }
+
+    private string _ollamaTopPText = string.Empty;
+    public string OllamaTopPText
+    {
+        get => _ollamaTopPText;
+        set
+        {
+            var text = value ?? string.Empty;
+            if (!SetProperty(ref _ollamaTopPText, text)) return;
+            var parsed = TryParseOptionalNonNegativeDouble(text);
+            Settings.OllamaTopP = parsed is >= 0.0 and <= 1.0 ? parsed : null;
+        }
+    }
+
+    private string _ollamaMaxTokensText = string.Empty;
+    public string OllamaMaxTokensText
+    {
+        get => _ollamaMaxTokensText;
+        set
+        {
+            var text = value ?? string.Empty;
+            if (!SetProperty(ref _ollamaMaxTokensText, text)) return;
+            Settings.OllamaMaxTokens = TryParseOptionalNumPredict(text);
+        }
+    }
+
+    private string _ollamaTimeoutSecondsText = string.Empty;
+    public string OllamaTimeoutSecondsText
+    {
+        get => _ollamaTimeoutSecondsText;
+        set
+        {
+            var text = value ?? string.Empty;
+            if (!SetProperty(ref _ollamaTimeoutSecondsText, text)) return;
+            Settings.OllamaTimeoutSeconds = TryParseOptionalPositiveInt(text);
+        }
+    }
+
+    private void SyncOllamaSettingsToFields()
+    {
+        _ollamaContextLengthText = Settings.OllamaContextLength?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        _ollamaTemperatureText = Settings.OllamaTemperature?.ToString("0.###", CultureInfo.InvariantCulture) ?? string.Empty;
+        _ollamaTopPText = Settings.OllamaTopP?.ToString("0.###", CultureInfo.InvariantCulture) ?? string.Empty;
+        _ollamaMaxTokensText = Settings.OllamaMaxTokens?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        _ollamaTimeoutSecondsText = Settings.OllamaTimeoutSeconds?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+
+        if (!string.IsNullOrWhiteSpace(Settings.OllamaModel) && !OllamaModelNames.Contains(Settings.OllamaModel))
+        {
+            OllamaModelNames.Add(Settings.OllamaModel);
+        }
+    }
+
+    private static int? TryParseOptionalPositiveInt(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        return int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) && v > 0 ? v : null;
+    }
+
+    private static int? TryParseOptionalNumPredict(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        return int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) && (v > 0 || v == -1 || v == -2) ? v : null;
+    }
+
+    private static double? TryParseOptionalNonNegativeDouble(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        return double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && double.IsFinite(v) && v >= 0 ? v : null;
+    }
+
+    private void ResetOllamaParametersToDefaults()
+    {
+        OllamaContextLengthText = string.Empty;
+        OllamaTemperatureText = string.Empty;
+        OllamaTopPText = string.Empty;
+        OllamaMaxTokensText = string.Empty;
+        OllamaTimeoutSecondsText = string.Empty;
+        StatusMessage = LocalizationService.Instance.Get("Status.OllamaParamsReset");
+    }
+
+    private void ApplyFetchedOllamaModels(IReadOnlyList<OllamaModelInfo> models)
+    {
+        var currentModel = Settings.OllamaModel;
+        OllamaModelNames.Clear();
+        foreach (var m in models)
+        {
+            OllamaModelNames.Add(m.Name);
+        }
+
+        if (!string.IsNullOrWhiteSpace(currentModel) && !OllamaModelNames.Contains(currentModel))
+        {
+            OllamaModelNames.Insert(0, currentModel);
+        }
+        else if (string.IsNullOrWhiteSpace(currentModel) && models.Count > 0)
+        {
+            OllamaModel = models[0].Name;
+        }
+    }
+
+    private async Task TestOllamaConnectionAsync()
+    {
+        var loc = LocalizationService.Instance;
+        await RunBusyAsync(loc.Get("Status.OllamaTestingBusy"), async ct =>
+        {
+            var res = await OllamaClient.TestConnectionAsync(Settings, ct);
+            _hasDiagnosedOllama = true;
+            if (res.Success)
+            {
+                ApplyFetchedOllamaModels(res.Models);
+                var lines = new List<string> { res.Message };
+                foreach (var m in res.Models)
+                {
+                    lines.Add($"  • {m.DisplaySummary}");
+                }
+                OllamaDiagnosticMessage = string.Join("\n", lines);
+                StatusMessage = res.Message;
+            }
+            else
+            {
+                OllamaDiagnosticMessage = res.Message;
+                StatusMessage = res.Message;
+            }
+        });
+    }
+
+    private async Task RefreshOllamaModelsAsync()
+    {
+        var loc = LocalizationService.Instance;
+        await RunBusyAsync(loc.Get("Status.OllamaRefreshingModelsBusy"), async ct =>
+        {
+            var models = await OllamaClient.ListModelsAsync(Settings, ct);
+            _hasDiagnosedOllama = true;
+            ApplyFetchedOllamaModels(models);
+
+            if (models.Count > 0)
+            {
+                var summary = loc.Format("Status.OllamaModelsRefreshed", models.Count);
+                var lines = new List<string> { summary };
+                foreach (var m in models)
+                {
+                    lines.Add($"  • {m.DisplaySummary}");
+                }
+                OllamaDiagnosticMessage = string.Join("\n", lines);
+                StatusMessage = summary;
+            }
+            else
+            {
+                var noModels = loc.Get("Status.OllamaNoModelsFound");
+                OllamaDiagnosticMessage = noModels;
+                StatusMessage = noModels;
+            }
+        });
+    }
+
     private string _geminiApiKeyStatusText = string.Empty;
     public string GeminiApiKeyStatusText
     {
@@ -605,6 +837,7 @@ public sealed partial class MainViewModel
 
         if (!_hasExportedOnce) LastExportSummary = loc.Get("Preview.NotExportedYet");
         if (!_hasDiagnosedCli) CliDiagnosticMessage = loc.Get("Settings.CliDiagDefault");
+        if (!_hasDiagnosedOllama) OllamaDiagnosticMessage = loc.Get("Settings.OllamaDiagDefault");
 
         if (_consultationSynced)
         {

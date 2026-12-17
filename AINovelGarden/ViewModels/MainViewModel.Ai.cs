@@ -141,7 +141,7 @@ public sealed partial class MainViewModel
             var candNote = res.NewSettingCandidates.Count > 0
                 ? LocalizationService.Instance.Format("Status.AiDraftCandidatesNote", res.NewSettingCandidates.Count)
                 : string.Empty;
-            StatusMessage = LocalizationService.Instance.Format("Status.AiDraftDone", CurrentWordCountText, candNote);
+            StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Format("Status.AiDraftDone", CurrentWordCountText, candNote));
         });
     }
 
@@ -180,7 +180,7 @@ public sealed partial class MainViewModel
             ContinuationGuidance = string.Empty;
             SaveCurrentEpisode(showStatus: false);
 
-            StatusMessage = LocalizationService.Instance.Format("Status.AiContinueDone", CurrentWordCountText, res.Notes);
+            StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Format("Status.AiContinueDone", CurrentWordCountText, res.Notes));
         });
     }
 
@@ -234,7 +234,7 @@ public sealed partial class MainViewModel
             }
 
             SaveCurrentEpisode(showStatus: false);
-            StatusMessage = LocalizationService.Instance.Format("Status.AiReviseSelectedDone", res.ChangeNotes);
+            StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Format("Status.AiReviseSelectedDone", res.ChangeNotes));
         });
     }
 
@@ -277,7 +277,7 @@ public sealed partial class MainViewModel
                 EpisodeTitle = res.Title;
             EpisodeBodyText = res.RevisedText;
             SaveCurrentEpisode(showStatus: false);
-            StatusMessage = LocalizationService.Instance.Format("Status.AiReviseWholeDone", res.ChangeNotes);
+            StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Format("Status.AiReviseWholeDone", res.ChangeNotes));
         });
     }
 
@@ -321,46 +321,59 @@ public sealed partial class MainViewModel
                 ConsultationMessages.Add(userMsg);
                 ConsultationInput = string.Empty;
 
-                var allEpisodes = isStandalone
-                    ? (SelectedEpisode is not null ? [SelectedEpisode.Model] : new List<NovelEpisode>())
-                    : CurrentEpisodes.Select(e => e.Model).ToList();
-                var ownerNovel = isStandalone ? null : SelectedNovel!.Model;
-                foreach (var ep in allEpisodes)
+                try
                 {
-                    if (string.IsNullOrWhiteSpace(ep.Summary))
+                    var allEpisodes = isStandalone
+                        ? (SelectedEpisode is not null ? [SelectedEpisode.Model] : new List<NovelEpisode>())
+                        : CurrentEpisodes.Select(e => e.Model).ToList();
+                    var ownerNovel = isStandalone ? null : SelectedNovel!.Model;
+                    foreach (var ep in allEpisodes)
                     {
-                        Repository.EnsureEpisodeBodyLoaded(ownerNovel, ep);
+                        if (string.IsNullOrWhiteSpace(ep.Summary))
+                        {
+                            Repository.EnsureEpisodeBodyLoaded(ownerNovel, ep);
+                        }
                     }
-                }
-                if (SelectedEpisode is not null)
-                {
-                    Repository.EnsureEpisodeBodyLoaded(GetRealOwnerNovel(SelectedEpisode.Model), SelectedEpisode.Model);
-                }
+                    if (SelectedEpisode is not null)
+                    {
+                        Repository.EnsureEpisodeBodyLoaded(GetRealOwnerNovel(SelectedEpisode.Model), SelectedEpisode.Model);
+                    }
 
-                if (isStandalone)
-                {
-                    effectiveNovel.ConsultationHistory = _standaloneConsultationHistory;
+                    if (isStandalone)
+                    {
+                        effectiveNovel.ConsultationHistory = _standaloneConsultationHistory;
+                    }
+
+                    var req = new ConsultationRequest
+                    {
+                        Novel = effectiveNovel,
+                        CurrentEpisode = SelectedEpisode?.Model,
+                        AllEpisodes = allEpisodes,
+                        UserMessage = text
+                    };
+
+                    var res = await AiService.ConsultStoryAsync(req, Settings, ct);
+                    var aiMsg = new ConsultationMessage { Role = "assistant", Content = res.Reply };
+                    historyTarget.Add(aiMsg);
+                    ConsultationMessages.Add(aiMsg);
+                    LastSuggestedOutlineSnippet = res.SuggestedOutlineSnippet?.Trim() ?? string.Empty;
+
+                    if (!isStandalone)
+                    {
+                        SaveCurrentNovel(showStatus: false);
+                    }
+                    StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Get("Status.AiConsultDone"));
                 }
-
-                var req = new ConsultationRequest
+                catch
                 {
-                    Novel = effectiveNovel,
-                    CurrentEpisode = SelectedEpisode?.Model,
-                    AllEpisodes = allEpisodes,
-                    UserMessage = text
-                };
-
-                var res = await AiService.ConsultStoryAsync(req, Settings, ct);
-                var aiMsg = new ConsultationMessage { Role = "assistant", Content = res.Reply };
-                historyTarget.Add(aiMsg);
-                ConsultationMessages.Add(aiMsg);
-                LastSuggestedOutlineSnippet = res.SuggestedOutlineSnippet?.Trim() ?? string.Empty;
-
-                if (!isStandalone)
-                {
-                    SaveCurrentNovel(showStatus: false);
+                    historyTarget.Remove(userMsg);
+                    ConsultationMessages.Remove(userMsg);
+                    if (string.IsNullOrWhiteSpace(ConsultationInput))
+                    {
+                        ConsultationInput = text;
+                    }
+                    throw;
                 }
-                StatusMessage = LocalizationService.Instance.Get("Status.AiConsultDone");
             });
         }
         finally
@@ -448,9 +461,9 @@ public sealed partial class MainViewModel
             UpdatePendingCandidatesCountFast();
             if (IsBibleActive) RefreshPendingCandidates();
 
-            StatusMessage = SelectedEpisode.Model.IsStandalone
+            StatusMessage = AppendAiGenerationWarning(SelectedEpisode.Model.IsStandalone
                 ? LocalizationService.Instance.Format("Status.AiAnalyzeDoneStandalone", added)
-                : LocalizationService.Instance.Format("Status.AiAnalyzeDoneNovel", added);
+                : LocalizationService.Instance.Format("Status.AiAnalyzeDoneNovel", added));
         });
     }
 
@@ -497,9 +510,9 @@ public sealed partial class MainViewModel
 
             ActiveTab = "Bible";
             ActiveBibleTab = "Consistency";
-            StatusMessage = res.Issues.Count == 0
+            StatusMessage = AppendAiGenerationWarning(res.Issues.Count == 0
                 ? LocalizationService.Instance.Get("Status.AiConsistencyNone")
-                : LocalizationService.Instance.Format("Status.AiConsistencyFound", res.Issues.Count);
+                : LocalizationService.Instance.Format("Status.AiConsistencyFound", res.Issues.Count));
         });
     }
 
@@ -592,7 +605,7 @@ public sealed partial class MainViewModel
             SelectedIllustration = CurrentIllustrations.FirstOrDefault();
             SaveCurrentEpisode(showStatus: false);
             ActiveTab = "Illustrations";
-            StatusMessage = LocalizationService.Instance.Format("Status.IllProposeDone", proposalRes.Proposals.Count);
+            StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Format("Status.IllProposeDone", proposalRes.Proposals.Count));
         });
     }
 

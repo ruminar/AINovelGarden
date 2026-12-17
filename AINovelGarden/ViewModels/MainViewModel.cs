@@ -16,6 +16,7 @@ public sealed partial class MainViewModel : ObservableObject
     public NovelExportService ExportService { get; }
     public ISecretStore SecretStore { get; }
     public AntigravityCliRunner CliRunner { get; }
+    public IOllamaClient OllamaClient { get; }
     public INovelAiService AiService { get; }
     public INanoBananaImageService ImageService { get; }
 
@@ -659,6 +660,9 @@ public sealed partial class MainViewModel : ObservableObject
     public ICommand SaveSettingsCommand { get; }
     public ICommand ResetAppearanceFontSizesCommand { get; }
     public ICommand DiagnoseCliCommand { get; }
+    public ICommand TestOllamaConnectionCommand { get; }
+    public ICommand RefreshOllamaModelsCommand { get; }
+    public ICommand ResetOllamaParamsToDefaultCommand { get; }
     public ICommand OpenDataFolderCommand { get; }
     public ICommand CheckForUpdatesCommand { get; }
 
@@ -671,7 +675,8 @@ public sealed partial class MainViewModel : ObservableObject
         ISecretStore? secretStore = null,
         bool readOnlyProbe = false,
         AppSettings? preloadedSettings = null,
-        bool deferWorkspaceLoad = false)
+        bool deferWorkspaceLoad = false,
+        IOllamaClient? ollamaClient = null)
     {
         _readOnlyProbe = readOnlyProbe;
         Paths = paths;
@@ -679,10 +684,17 @@ public sealed partial class MainViewModel : ObservableObject
         ExportService = new NovelExportService(paths);
         SecretStore = secretStore ?? new DpapiSecretStore(paths.SecretsFilePath);
         CliRunner = new AntigravityCliRunner(paths);
-        AiService = aiService ?? new NovelAiService(CliRunner, SecretStore);
+        OllamaClient = ollamaClient ?? new OllamaClient();
+        AiService = aiService ?? new NovelAiService(CliRunner, SecretStore, ollamaClient: OllamaClient);
         ImageService = imageService ?? new NanoBananaImageService(paths, CliRunner, SecretStore);
 
+        if (AiService is IAiGenerationStatusReporter reporter)
+        {
+            reporter.GenerationStatusUpdated += OnAiGenerationStatusUpdated;
+        }
+
         Settings = preloadedSettings ?? Repository.LoadSettings(readOnly: readOnlyProbe);
+        SyncOllamaSettingsToFields();
 
         LanguageOptions = BuildInitialLanguageOptions();
         ThemeModeOptions = BuildInitialThemeModeOptions();
@@ -696,6 +708,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         _lastExportSummary = LocalizationService.Instance.Get("Preview.NotExportedYet");
         _cliDiagnosticMessage = LocalizationService.Instance.Get("Settings.CliDiagDefault");
+        _ollamaDiagnosticMessage = LocalizationService.Instance.Get("Settings.OllamaDiagDefault");
         _geminiApiKeyStatusText = LocalizationService.Instance.Get("Settings.KeyNotRegistered");
         _nanoBananaApiKeyStatusText = LocalizationService.Instance.Get("Settings.KeyNotRegistered");
 
@@ -775,6 +788,9 @@ public sealed partial class MainViewModel : ObservableObject
         SaveSettingsCommand = new RelayCommand(SaveSettings);
         ResetAppearanceFontSizesCommand = new RelayCommand(ResetAppearanceFontSizes);
         DiagnoseCliCommand = new AsyncRelayCommand(DiagnoseCliAsync, () => !IsBusy, HandleAsyncError);
+        TestOllamaConnectionCommand = new AsyncRelayCommand(TestOllamaConnectionAsync, () => !IsBusy, HandleAsyncError);
+        RefreshOllamaModelsCommand = new AsyncRelayCommand(RefreshOllamaModelsAsync, () => !IsBusy, HandleAsyncError);
+        ResetOllamaParamsToDefaultCommand = new RelayCommand(ResetOllamaParametersToDefaults);
         OpenDataFolderCommand = new RelayCommand(() => OpenFolderInExplorer(Paths.DataDirectory));
         CheckForUpdatesCommand = new AsyncRelayCommand(CheckForUpdatesAsync, () => !IsCheckingUpdate, HandleAsyncError);
 
@@ -1427,6 +1443,32 @@ public sealed partial class MainViewModel : ObservableObject
             BusyMessage = string.Empty;
             RelayCommand.RaiseCanExecuteChanged();
         }
+    }
+
+    private void OnAiGenerationStatusUpdated(object? sender, string status)
+    {
+        if (!IsBusy || string.IsNullOrWhiteSpace(status)) return;
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished && dispatcher.Thread.IsAlive && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() =>
+            {
+                if (IsBusy) BusyMessage = status;
+            });
+        }
+        else
+        {
+            BusyMessage = status;
+        }
+    }
+
+    private string AppendAiGenerationWarning(string baseStatus)
+    {
+        if (AiService is IAiGenerationStatusReporter reporter && !string.IsNullOrWhiteSpace(reporter.LastGenerationWarning))
+        {
+            return baseStatus + LocalizationService.Instance.Format("Status.AiWarningSuffix", reporter.LastGenerationWarning);
+        }
+        return baseStatus;
     }
 
     private void CancelBusyOperation()
