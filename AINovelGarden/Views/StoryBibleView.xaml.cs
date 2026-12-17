@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using AINovelGarden.Services;
 using AINovelGarden.ViewModels;
 
 namespace AINovelGarden.Views;
@@ -19,6 +20,47 @@ public partial class StoryBibleView : UserControl
     public StoryBibleView()
     {
         InitializeComponent();
+    }
+
+    private void CharacterCard_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not FrameworkElement container ||
+            container.DataContext is not CharacterItemViewModel target ||
+            container.ContextMenu is not { } menu ||
+            DataContext is not MainViewModel vm)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        var loc = LocalizationService.Instance;
+        menu.Items.Clear();
+
+        var duplicateItem = new MenuItem { Header = loc.Get("Bible.Char.Context.Duplicate") };
+        duplicateItem.Click += (_, _) => vm.DuplicateCharacter(target);
+        menu.Items.Add(duplicateItem);
+
+        var enableItem = new MenuItem
+        {
+            Header = loc.Get("Bible.Char.Context.Enable"),
+            IsEnabled = !target.IsEnabled
+        };
+        enableItem.Click += (_, _) => vm.SetCharacterEnabled(target, true);
+        menu.Items.Add(enableItem);
+
+        var disableItem = new MenuItem
+        {
+            Header = loc.Get("Bible.Char.Context.Disable"),
+            IsEnabled = target.IsEnabled
+        };
+        disableItem.Click += (_, _) => vm.SetCharacterEnabled(target, false);
+        menu.Items.Add(disableItem);
+
+        menu.Items.Add(new Separator());
+
+        var deleteItem = new MenuItem { Header = loc.Get("Bible.Char.Context.Delete") };
+        deleteItem.Click += (_, _) => vm.DeleteCharacter(target);
+        menu.Items.Add(deleteItem);
     }
 
     private void BibleItem_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

@@ -744,5 +744,16 @@
   "Service.OllamaOutputTruncatedLength": "La sortie a atteint la limite de tokens ou de contexte et s'est arrêtée tôt. Augmentez num_predict ou num_ctx dans les paramètres.",
   "Service.AiInvalidStructuredResponse": "Impossible d'analyser la réponse JSON structurée de l'IA (sortie tronquée ou mal formée). Les manuscrits et la Bible existants n'ont pas été modifiés. Vérifiez num_ctx ou num_predict et réessayez.",
   "Bible.DragHandleTooltip": "Glisser pour réorganiser",
-  "Status.BibleOrderChanged": "Ordre des éléments de la Bible mis à jour."
+  "Status.BibleOrderChanged": "Ordre des éléments de la Bible mis à jour.",
+  "Bible.Char.Context.Duplicate": "Dupliquer",
+  "Bible.Char.Context.Enable": "Activer",
+  "Bible.Char.Context.Disable": "Désactiver",
+  "Bible.Char.Context.Delete": "Supprimer",
+  "Bible.Char.DisabledBadge": "Désactivé",
+  "Bible.Char.DisabledNotice": "Désactivé (exclu du contexte IA)",
+  "Bible.Char.ManagementLabel": "Libellé de gestion (Optionnel)",
+  "Bible.Char.ManagementLabelTooltip": "Libellé optionnel pour distinguer les cartes portant le même nom (ex. : Début / Après entraînement / Tournoi / Final). N'affecte pas le nom dans le récit.",
+  "Status.CharacterDuplicated": "Personnage « {0} » dupliqué (désactivé par défaut).",
+  "Status.CharacterEnabled": "Personnage « {0} » activé (inclus dans le contexte IA).",
+  "Status.CharacterDisabled": "Personnage « {0} » désactivé (temporairement exclu du contexte IA)."
 }

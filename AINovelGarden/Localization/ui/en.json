@@ -744,5 +744,16 @@
   "Service.OllamaOutputTruncatedLength": "Output reached the token/context limit and stopped early. Consider increasing Max Tokens (num_predict) or Context Size (num_ctx) in Settings.",
   "Service.AiInvalidStructuredResponse": "Could not parse a valid structured JSON response from AI (output may be truncated or malformed). Existing manuscripts and Story Bible data were not modified. Try increasing Context Size or Max Tokens.",
   "Bible.DragHandleTooltip": "Drag to reorder",
-  "Status.BibleOrderChanged": "Updated Story Bible item order."
+  "Status.BibleOrderChanged": "Updated Story Bible item order.",
+  "Bible.Char.Context.Duplicate": "Duplicate",
+  "Bible.Char.Context.Enable": "Enable",
+  "Bible.Char.Context.Disable": "Disable",
+  "Bible.Char.Context.Delete": "Delete",
+  "Bible.Char.DisabledBadge": "Disabled",
+  "Bible.Char.DisabledNotice": "Disabled (Excluded from AI context)",
+  "Bible.Char.ManagementLabel": "Management Label (Optional)",
+  "Bible.Char.ManagementLabelTooltip": "Optional label to distinguish cards with the same name (e.g., Early Story / After Training / Tournament Arc / Finale). Does not affect the in-story character name.",
+  "Status.CharacterDuplicated": "Duplicated character \"{0}\" (starts disabled).",
+  "Status.CharacterEnabled": "Enabled character \"{0}\" (included in AI Story Bible context).",
+  "Status.CharacterDisabled": "Disabled character \"{0}\" (temporarily excluded from AI Story Bible context)."
 }

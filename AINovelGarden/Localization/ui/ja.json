@@ -744,5 +744,16 @@
   "Service.OllamaOutputTruncatedLength": "出力が最大トークン数またはコンテキスト上限に達して途中で終了しました。設定画面で最大生成トークン数 (num_predict) やコンテキストサイズ (num_ctx) を増やしてください。",
   "Service.AiInvalidStructuredResponse": "AI からの構造化 JSON 応答を正しく解釈できませんでした（出力の途中切れまたは形式不正）。既存の原稿や設定資料は変更されていません。コンテキストサイズや最大生成トークン数を見直して再試行してください。",
   "Bible.DragHandleTooltip": "ドラッグして順番を入れ替え",
-  "Status.BibleOrderChanged": "設定資料の並び順を変更しました。"
+  "Status.BibleOrderChanged": "設定資料の並び順を変更しました。",
+  "Bible.Char.Context.Duplicate": "複製",
+  "Bible.Char.Context.Enable": "有効化",
+  "Bible.Char.Context.Disable": "無効化",
+  "Bible.Char.Context.Delete": "削除",
+  "Bible.Char.DisabledBadge": "無効",
+  "Bible.Char.DisabledNotice": "無効中（AIへの設定提供対象外）",
+  "Bible.Char.ManagementLabel": "管理用名称（任意・識別用）",
+  "Bible.Char.ManagementLabelTooltip": "同名カードを一覧で識別するための任意ラベル（例: 入学当初 / 修行後 / 魔法大会編 / 終盤）。作中の人物名には影響しません。",
+  "Status.CharacterDuplicated": "登場人物「{0}」を複製しました（複製直後は無効状態です）。",
+  "Status.CharacterEnabled": "登場人物「{0}」を有効化しました（AI設定資料へ反映されます）。",
+  "Status.CharacterDisabled": "登場人物「{0}」を無効化しました（AI設定資料から一時除外されます）。"
 }

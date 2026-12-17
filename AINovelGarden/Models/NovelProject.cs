@@ -43,6 +43,19 @@ public sealed class CharacterProfile
 {
     public string Id { get; set; } = $"char-{Guid.NewGuid().ToString("N")[..8]}";
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Optional management label to distinguish multiple cards with the same in-story Name
+    /// (e.g., "入学当初", "修行後", "魔法大会編", "終盤"). Does not affect the in-story Name.
+    /// </summary>
+    public string ManagementLabel { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether this character card is active for AI Story Bible context.
+    /// Defaults to true so all existing and newly created cards remain enabled.
+    /// </summary>
+    public bool IsEnabled { get; set; } = true;
+
     public string Reading { get; set; } = string.Empty;
     public string Role { get; set; } = string.Empty;
     public string Appearance { get; set; } = string.Empty;
@@ -58,6 +71,11 @@ public sealed class CharacterProfile
 
     [JsonIgnore]
     public string DisplayName => string.IsNullOrWhiteSpace(Name) ? LocalizationService.Instance.Get("Common.UnnamedCharacter") : Name;
+
+    [JsonIgnore]
+    public string ScopeDisplayName => string.IsNullOrWhiteSpace(ManagementLabel)
+        ? DisplayName
+        : $"{DisplayName} [{ManagementLabel.Trim()}]";
 }
 
 public sealed class CharacterRelationship

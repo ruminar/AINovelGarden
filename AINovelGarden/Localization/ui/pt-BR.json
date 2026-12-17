@@ -744,5 +744,16 @@
   "Service.OllamaOutputTruncatedLength": "A saída atingiu o limite de tokens ou contexto e parou antes do fim. Aumente num_predict ou num_ctx nas Configurações.",
   "Service.AiInvalidStructuredResponse": "Não foi possível interpretar uma resposta JSON estruturada válida da IA (saída truncada ou inválida). Manuscritos e a Bíblia existentes não foram alterados. Revise num_ctx ou num_predict e tente novamente.",
   "Bible.DragHandleTooltip": "Arraste para reordenar",
-  "Status.BibleOrderChanged": "Ordem dos itens da Bíblia atualizada."
+  "Status.BibleOrderChanged": "Ordem dos itens da Bíblia atualizada.",
+  "Bible.Char.Context.Duplicate": "Duplicar",
+  "Bible.Char.Context.Enable": "Ativar",
+  "Bible.Char.Context.Disable": "Desativar",
+  "Bible.Char.Context.Delete": "Excluir",
+  "Bible.Char.DisabledBadge": "Desativado",
+  "Bible.Char.DisabledNotice": "Desativado (excluído do contexto da IA)",
+  "Bible.Char.ManagementLabel": "Nome de gerenciamento (Opcional)",
+  "Bible.Char.ManagementLabelTooltip": "Rótulo opcional para distinguir cartões com o mesmo nome (ex.: Início / Após treino / Torneio / Final). Não altera o nome do personagem na história.",
+  "Status.CharacterDuplicated": "Personagem \"{0}\" duplicado (inicia desativado).",
+  "Status.CharacterEnabled": "Personagem \"{0}\" ativado (incluído no contexto da IA).",
+  "Status.CharacterDisabled": "Personagem \"{0}\" desativado (temporariamente excluído do contexto da IA)."
 }

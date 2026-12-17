@@ -551,10 +551,11 @@ public sealed partial class MainViewModel
         {
             var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             var scopedAssets = GetRelevantReferenceAssetsForCurrentNovel();
+            var aiEligibleAssets = StoryBibleService.GetAiEligibleReferenceAssets(effectiveNovel, scopedAssets.Select(a => a.Model));
             var proposalRes = await AiService.ProposeIllustrationsAsync(
                 effectiveNovel,
                 SelectedEpisode.Model,
-                scopedAssets.Select(a => a.Model).ToList(),
+                aiEligibleAssets,
                 Settings,
                 ct);
 
@@ -574,10 +575,10 @@ public sealed partial class MainViewModel
                     Status = IllustrationStatus.Proposed
                 };
 
-                // Auto-match suggested reference images by name
+                // Auto-match suggested reference images by name (only from AI-eligible assets)
                 foreach (var name in item.SuggestedReferenceAssetNames ?? [])
                 {
-                    var match = scopedAssets.FirstOrDefault(a =>
+                    var match = aiEligibleAssets.FirstOrDefault(a =>
                         string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase) ||
                         a.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
                     if (match is not null && !slot.ReferenceAssetIds.Contains(match.Id))

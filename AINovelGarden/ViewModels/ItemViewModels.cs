@@ -203,8 +203,53 @@ public sealed class CharacterItemViewModel : ReorderableBibleItemViewModel
     public string Name
     {
         get => Model.Name;
-        set { if (Model.Name != value) { Model.Name = value; OnPropertyChanged(); OnPropertyChanged(nameof(DisplayName)); } }
+        set
+        {
+            if (Model.Name != value)
+            {
+                Model.Name = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(DisplayName));
+                OnPropertyChanged(nameof(ScopeDisplayName));
+            }
+        }
     }
+
+    public string ManagementLabel
+    {
+        get => Model.ManagementLabel;
+        set
+        {
+            var normalized = value ?? string.Empty;
+            if (Model.ManagementLabel != normalized)
+            {
+                Model.ManagementLabel = normalized;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasManagementLabel));
+                OnPropertyChanged(nameof(ScopeDisplayName));
+            }
+        }
+    }
+
+    public bool HasManagementLabel => !string.IsNullOrWhiteSpace(Model.ManagementLabel);
+
+    public bool IsEnabled
+    {
+        get => Model.IsEnabled;
+        set
+        {
+            if (Model.IsEnabled != value)
+            {
+                Model.IsEnabled = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsDisabled));
+                OnPropertyChanged(nameof(CardOpacity));
+            }
+        }
+    }
+
+    public bool IsDisabled => !Model.IsEnabled;
+    public double CardOpacity => Model.IsEnabled ? 1.0 : 0.52;
 
     public string Reading
     {
@@ -249,10 +294,15 @@ public sealed class CharacterItemViewModel : ReorderableBibleItemViewModel
     }
 
     public string DisplayName => Model.DisplayName;
+    public string ScopeDisplayName => Model.ScopeDisplayName;
     public int LinkedAssetCount => Model.ReferenceAssetIds.Count;
 
     public void RefreshAssetCount() => OnPropertyChanged(nameof(LinkedAssetCount));
-    public void NotifyLanguageChanged() => OnPropertyChanged(nameof(DisplayName));
+    public void NotifyLanguageChanged()
+    {
+        OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(ScopeDisplayName));
+    }
 }
 
 public sealed class RelationshipItemViewModel : ReorderableBibleItemViewModel

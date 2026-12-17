@@ -744,5 +744,16 @@
   "Service.OllamaOutputTruncatedLength": "Вывод достиг лимита токенов или контекста и оборвался раньше времени. Увеличьте num_predict или num_ctx в Настройках.",
   "Service.AiInvalidStructuredResponse": "Не удалось разобрать корректный структурированный JSON-ответ ИИ (вывод оборван или повреждён). Существующие рукописи и Библия истории не изменены. Проверьте num_ctx и num_predict и повторите попытку.",
   "Bible.DragHandleTooltip": "Перетащите для изменения порядка",
-  "Status.BibleOrderChanged": "Порядок элементов Библии истории обновлён."
+  "Status.BibleOrderChanged": "Порядок элементов Библии истории обновлён.",
+  "Bible.Char.Context.Duplicate": "Дублировать",
+  "Bible.Char.Context.Enable": "Включить",
+  "Bible.Char.Context.Disable": "Отключить",
+  "Bible.Char.Context.Delete": "Удалить",
+  "Bible.Char.DisabledBadge": "Откл.",
+  "Bible.Char.DisabledNotice": "Отключён (исключён из контекста ИИ)",
+  "Bible.Char.ManagementLabel": "Служебное название (необязательно)",
+  "Bible.Char.ManagementLabelTooltip": "Необязательная метка для различения карточек с одинаковым именем (напр.: Начало / После обучения / Турнир / Финал). Не влияет на имя персонажа в тексте.",
+  "Status.CharacterDuplicated": "Персонаж «{0}» продублирован (изначально отключён).",
+  "Status.CharacterEnabled": "Персонаж «{0}» включён (учитывается в контексте ИИ).",
+  "Status.CharacterDisabled": "Персонаж «{0}» отключён (временно исключён из контекста ИИ)."
 }

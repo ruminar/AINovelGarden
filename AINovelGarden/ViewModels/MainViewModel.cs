@@ -619,6 +619,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     // Story Bible commands
     public ICommand AddCharacterCommand { get; }
+    public ICommand DuplicateCharacterCommand { get; }
+    public ICommand EnableCharacterCommand { get; }
+    public ICommand DisableCharacterCommand { get; }
     public ICommand DeleteCharacterCommand { get; }
     public ICommand ImportCharacterReferenceAssetCommand { get; }
     public ICommand AddRelationshipCommand { get; }
@@ -750,7 +753,18 @@ public sealed partial class MainViewModel : ObservableObject
         InitializeExplorerCommands();
 
         AddCharacterCommand = new RelayCommand(AddCharacter, () => SelectedNovel is not null);
-        DeleteCharacterCommand = new RelayCommand(DeleteSelectedCharacter, () => SelectedCharacter is not null);
+        DuplicateCharacterCommand = new RelayCommand(
+            p => DuplicateCharacter(p as CharacterItemViewModel ?? SelectedCharacter),
+            p => SelectedNovel is not null && (p as CharacterItemViewModel ?? SelectedCharacter) is not null);
+        EnableCharacterCommand = new RelayCommand(
+            p => SetCharacterEnabled(p as CharacterItemViewModel ?? SelectedCharacter, true),
+            p => SelectedNovel is not null && (p as CharacterItemViewModel ?? SelectedCharacter) is { IsEnabled: false });
+        DisableCharacterCommand = new RelayCommand(
+            p => SetCharacterEnabled(p as CharacterItemViewModel ?? SelectedCharacter, false),
+            p => SelectedNovel is not null && (p as CharacterItemViewModel ?? SelectedCharacter) is { IsEnabled: true });
+        DeleteCharacterCommand = new RelayCommand(
+            p => DeleteCharacter(p as CharacterItemViewModel ?? SelectedCharacter),
+            p => SelectedNovel is not null && (p as CharacterItemViewModel ?? SelectedCharacter) is not null);
         ImportCharacterReferenceAssetCommand = new RelayCommand(ImportCharacterReferenceAsset, () => SelectedCharacter is not null);
         AddRelationshipCommand = new RelayCommand(AddRelationship, () => SelectedNovel is not null);
         DeleteRelationshipCommand = new RelayCommand(p => DeleteRelationship(p as RelationshipItemViewModel));

@@ -744,5 +744,16 @@
   "Service.OllamaOutputTruncatedLength": "輸出達到最大 Token 數或上下文上限而提前結束。請在設定畫面調高最大產生 Token 數 (num_predict) 或上下文長度 (num_ctx)。",
   "Service.AiInvalidStructuredResponse": "無法正確解析 AI 回傳的結構化 JSON 回應（輸出可能中斷或格式錯誤）。既有原稿與設定資料皆未被修改。請調整上下文長度或最大產生 Token 數後重試。",
   "Bible.DragHandleTooltip": "拖曳以調整順序",
-  "Status.BibleOrderChanged": "已更新設定資料的排列順序。"
+  "Status.BibleOrderChanged": "已更新設定資料的排列順序。",
+  "Bible.Char.Context.Duplicate": "複製",
+  "Bible.Char.Context.Enable": "啟用",
+  "Bible.Char.Context.Disable": "停用",
+  "Bible.Char.Context.Delete": "刪除",
+  "Bible.Char.DisabledBadge": "已停用",
+  "Bible.Char.DisabledNotice": "已停用（不提供給 AI 參考）",
+  "Bible.Char.ManagementLabel": "管理用名稱（選填・識別用）",
+  "Bible.Char.ManagementLabelTooltip": "用於在清單中區分同名卡片的選填標籤（例如：入學當初 / 修行後 / 魔法大會篇 / 終盤）。不會影響作中的人物名稱。",
+  "Status.CharacterDuplicated": "已複製登場人物「{0}」（複製後預設為停用狀態）。",
+  "Status.CharacterEnabled": "已啟用登場人物「{0}」（將提供給 AI 參考）。",
+  "Status.CharacterDisabled": "已停用登場人物「{0}」（已暫時從 AI 設定資料中排除）。"
 }

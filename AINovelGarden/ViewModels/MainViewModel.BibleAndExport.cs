@@ -1200,7 +1200,11 @@ public sealed partial class MainViewModel
     {
         if (SelectedNovel is null) return;
         var loc = LocalizationService.Instance;
-        var profile = new CharacterProfile { Name = loc.Format("Default.NewCharacterName", BibleCharacters.Count + 1) };
+        var profile = new CharacterProfile
+        {
+            Name = loc.Format("Default.NewCharacterName", BibleCharacters.Count + 1),
+            IsEnabled = true
+        };
         SelectedNovel.Model.Bible.Characters.Add(profile);
         var vm = new CharacterItemViewModel(profile);
         AttachBibleItemDirtyHandler(vm);
@@ -1211,15 +1215,83 @@ public sealed partial class MainViewModel
         StatusMessage = loc.Format("Status.CharacterAdded", profile.Name);
     }
 
-    private void DeleteSelectedCharacter()
+    public CharacterItemViewModel? DuplicateCharacter(CharacterItemViewModel? source)
     {
-        if (SelectedNovel is null || SelectedCharacter is null) return;
-        var target = SelectedCharacter;
-        SelectedNovel.Model.Bible.Characters.Remove(target.Model);
-        BibleCharacters.Remove(target);
-        SelectedCharacter = BibleCharacters.FirstOrDefault();
+        if (SelectedNovel is null || source is null) return null;
+        var src = source.Model;
+        var clone = new CharacterProfile
+        {
+            Name = src.Name,
+            ManagementLabel = src.ManagementLabel,
+            IsEnabled = false,
+            Reading = src.Reading,
+            Role = src.Role,
+            Appearance = src.Appearance,
+            Personality = src.Personality,
+            SpeechStyle = src.SpeechStyle,
+            Abilities = src.Abilities,
+            CurrentStatusAndChanges = src.CurrentStatusAndChanges,
+            ReferenceAssetIds = [.. src.ReferenceAssetIds]
+        };
+
+        var vmIndex = BibleCharacters.IndexOf(source);
+        var modelIndex = SelectedNovel.Model.Bible.Characters.IndexOf(src);
+        var insertVmAt = vmIndex >= 0 ? vmIndex + 1 : BibleCharacters.Count;
+        var insertModelAt = modelIndex >= 0 ? modelIndex + 1 : SelectedNovel.Model.Bible.Characters.Count;
+
+        SelectedNovel.Model.Bible.Characters.Insert(insertModelAt, clone);
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+
+        var vm = new CharacterItemViewModel(clone);
+        AttachBibleItemDirtyHandler(vm);
+        BibleCharacters.Insert(insertVmAt, vm);
+        SelectedCharacter = vm;
+
         RebuildNovelScopeOptions();
         SaveCurrentNovel(showStatus: false);
+        RelayCommand.RaiseCanExecuteChanged();
+        StatusMessage = LocalizationService.Instance.Format("Status.CharacterDuplicated", clone.DisplayName);
+        return vm;
+    }
+
+    public bool SetCharacterEnabled(CharacterItemViewModel? target, bool isEnabled)
+    {
+        if (SelectedNovel is null || target is null) return false;
+        if (target.IsEnabled == isEnabled) return false;
+
+        target.IsEnabled = isEnabled;
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+        MarkNovelDirty();
+        SaveCurrentNovel(showStatus: false);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+        RelayCommand.RaiseCanExecuteChanged();
+        StatusMessage = LocalizationService.Instance.Format(
+            isEnabled ? "Status.CharacterEnabled" : "Status.CharacterDisabled",
+            target.ScopeDisplayName);
+        return true;
+    }
+
+    public void DeleteCharacter(CharacterItemViewModel? target)
+    {
+        if (SelectedNovel is null || target is null) return;
+        var wasSelected = ReferenceEquals(SelectedCharacter, target);
+        SelectedNovel.Model.Bible.Characters.Remove(target.Model);
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+        BibleCharacters.Remove(target);
+        if (wasSelected)
+        {
+            SelectedCharacter = BibleCharacters.FirstOrDefault();
+        }
+        RebuildNovelScopeOptions();
+        SaveCurrentNovel(showStatus: false);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+        RelayCommand.RaiseCanExecuteChanged();
         StatusMessage = LocalizationService.Instance.Format("Status.CharacterDeleted", target.DisplayName);
     }
 
@@ -1294,8 +1366,10 @@ public sealed partial class MainViewModel
     {
         if (SelectedNovel is null) return;
         var loc = LocalizationService.Instance;
-        var first = BibleCharacters.ElementAtOrDefault(0)?.Name ?? loc.Get("Default.CharacterA");
-        var second = BibleCharacters.ElementAtOrDefault(1)?.Name ?? loc.Get("Default.CharacterB");
+        var activeChars = BibleCharacters.Where(c => c.IsEnabled).ToList();
+        var pool = activeChars.Count > 0 ? activeChars : BibleCharacters.ToList();
+        var first = pool.ElementAtOrDefault(0)?.Name ?? loc.Get("Default.CharacterA");
+        var second = pool.ElementAtOrDefault(1)?.Name ?? loc.Get("Default.CharacterB");
         var rel = new CharacterRelationship
         {
             FromCharacterName = first,
@@ -1574,7 +1648,7 @@ public sealed partial class MainViewModel
         {
             foreach (var c in SelectedNovel.Model.Bible.Characters)
             {
-                AssetCharacterScopeOptions.Add(new ScopeOption { Id = c.Id, DisplayName = c.DisplayName });
+                AssetCharacterScopeOptions.Add(new ScopeOption { Id = c.Id, DisplayName = c.ScopeDisplayName });
             }
         }
     }

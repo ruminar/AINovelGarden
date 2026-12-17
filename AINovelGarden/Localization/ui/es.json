@@ -744,5 +744,16 @@
   "Service.OllamaOutputTruncatedLength": "La salida alcanzó el límite de tokens o contexto y se detuvo antes de terminar. Aumenta num_predict o num_ctx en Ajustes.",
   "Service.AiInvalidStructuredResponse": "No se pudo analizar una respuesta JSON estructurada válida de la IA (salida truncada o inválida). Los manuscritos y la Biblia existentes no se modificaron. Revisa num_ctx o num_predict e inténtalo de nuevo.",
   "Bible.DragHandleTooltip": "Arrastrar para reordenar",
-  "Status.BibleOrderChanged": "Se actualizó el orden en la Biblia de la historia."
+  "Status.BibleOrderChanged": "Se actualizó el orden en la Biblia de la historia.",
+  "Bible.Char.Context.Duplicate": "Duplicar",
+  "Bible.Char.Context.Enable": "Activar",
+  "Bible.Char.Context.Disable": "Desactivar",
+  "Bible.Char.Context.Delete": "Eliminar",
+  "Bible.Char.DisabledBadge": "Desactivado",
+  "Bible.Char.DisabledNotice": "Desactivado (excluido del contexto de la IA)",
+  "Bible.Char.ManagementLabel": "Nombre de gestión (Opcional)",
+  "Bible.Char.ManagementLabelTooltip": "Etiqueta opcional para distinguir tarjetas con el mismo nombre (p. ej.: Inicio / Tras entrenamiento / Torneo / Final). No afecta al nombre del personaje en la historia.",
+  "Status.CharacterDuplicated": "Se duplicó el personaje «{0}» (desactivado inicialmente).",
+  "Status.CharacterEnabled": "Se activó el personaje «{0}» (incluido en el contexto de la IA).",
+  "Status.CharacterDisabled": "Se desactivó el personaje «{0}» (excluido temporalmente del contexto de la IA)."
 }

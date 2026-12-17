@@ -40,11 +40,12 @@ public static class StoryBibleService
             sb.AppendLine(bible.StyleGuide);
         }
 
-        if (bible.Characters.Count > 0)
+        var activeCharacters = bible.Characters.Where(c => c.IsEnabled).ToList();
+        if (activeCharacters.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine(loc.GetPrompt("Bible.Context.CharactersHeading"));
-            foreach (var c in bible.Characters)
+            foreach (var c in activeCharacters)
             {
                 var reading = string.IsNullOrWhiteSpace(c.Reading) ? string.Empty : $" ({c.Reading})";
                 sb.AppendLine($"- **{c.DisplayName}{reading}** [{c.Role}]");
@@ -173,7 +174,9 @@ public static class StoryBibleService
             foreach (var c in novel.Bible.Characters)
             {
                 var reading = string.IsNullOrWhiteSpace(c.Reading) ? "" : $" ({c.Reading})";
-                sb.AppendLine($"### {c.DisplayName}{reading}");
+                var mgmt = string.IsNullOrWhiteSpace(c.ManagementLabel) ? "" : $" [{c.ManagementLabel.Trim()}]";
+                var disabledTag = c.IsEnabled ? "" : $" ({loc.Get("Bible.Char.DisabledBadge")})";
+                sb.AppendLine($"### {c.DisplayName}{reading}{mgmt}{disabledTag}");
                 if (!string.IsNullOrWhiteSpace(c.Role)) sb.AppendLine(loc.Format("Service.BibleMdRole", c.Role));
                 if (!string.IsNullOrWhiteSpace(c.Appearance)) sb.AppendLine(loc.Format("Service.BibleMdAppearance", c.Appearance));
                 if (!string.IsNullOrWhiteSpace(c.Personality)) sb.AppendLine(loc.Format("Service.BibleMdPersonality", c.Personality));
@@ -251,6 +254,58 @@ public static class StoryBibleService
     }
 
     /// <summary>
+    /// Filters reference assets provided to AI illustration proposal/matching so assets belonging
+    /// exclusively to disabled character cards are excluded, while assets linked to enabled character
+    /// cards (including shared/duplicated sheets) and non-character assets remain eligible.
+    /// </summary>
+    public static List<ReferenceAsset> GetAiEligibleReferenceAssets(
+        NovelProject novel,
+        IEnumerable<ReferenceAsset> candidateAssets)
+    {
+        var enabledCharIds = new HashSet<string>(StringComparer.Ordinal);
+        var disabledCharIds = new HashSet<string>(StringComparer.Ordinal);
+        var enabledLinkedAssetIds = new HashSet<string>(StringComparer.Ordinal);
+        var disabledLinkedAssetIds = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var ch in novel.Bible.Characters)
+        {
+            if (ch.IsEnabled)
+            {
+                enabledCharIds.Add(ch.Id);
+                foreach (var aid in ch.ReferenceAssetIds)
+                    enabledLinkedAssetIds.Add(aid);
+            }
+            else
+            {
+                disabledCharIds.Add(ch.Id);
+                foreach (var aid in ch.ReferenceAssetIds)
+                    disabledLinkedAssetIds.Add(aid);
+            }
+        }
+
+        var result = new List<ReferenceAsset>();
+        foreach (var asset in candidateAssets)
+        {
+            var linkedToEnabled = enabledLinkedAssetIds.Contains(asset.Id) ||
+                                  (!string.IsNullOrWhiteSpace(asset.CharacterId) && enabledCharIds.Contains(asset.CharacterId));
+            if (linkedToEnabled)
+            {
+                result.Add(asset);
+                continue;
+            }
+
+            var linkedOnlyToDisabled = disabledLinkedAssetIds.Contains(asset.Id) ||
+                                       (!string.IsNullOrWhiteSpace(asset.CharacterId) && disabledCharIds.Contains(asset.CharacterId));
+            if (!linkedOnlyToDisabled)
+            {
+                result.Add(asset);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Adopts an AI-extracted setting candidate into the novel's StoryBible (updating an existing matching entry or adding a new one).
     /// </summary>
     public static string AdoptCandidate(StoryBible bible, SettingCandidate candidate)
@@ -260,6 +315,7 @@ public static class StoryBibleService
         {
             case SettingCandidateKind.Character:
                 var existingChar = bible.Characters.FirstOrDefault(c =>
+                    c.IsEnabled &&
                     string.Equals(c.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
                 if (existingChar is not null)
                 {

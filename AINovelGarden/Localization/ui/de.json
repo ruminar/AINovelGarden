@@ -744,5 +744,16 @@
   "Service.OllamaOutputTruncatedLength": "Die Ausgabe hat das Token- oder Kontextlimit erreicht und wurde vorzeitig beendet. Erhöhen Sie num_predict oder num_ctx in den Einstellungen.",
   "Service.AiInvalidStructuredResponse": "Strukturierte JSON-Antwort der KI konnte nicht gültig gelesen werden (abgeschnitten oder fehlerhaft). Bestehende Manuskripte und die Story Bible blieben unverändert. Erhöhen Sie ggf. Kontextgröße oder maximale Tokens.",
   "Bible.DragHandleTooltip": "Ziehen zum Sortieren",
-  "Status.BibleOrderChanged": "Reihenfolge in der Story Bible aktualisiert."
+  "Status.BibleOrderChanged": "Reihenfolge in der Story Bible aktualisiert.",
+  "Bible.Char.Context.Duplicate": "Duplizieren",
+  "Bible.Char.Context.Enable": "Aktivieren",
+  "Bible.Char.Context.Disable": "Deaktivieren",
+  "Bible.Char.Context.Delete": "Löschen",
+  "Bible.Char.DisabledBadge": "Deaktiviert",
+  "Bible.Char.DisabledNotice": "Deaktiviert (vom KI-Kontext ausgeschlossen)",
+  "Bible.Char.ManagementLabel": "Verwaltungsname (Optional)",
+  "Bible.Char.ManagementLabelTooltip": "Optionales Label zur Unterscheidung gleichnamiger Karten (z. B. Anfang / Nach dem Training / Turnier / Finale). Beeinflusst nicht den Namen in der Geschichte.",
+  "Status.CharacterDuplicated": "Figur „{0}“ wurde dupliziert (zunächst deaktiviert).",
+  "Status.CharacterEnabled": "Figur „{0}“ aktiviert (wird im KI-Kontext berücksichtigt).",
+  "Status.CharacterDisabled": "Figur „{0}“ deaktiviert (vorübergehend vom KI-Kontext ausgeschlossen)."
 }
