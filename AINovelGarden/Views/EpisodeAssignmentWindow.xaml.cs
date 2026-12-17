@@ -32,7 +32,7 @@ public partial class EpisodeAssignmentWindow : Window
             : $"対象: {episode.EpisodeLabel} {episode.DisplayTitle}";
 
         CurrentAssignmentText.Text = currentOwnerNovel is null
-            ? "現在の所属: 未所属（独立エピソード）"
+            ? "現在の所属: 未所属の話"
             : string.IsNullOrWhiteSpace(_initialChapterId)
                 ? $"現在の所属: {currentOwnerNovel.DisplayTitle} / 未分類"
                 : $"現在の所属: {currentOwnerNovel.DisplayTitle} / {currentOwnerNovel.Model.Chapters.FirstOrDefault(c => c.Id == _initialChapterId)?.DisplayTitle ?? "未分類"}";

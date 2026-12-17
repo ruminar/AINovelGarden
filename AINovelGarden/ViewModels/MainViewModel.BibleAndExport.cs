@@ -916,7 +916,7 @@ public sealed partial class MainViewModel
         var scopeLabel = isFullNovelExport
             ? $"作品全体（{episodes.Count}話）"
             : isStandalone
-                ? $"未所属エピソード「{SelectedEpisode.DisplayTitle}」"
+                ? $"未所属の話「{SelectedEpisode.DisplayTitle}」"
                 : SelectedEpisode.DisplayTitle;
         LastExportSummary = $"出力完了: {formatLabel}\n対象: {scopeLabel}\nファイル: {res.MainFilePath}\n同梱画像: {res.CopiedImageCount} 枚";
         StatusMessage = $"{formatLabel} で出力しました: {Path.GetFileName(res.MainFilePath)}";

@@ -71,6 +71,7 @@ public sealed class ExplorerTreeAndAssignmentTests : IDisposable
         Assert.Equal("未分類の話", novelNode.Children[2].Children[0].Episode!.DisplayTitle);
 
         // Standalone root child
+        Assert.Equal("未所属の話", standaloneRoot.DisplayTitle);
         Assert.Single(standaloneRoot.Children);
         Assert.True(standaloneRoot.Children[0].IsStandaloneEpisode);
         Assert.Equal("独立した話", standaloneRoot.Children[0].Episode!.DisplayTitle);
@@ -342,6 +343,93 @@ public sealed class ExplorerTreeAndAssignmentTests : IDisposable
 
         var ep1BodyPath = Path.Combine(paths.GetEpisodeDirectory(novel1.FolderName, ep1.FolderName), "body.txt");
         Assert.Equal("　本文1（編集済み）", File.ReadAllText(ep1BodyPath, Encoding.UTF8));
+    }
+
+    [Fact]
+    public void TargetNodeOperations_DoNotSwitchOrDisturbCurrentlyEditingStory_AndTrackIsEditingCurrent()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+
+        var chA = new NovelChapter { Order = 0, Title = "第一章" };
+        var novelA = new NovelProject { Title = "編集中の作品A", Chapters = [chA] };
+        repo.SaveNovel(novelA, []);
+        var epA1 = new NovelEpisode { NovelId = novelA.Id, ChapterId = chA.Id, EpisodeNumber = 1, Title = "編集中の一話", BodyText = "　編集中テキスト" };
+        var epA2 = new NovelEpisode { NovelId = novelA.Id, ChapterId = chA.Id, EpisodeNumber = 2, Title = "別操作対象の二話", BodyText = "　二話テキスト" };
+        repo.SaveEpisode(novelA, epA1);
+        repo.SaveEpisode(novelA, epA2);
+
+        var chB = new NovelChapter { Order = 0, Title = "第一章" };
+        var novelB = new NovelProject { Title = "別の作品B", Chapters = [chB] };
+        repo.SaveNovel(novelB, []);
+        var epB1 = new NovelEpisode { NovelId = novelB.Id, ChapterId = chB.Id, EpisodeNumber = 1, Title = "Bの一話", BodyText = "　B本文" };
+        repo.SaveEpisode(novelB, epB1);
+
+        var vm = new MainViewModel(paths);
+        var novelAVm = vm.Novels.First(n => n.Id == novelA.Id);
+        var novelBVm = vm.Novels.First(n => n.Id == novelB.Id);
+        vm.SelectedNovel = novelAVm;
+        var epA1Vm = vm.CurrentEpisodes.First(e => e.Id == epA1.Id);
+        var epA2Vm = vm.CurrentEpisodes.First(e => e.Id == epA2.Id);
+        vm.SelectedEpisode = epA1Vm;
+
+        // IsEditingCurrent highlights epA1 exclusively
+        var epA1Node = FindEpisodeNode(vm.ExplorerTreeRoots, epA1.Id);
+        var epA2Node = FindEpisodeNode(vm.ExplorerTreeRoots, epA2.Id);
+        Assert.True(epA1Node.IsEditingCurrent);
+        Assert.False(epA2Node.IsEditingCurrent);
+
+        // Duplicate epA2 (NOT the editing story) -> editing story stays epA1!
+        vm.DuplicateEpisode(epA2Vm);
+        Assert.Equal(epA1.Id, vm.SelectedEpisode?.Id);
+        Assert.Equal(3, vm.CurrentEpisodes.Count);
+        Assert.True(FindEpisodeNode(vm.ExplorerTreeRoots, epA1.Id).IsEditingCurrent);
+
+        // Delete epA2 (NOT the editing story) -> editing story stays epA1!
+        vm.DeleteEpisode(epA2Vm, skipConfirmation: true);
+        Assert.Equal(epA1.Id, vm.SelectedEpisode?.Id);
+        Assert.Equal(2, vm.CurrentEpisodes.Count);
+        Assert.True(FindEpisodeNode(vm.ExplorerTreeRoots, epA1.Id).IsEditingCurrent);
+
+        // Add chapter to novelB (NOT the editing novel) -> editing novel & story stay novelA / epA1!
+        vm.AddChapterToNovel(novelBVm);
+        Assert.Equal(novelA.Id, vm.SelectedNovel?.Id);
+        Assert.Equal(epA1.Id, vm.SelectedEpisode?.Id);
+        Assert.Equal(2, novelBVm.Model.Chapters.Count);
+
+        // Delete novelB (NOT the editing novel) -> editing novel & story stay novelA / epA1!
+        vm.DeleteNovel(novelBVm, skipConfirmation: true);
+        Assert.Equal(novelA.Id, vm.SelectedNovel?.Id);
+        Assert.Equal(epA1.Id, vm.SelectedEpisode?.Id);
+        Assert.True(FindEpisodeNode(vm.ExplorerTreeRoots, epA1.Id).IsEditingCurrent);
+    }
+
+    private static ExplorerTreeNodeViewModel FindEpisodeNode(IEnumerable<ExplorerTreeNodeViewModel> nodes, string episodeId)
+    {
+        foreach (var n in nodes)
+        {
+            if (n.Kind == ExplorerNodeKind.Episode && n.Episode?.Id == episodeId)
+            {
+                return n;
+            }
+            foreach (var child in n.Children)
+            {
+                var found = TryFindEpisodeNode(child, episodeId);
+                if (found is not null) return found;
+            }
+        }
+        throw new InvalidOperationException($"Episode node not found: {episodeId}");
+    }
+
+    private static ExplorerTreeNodeViewModel? TryFindEpisodeNode(ExplorerTreeNodeViewModel node, string episodeId)
+    {
+        if (node.Kind == ExplorerNodeKind.Episode && node.Episode?.Id == episodeId) return node;
+        foreach (var child in node.Children)
+        {
+            var found = TryFindEpisodeNode(child, episodeId);
+            if (found is not null) return found;
+        }
+        return null;
     }
 
     private sealed class FakeAiService : INovelAiService

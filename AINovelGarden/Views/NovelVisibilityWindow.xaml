@@ -64,7 +64,7 @@
         </Border>
 
         <TextBlock Grid.Row="3"
-                   Text="※ 非表示中の作品へエピソードを移動した場合、その作品は自動的に再表示されます。"
+                   Text="※ 非表示中の作品へ話を移動した場合、その作品は自動的に再表示されます。"
                    FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,8,0,10" />
 
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">

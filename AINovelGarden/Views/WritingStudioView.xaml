@@ -6,8 +6,8 @@
         <!-- Empty state if no episode selected -->
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                     Visibility="{Binding HasSelectedEpisode, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}">
-            <TextBlock Text="✍ 執筆するエピソードを選択するか、新しく作成してください" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,8" />
-            <Button Content="＋ 新しいエピソードを作成" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding NewEpisodeCommand}" HorizontalAlignment="Center" />
+            <TextBlock Text="✍ 執筆する話を選択するか、新しく作成してください" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,8" />
+            <Button Content="＋ 新規話を作成" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding NewEpisodeCommand}" HorizontalAlignment="Center" />
         </StackPanel>
 
         <!-- Main Resizable Writing Workspace -->
@@ -60,7 +60,7 @@
                                 <TextBox Text="{Binding EpisodeNumber, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
                             <StackPanel Grid.Column="4">
-                                <TextBlock Text="エピソードタイトル" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="話タイトル" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBox Text="{Binding EpisodeTitle, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold" />
                             </StackPanel>
                             <StackPanel Grid.Column="6">

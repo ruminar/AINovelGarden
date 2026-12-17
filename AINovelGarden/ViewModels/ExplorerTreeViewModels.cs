@@ -18,6 +18,8 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
     private readonly Action<ExplorerTreeNodeViewModel, bool>? _onExpandedChanged;
     private bool _isExpanded;
     private bool _isSelected;
+    private bool _isEditingCurrent;
+    private bool _isContextTarget;
 
     public string Key { get; }
     public ExplorerNodeKind Kind { get; }
@@ -62,6 +64,18 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
         set => SetProperty(ref _isSelected, value);
     }
 
+    public bool IsEditingCurrent
+    {
+        get => _isEditingCurrent;
+        set => SetProperty(ref _isEditingCurrent, value);
+    }
+
+    public bool IsContextTarget
+    {
+        get => _isContextTarget;
+        set => SetProperty(ref _isContextTarget, value);
+    }
+
     public void SetExpandedSilent(bool expanded)
     {
         if (_isExpanded != expanded)
@@ -95,7 +109,7 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
         ExplorerNodeKind.Novel => Novel?.DisplayTitle ?? "(無題の作品)",
         ExplorerNodeKind.Chapter => Chapter?.DisplayTitle ?? "章",
         ExplorerNodeKind.UncategorizedGroup => "未分類（章なし）",
-        ExplorerNodeKind.StandaloneRoot => "未所属エピソード",
+        ExplorerNodeKind.StandaloneRoot => "未所属の話",
         ExplorerNodeKind.Episode => Episode is null
             ? "(無題)"
             : Episode.Model.IsStandalone
@@ -109,7 +123,7 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
         ExplorerNodeKind.Novel => $"{CountEpisodesRecursive()}話",
         ExplorerNodeKind.Chapter => $"{Children.Count}話",
         ExplorerNodeKind.UncategorizedGroup => $"{Children.Count}話",
-        ExplorerNodeKind.StandaloneRoot => $"{Children.Count}件",
+        ExplorerNodeKind.StandaloneRoot => $"{Children.Count}話",
         ExplorerNodeKind.Episode => Episode?.WordCountText ?? string.Empty,
         _ => string.Empty
     };
@@ -136,9 +150,9 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
     public string ToolTipText => Kind switch
     {
         ExplorerNodeKind.Novel => $"{DisplayTitle}（右クリックで操作）",
-        ExplorerNodeKind.Chapter => $"{DisplayTitle}（右クリックでエピソード追加・管理）",
-        ExplorerNodeKind.UncategorizedGroup => "作品には所属するが、どの章にも所属していないエピソード",
-        ExplorerNodeKind.StandaloneRoot => "どの作品にも所属しない独立したエピソード（執筆・AI・挿絵・プレビュー・出力に対応）",
+        ExplorerNodeKind.Chapter => $"{DisplayTitle}（右クリックで話の追加・管理）",
+        ExplorerNodeKind.UncategorizedGroup => "作品には所属するが、どの章にも所属していない話",
+        ExplorerNodeKind.StandaloneRoot => "どの作品にも所属しない独立した話（執筆・AI・挿絵・プレビュー・出力に対応）",
         ExplorerNodeKind.Episode when Episode is not null =>
             $"{DisplayTitle}\n{Episode.StatusDisplayName} / {Episode.WordCountText}\n右クリックで所属変更・解除・複製・削除",
         _ => DisplayTitle

@@ -20,6 +20,7 @@ public sealed partial class MainViewModel
     private bool _suppressTreeEvents;
     private NovelEpisode? _pendingEpisodeToSelectOnNovelSwitch;
     private ExplorerTreeNodeViewModel? _selectedTreeNode;
+    private ExplorerTreeNodeViewModel? _editingCurrentTreeNode;
 
     public ObservableCollection<ExplorerTreeNodeViewModel> ExplorerTreeRoots { get; } = [];
     public ObservableCollection<ChapterChoiceOption> EpisodeChapterChoices { get; } = [];
@@ -73,7 +74,7 @@ public sealed partial class MainViewModel
         get
         {
             if (SelectedEpisode is null) return string.Empty;
-            if (SelectedEpisode.Model.IsStandalone) return "未所属（独立エピソード）";
+            if (SelectedEpisode.Model.IsStandalone) return "未所属の話";
             var novelTitle = SelectedNovel?.DisplayTitle ?? "(作品)";
             var chTitle = string.IsNullOrWhiteSpace(SelectedEpisode.Model.ChapterId)
                 ? "未分類"
@@ -103,17 +104,14 @@ public sealed partial class MainViewModel
         {
             if (p is ExplorerTreeNodeViewModel { Novel: not null } node)
             {
-                if (SelectedNovel != node.Novel) SelectedNovel = node.Novel;
-                AddChapter();
+                AddChapterToNovel(node.Novel);
             }
         });
         DeleteChapterNodeCommand = new RelayCommand(p =>
         {
             if (p is ExplorerTreeNodeViewModel { Novel: not null, Chapter: not null } node)
             {
-                if (SelectedNovel != node.Novel) SelectedNovel = node.Novel;
-                SelectedChapterForManagement = CurrentChapters.FirstOrDefault(c => c.Id == node.Chapter.Id);
-                DeleteSelectedChapter();
+                DeleteChapterFromNovel(node.Novel, node.Chapter);
             }
         });
         OpenStandaloneFolderCommand = new RelayCommand(() => OpenFolderInExplorer(Paths.StandaloneEpisodesDirectory));
@@ -132,8 +130,7 @@ public sealed partial class MainViewModel
             var novel = ResolveNovelFromParam(p);
             if (novel is not null)
             {
-                if (SelectedNovel != novel) SelectedNovel = novel;
-                DeleteCurrentNovel();
+                DeleteNovel(novel);
             }
         });
         DuplicateEpisodeNodeCommand = new RelayCommand(p =>
@@ -141,8 +138,7 @@ public sealed partial class MainViewModel
             var ep = ResolveEpisodeFromParam(p);
             if (ep is not null)
             {
-                SelectEpisodeItem(ep);
-                DuplicateCurrentEpisode();
+                DuplicateEpisode(ep);
             }
         });
         DeleteEpisodeNodeCommand = new RelayCommand(p =>
@@ -150,8 +146,7 @@ public sealed partial class MainViewModel
             var ep = ResolveEpisodeFromParam(p);
             if (ep is not null)
             {
-                SelectEpisodeItem(ep);
-                DeleteCurrentEpisode();
+                DeleteEpisode(ep);
             }
         });
     }
@@ -424,10 +419,28 @@ public sealed partial class MainViewModel
 
             OnPropertyChanged(nameof(HiddenNovelsCount));
             OnPropertyChanged(nameof(VisibilityButtonTooltip));
+            UpdateEditingCurrentTreeNode();
         }
         finally
         {
             _suppressTreeEvents = previousSuppress;
+        }
+    }
+
+    internal void UpdateEditingCurrentTreeNode()
+    {
+        if (_editingCurrentTreeNode is not null)
+        {
+            _editingCurrentTreeNode.IsEditingCurrent = false;
+            _editingCurrentTreeNode = null;
+        }
+
+        if (SelectedEpisode is null) return;
+        var key = ExplorerTreeNodeViewModel.BuildEpisodeKey(SelectedEpisode.Model);
+        if (_treeNodeByKey.TryGetValue(key, out var node))
+        {
+            node.IsEditingCurrent = true;
+            _editingCurrentTreeNode = node;
         }
     }
 
@@ -481,6 +494,7 @@ public sealed partial class MainViewModel
                 _selectedTreeNode = null;
             }
             OnPropertyChanged(nameof(SelectedTreeNode));
+            UpdateEditingCurrentTreeNode();
         }
         finally
         {
@@ -898,11 +912,11 @@ public sealed partial class MainViewModel
         }
 
         var destDesc = targetNovelVm is null
-            ? "未所属エピソード"
+            ? "未所属の話"
             : string.IsNullOrWhiteSpace(normalizedChapterId)
                 ? $"「{targetNovelVm.DisplayTitle}」の未分類"
                 : $"「{targetNovelVm.DisplayTitle}」の「{newChapterTitle}」";
-        StatusMessage = $"エピソード「{episode.DisplayTitle}」を {destDesc} へ移動しました（本文・挿絵を保持）。";
+        StatusMessage = $"話「{episode.DisplayTitle}」を {destDesc} へ移動しました（本文・挿絵を保持）。";
         RelayCommand.RaiseCanExecuteChanged();
     }
 
@@ -951,7 +965,7 @@ public sealed partial class MainViewModel
             NovelId = string.Empty,
             ChapterId = string.Empty,
             EpisodeNumber = nextNum,
-            Title = $"独立エピソード {nextNum}",
+            Title = $"未所属の話 {nextNum}",
             TargetWordCount = Settings.DefaultEpisodeWordCount
         };
         Repository.SaveEpisode(null, ep);
@@ -971,8 +985,256 @@ public sealed partial class MainViewModel
         SelectedEpisode = vm;
         RebuildExplorerTree(ExplorerTreeNodeViewModel.BuildEpisodeKey(ep));
         ActiveTab = "Writing";
-        StatusMessage = $"新しい未所属エピソード「{ep.DisplayTitle}」を作成しました。";
+        StatusMessage = $"新しい未所属の話「{ep.DisplayTitle}」を作成しました。";
         RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    public void DuplicateEpisode(EpisodeItemViewModel targetVm)
+    {
+        if (targetVm is null) return;
+
+        var src = targetVm.Model;
+        var isCurrent = SelectedEpisode is not null && ReferenceEquals(SelectedEpisode.Model, src);
+        if (isCurrent)
+        {
+            SaveCurrentEpisodeIfDirty();
+        }
+
+        var ownerNovel = GetRealOwnerNovel(src);
+        Repository.EnsureEpisodeBodyLoaded(ownerNovel, src);
+
+        if (ownerNovel is null)
+        {
+            var nextStandaloneNum = _standaloneEpisodes.Count == 0 ? 1 : _standaloneEpisodes.Max(e => e.EpisodeNumber) + 1;
+            var standaloneCopy = new NovelEpisode
+            {
+                NovelId = string.Empty,
+                ChapterId = string.Empty,
+                EpisodeNumber = nextStandaloneNum,
+                Title = $"{src.DisplayTitle} (コピー)",
+                OutlineMemo = src.OutlineMemo,
+                BodyText = src.BodyText,
+                Summary = src.Summary,
+                KeyEventsAndChanges = src.KeyEventsAndChanges,
+                TargetWordCount = src.TargetWordCount,
+                Status = EpisodeStatus.Drafting
+            };
+            Repository.SaveEpisode(null, standaloneCopy);
+            _standaloneEpisodes.Insert(0, standaloneCopy);
+            RebuildExplorerTree();
+            StatusMessage = $"未所属の話を複製しました: {standaloneCopy.DisplayTitle}";
+            return;
+        }
+
+        var cached = GetOrLoadCachedEpisodes(ownerNovel);
+        var nextNum = cached.Count == 0 ? 1 : cached.Max(e => e.EpisodeNumber) + 1;
+        var copy = new NovelEpisode
+        {
+            NovelId = ownerNovel.Id,
+            ChapterId = src.ChapterId,
+            EpisodeNumber = nextNum,
+            Title = $"{src.DisplayTitle} (コピー)",
+            OutlineMemo = src.OutlineMemo,
+            BodyText = src.BodyText,
+            Summary = src.Summary,
+            KeyEventsAndChanges = src.KeyEventsAndChanges,
+            TargetWordCount = src.TargetWordCount,
+            Status = EpisodeStatus.Drafting
+        };
+        Repository.SaveEpisode(ownerNovel, copy);
+        cached.Add(copy);
+
+        if (SelectedNovel is not null && string.Equals(SelectedNovel.Id, ownerNovel.Id, StringComparison.Ordinal))
+        {
+            var chTitle = string.IsNullOrWhiteSpace(copy.ChapterId)
+                ? "未分類"
+                : ownerNovel.Chapters.FirstOrDefault(c => c.Id == copy.ChapterId)?.DisplayTitle ?? "未分類";
+            CurrentEpisodes.Add(new EpisodeItemViewModel(copy, chTitle));
+        }
+
+        RebuildExplorerTree();
+        StatusMessage = $"話を複製しました: {copy.DisplayTitle}";
+    }
+
+    public void DeleteEpisode(EpisodeItemViewModel targetVm, bool skipConfirmation = false)
+    {
+        if (targetVm is null) return;
+        var label = targetVm.Model.IsStandalone
+            ? targetVm.DisplayTitle
+            : $"{targetVm.EpisodeLabel} {targetVm.DisplayTitle}";
+        if (!skipConfirmation)
+        {
+            var res = MessageBox.Show(
+                $"話「{label}」を削除しますか？",
+                "話の削除",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (res != MessageBoxResult.Yes) return;
+        }
+
+        var ownerNovel = GetRealOwnerNovel(targetVm.Model);
+        var wasSelected = SelectedEpisode is not null && ReferenceEquals(SelectedEpisode.Model, targetVm.Model);
+        Repository.DeleteEpisode(ownerNovel, targetVm.Model);
+
+        if (ownerNovel is null)
+        {
+            _standaloneEpisodes.RemoveAll(e => ReferenceEquals(e, targetVm.Model) || e.Id == targetVm.Id);
+            if (wasSelected)
+            {
+                _isCurrentEpisodeDirty = false;
+                _suppressAutoSave = true;
+                try
+                {
+                    SelectedEpisode = _standaloneEpisodes.Count > 0
+                        ? FindOrCreateEpisodeVmForTree(_standaloneEpisodes[0], "未所属")
+                        : null;
+                }
+                finally
+                {
+                    _suppressAutoSave = false;
+                }
+            }
+        }
+        else
+        {
+            if (_episodesByNovelId.TryGetValue(ownerNovel.Id, out var cached))
+            {
+                cached.RemoveAll(e => ReferenceEquals(e, targetVm.Model) || e.Id == targetVm.Id);
+            }
+
+            if (SelectedNovel is not null && string.Equals(SelectedNovel.Id, ownerNovel.Id, StringComparison.Ordinal))
+            {
+                var inCurrent = CurrentEpisodes.FirstOrDefault(e => ReferenceEquals(e.Model, targetVm.Model) || e.Id == targetVm.Id);
+                if (wasSelected)
+                {
+                    _isCurrentEpisodeDirty = false;
+                    _suppressAutoSave = true;
+                    try
+                    {
+                        if (inCurrent is not null) CurrentEpisodes.Remove(inCurrent);
+                        SelectedEpisode = CurrentEpisodes.FirstOrDefault();
+                    }
+                    finally
+                    {
+                        _suppressAutoSave = false;
+                    }
+                }
+                else if (inCurrent is not null)
+                {
+                    CurrentEpisodes.Remove(inCurrent);
+                }
+            }
+        }
+
+        UpdatePendingCandidatesCountFast();
+        if (IsBibleActive)
+        {
+            RefreshPendingCandidates();
+        }
+        RebuildExplorerTree();
+        StatusMessage = $"話「{targetVm.DisplayTitle}」を削除しました。";
+    }
+
+    public void DeleteNovel(NovelItemViewModel targetVm, bool skipConfirmation = false)
+    {
+        if (targetVm is null) return;
+        if (!skipConfirmation)
+        {
+            var res = MessageBox.Show(
+                $"作品「{targetVm.DisplayTitle}」と全話・挿絵を削除しますか？\n（この操作は元に戻せません）",
+                "作品の削除",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (res != MessageBoxResult.Yes) return;
+        }
+
+        var wasSelected = SelectedNovel == targetVm;
+        Repository.DeleteNovel(targetVm.Model);
+        _episodesByNovelId.Remove(targetVm.Id);
+        _hiddenNovelIds.Remove(targetVm.Id);
+
+        if (wasSelected)
+        {
+            _isCurrentNovelDirty = false;
+            _isCurrentEpisodeDirty = false;
+            _suppressAutoSave = true;
+            try
+            {
+                Novels.Remove(targetVm);
+                SelectedNovel = Novels.FirstOrDefault(n => !_hiddenNovelIds.Contains(n.Id));
+                if (SelectedNovel is null)
+                {
+                    SelectedEpisode = _standaloneEpisodes.Count > 0
+                        ? FindOrCreateEpisodeVmForTree(_standaloneEpisodes[0], "未所属")
+                        : null;
+                }
+            }
+            finally
+            {
+                _suppressAutoSave = false;
+            }
+        }
+        else
+        {
+            Novels.Remove(targetVm);
+        }
+
+        RebuildExplorerTree();
+        StatusMessage = $"作品「{targetVm.DisplayTitle}」を削除しました。";
+    }
+
+    public void AddChapterToNovel(NovelItemViewModel novelVm)
+    {
+        if (novelVm is null) return;
+        if (novelVm == SelectedNovel)
+        {
+            AddChapter();
+            return;
+        }
+
+        var novel = novelVm.Model;
+        var nextOrder = novel.Chapters.Count;
+        var ch = new NovelChapter { Order = nextOrder, Title = $"第{nextOrder + 1}章" };
+        novel.Chapters.Add(ch);
+        var episodes = GetOrLoadCachedEpisodes(novel);
+        Repository.SaveNovel(novel, episodes);
+        RebuildExplorerTree();
+        StatusMessage = $"作品「{novelVm.DisplayTitle}」に章「{ch.DisplayTitle}」を追加しました。";
+    }
+
+    public void DeleteChapterFromNovel(NovelItemViewModel novelVm, ChapterItemViewModel chapterVm)
+    {
+        if (novelVm is null || chapterVm is null) return;
+        if (novelVm == SelectedNovel)
+        {
+            SelectedChapterForManagement = CurrentChapters.FirstOrDefault(c => c.Id == chapterVm.Id);
+            DeleteSelectedChapter();
+            return;
+        }
+
+        var novel = novelVm.Model;
+        if (novel.Chapters.Count <= 1)
+        {
+            MessageBox.Show("最低1つの章が必要です。", "章の削除", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var fallback = novel.Chapters.First(c => c.Id != chapterVm.Id);
+        var episodes = GetOrLoadCachedEpisodes(novel);
+        foreach (var ep in episodes.Where(e => e.ChapterId == chapterVm.Id))
+        {
+            ep.ChapterId = fallback.Id;
+            Repository.SaveEpisode(novel, ep);
+        }
+
+        novel.Chapters.RemoveAll(c => c.Id == chapterVm.Id);
+        for (var i = 0; i < novel.Chapters.Count; i++)
+        {
+            novel.Chapters[i].Order = i;
+        }
+        Repository.SaveNovel(novel, episodes);
+        RebuildExplorerTree();
+        StatusMessage = $"章「{chapterVm.DisplayTitle}」を削除しました（配下の話は「{fallback.DisplayTitle}」へ移動しました）。";
     }
 
     private void CreateEpisodeForTreeNode(ExplorerTreeNodeViewModel? node)
@@ -1018,12 +1280,17 @@ public sealed partial class MainViewModel
         switch (node.Kind)
         {
             case ExplorerNodeKind.Novel when node.Novel is not null:
+                if (node.Novel == SelectedNovel) SaveCurrentNovelIfDirty();
                 OpenFolderInExplorer(Paths.GetNovelDirectory(node.Novel.Model.FolderName));
                 break;
             case ExplorerNodeKind.StandaloneRoot:
                 OpenFolderInExplorer(Paths.StandaloneEpisodesDirectory);
                 break;
             case ExplorerNodeKind.Episode when node.Episode is not null:
+                if (SelectedEpisode is not null && ReferenceEquals(SelectedEpisode.Model, node.Episode.Model))
+                {
+                    SaveCurrentEpisodeIfDirty();
+                }
                 var ownerFolder = node.Episode.Model.IsStandalone ? null : node.Novel?.Model.FolderName;
                 if (!string.IsNullOrWhiteSpace(node.Episode.Model.FolderName))
                 {
@@ -1102,6 +1369,6 @@ public sealed partial class MainViewModel
         {
             return SelectedNovel.Model;
         }
-        return NovelProject.CreateStandaloneContext(episode ?? new NovelEpisode { Title = "独立エピソード" }, Settings);
+        return NovelProject.CreateStandaloneContext(episode ?? new NovelEpisode { Title = "未所属の話" }, Settings);
     }
 }

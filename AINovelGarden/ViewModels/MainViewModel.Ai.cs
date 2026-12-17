@@ -240,7 +240,7 @@ public sealed partial class MainViewModel
             return;
         }
 
-        await RunBusyAsync("エピソード本文全体をAIが推敲・修正しています...", async ct =>
+        await RunBusyAsync("話の本文全体をAIが推敲・修正しています...", async ct =>
         {
             var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             var req = new EpisodeRevisionRequest
@@ -385,7 +385,7 @@ public sealed partial class MainViewModel
         if (SelectedEpisode is null) return;
         if (string.IsNullOrWhiteSpace(EpisodeBodyText))
         {
-            MessageBox.Show("先にエピソード本文を入力または執筆してください。", "あらすじ・設定抽出", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("先に本文を入力または執筆してください。", "あらすじ・設定抽出", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -493,7 +493,7 @@ public sealed partial class MainViewModel
         if (SelectedEpisode is null) return;
         if (string.IsNullOrWhiteSpace(EpisodeBodyText))
         {
-            MessageBox.Show("挿絵を提案するには、先にエピソード本文を入力または執筆してください。", "挿絵提案", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("挿絵を提案するには、先に本文を入力または執筆してください。", "挿絵提案", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 

@@ -368,7 +368,7 @@
 
                     <Border Style="{StaticResource CardBorderStyle}">
                         <StackPanel>
-                            <TextBlock Text="各エピソードのあらすじ一覧" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock Text="各話のあらすじ一覧" Style="{StaticResource SectionTitleStyle}" />
                             <ItemsControl ItemsSource="{Binding CurrentEpisodes}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -526,11 +526,11 @@
                         <DockPanel Margin="0,0,0,6">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                 <Button Content="🔍 現在の話をチェック" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding CheckConsistencyCurrentCommand}" Margin="0,0,8,0" />
-                                <Button Content="🔍 全エピソードを一括チェック" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CheckConsistencyAllCommand}" />
+                                <Button Content="🔍 全話を一括チェック" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CheckConsistencyAllCommand}" />
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock Text="🔍 設定変更と過去本文の矛盾チェック" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,2" />
-                                <TextBlock Text="最新の「設定資料」を基準に、既存エピソード本文との食い違い（容姿・口調・関係性・固有設定・時系列・伏線）をAIが確認します。"
+                                <TextBlock Text="最新の「設定資料」を基準に、既存の話の本文との食い違い（容姿・口調・関係性・固有設定・時系列・伏線）をAIが確認します。"
                                            FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>

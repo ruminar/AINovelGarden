@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private readonly CancellationTokenSource _windowLifetime = new();
     private bool _postRenderStarted;
+    private ExplorerTreeNodeViewModel? _contextMenuTargetNode;
 
     internal bool ProbeSucceeded { get; private set; }
 
@@ -166,25 +167,50 @@ public partial class MainWindow : Window
 
     private void ExplorerTreeView_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
+        // Do NOT change SelectedItem on right-click so the currently editing story is never accidentally switched or affected.
         var item = FindAncestor<TreeViewItem>(e.OriginalSource as DependencyObject);
-        if (item is not null)
+        if (_contextMenuTargetNode is not null)
         {
-            item.IsSelected = true;
-            item.Focus();
+            _contextMenuTargetNode.IsContextTarget = false;
         }
+        _contextMenuTargetNode = item?.DataContext as ExplorerTreeNodeViewModel;
     }
 
     private void ExplorerTreeView_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         var item = FindAncestor<TreeViewItem>(e.OriginalSource as DependencyObject);
-        var node = item?.DataContext as ExplorerTreeNodeViewModel ?? _viewModel.SelectedTreeNode;
-        if (node is null)
+        var node = item?.DataContext as ExplorerTreeNodeViewModel;
+        if (item is null && e.CursorLeft >= 0)
         {
-            e.Handled = true;
-            return;
+            node = null; // Right-clicked blank space inside TreeView
+        }
+        else if (node is null)
+        {
+            node = _contextMenuTargetNode;
+        }
+
+        if (_contextMenuTargetNode is not null)
+        {
+            _contextMenuTargetNode.IsContextTarget = false;
+        }
+        _contextMenuTargetNode = node;
+        if (_contextMenuTargetNode is not null)
+        {
+            _contextMenuTargetNode.IsContextTarget = true;
         }
 
         ExplorerNodeContextMenu.Items.Clear();
+
+        if (node is null)
+        {
+            // Blank space menu
+            AddContextMenuItem("＋ 新規作品を作成", _viewModel.NewNovelCommand, null);
+            AddContextMenuItem("＋ 新規話を作成（未所属）", _viewModel.NewStandaloneEpisodeCommand, null);
+            ExplorerNodeContextMenu.Items.Add(new Separator());
+            AddContextMenuItem("👁 作品表示管理...", _viewModel.OpenNovelVisibilityManagerCommand, null);
+            AddContextMenuItem("📁 データフォルダをエクスプローラーで開く", _viewModel.OpenDataFolderCommand, null);
+            return;
+        }
 
         switch (node.Kind)
         {
@@ -194,35 +220,44 @@ public partial class MainWindow : Window
                 AddContextMenuItem("📄 作品の所属を解除（未所属へ）", _viewModel.UnassignEpisodeNovelCommand, node, enabled: node.CanUnassignNovel);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem("📋 複製", _viewModel.DuplicateEpisodeNodeCommand, node);
-                AddContextMenuItem("📁 フォルダを開く", _viewModel.OpenTreeNodeFolderCommand, node);
+                AddContextMenuItem("📁 エクスプローラーで開く", _viewModel.OpenTreeNodeFolderCommand, node);
                 AddContextMenuItem("🗑 削除", _viewModel.DeleteEpisodeNodeCommand, node);
                 break;
 
             case ExplorerNodeKind.Chapter:
-                AddContextMenuItem("＋ この章にエピソードを追加", _viewModel.AddEpisodeToNodeCommand, node);
+                AddContextMenuItem("＋ この章に新規話を追加", _viewModel.AddEpisodeToNodeCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem("🗑 この章を削除", _viewModel.DeleteChapterNodeCommand, node);
                 break;
 
             case ExplorerNodeKind.UncategorizedGroup:
-                AddContextMenuItem("＋ 未分類のエピソードを追加", _viewModel.AddEpisodeToNodeCommand, node);
+                AddContextMenuItem("＋ 未分類に新規話を追加", _viewModel.AddEpisodeToNodeCommand, node);
                 break;
 
             case ExplorerNodeKind.Novel:
-                AddContextMenuItem("＋ 新しいエピソードを追加", _viewModel.AddEpisodeToNodeCommand, node);
+                AddContextMenuItem("＋ 新規話を追加", _viewModel.AddEpisodeToNodeCommand, node);
                 AddContextMenuItem("＋ 新しい章を追加", _viewModel.AddChapterToNovelNodeCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem("📚 設定資料を開く", _viewModel.OpenNovelBibleNodeCommand, node);
-                AddContextMenuItem("📁 作品フォルダを開く", _viewModel.OpenTreeNodeFolderCommand, node);
+                AddContextMenuItem("📁 エクスプローラーで開く", _viewModel.OpenTreeNodeFolderCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem("👁 ツリーから非表示（データは保持）", _viewModel.HideNovelFromTreeCommand, node);
                 AddContextMenuItem("🗑 作品を削除...", _viewModel.DeleteNovelNodeCommand, node);
                 break;
 
             case ExplorerNodeKind.StandaloneRoot:
-                AddContextMenuItem("＋ 新しい未所属エピソードを追加", _viewModel.NewStandaloneEpisodeCommand, null);
-                AddContextMenuItem("📁 未所属フォルダを開く", _viewModel.OpenStandaloneFolderCommand, null);
+                AddContextMenuItem("＋ 新規話を追加（未所属）", _viewModel.NewStandaloneEpisodeCommand, null);
+                AddContextMenuItem("📁 エクスプローラーで開く", _viewModel.OpenStandaloneFolderCommand, null);
                 break;
+        }
+    }
+
+    private void ExplorerNodeContextMenu_Closed(object sender, RoutedEventArgs e)
+    {
+        if (_contextMenuTargetNode is not null)
+        {
+            _contextMenuTargetNode.IsContextTarget = false;
+            _contextMenuTargetNode = null;
         }
     }
 

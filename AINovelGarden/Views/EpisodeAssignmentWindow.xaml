@@ -1,7 +1,7 @@
 <Window x:Class="AINovelGarden.Views.EpisodeAssignmentWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="エピソードの所属変更"
+        Title="話の所属変更"
         Width="480"
         Height="370"
         MinWidth="420"
@@ -19,7 +19,7 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,14">
-            <TextBlock Text="📂 エピソードの所属先を変更" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+            <TextBlock Text="📂 話の所属先を変更" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
             <TextBlock x:Name="EpisodeHeaderText" FontSize="13" FontWeight="SemiBold" Margin="0,6,0,2" TextTrimming="CharacterEllipsis" />
             <TextBlock x:Name="CurrentAssignmentText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
         </StackPanel>
@@ -49,7 +49,7 @@
                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,12" />
 
                 <RadioButton x:Name="StandaloneRadio"
-                             Content="未所属にする（どの作品にも所属しない独立エピソード）"
+                             Content="未所属にする（どの作品にも所属しない独立した話）"
                              FontWeight="SemiBold"
                              FontSize="12.5"
                              Checked="ModeRadio_Changed" />
