@@ -742,5 +742,7 @@
   "Service.OllamaContextAboveNative": "Configured Context Size ({0:N0}) exceeds the model native limit ({1:N0}); effective limit is {1:N0}.",
   "Service.OllamaContextNearLimit": "Context usage is high (~{0:N0} / {1:N0} tokens). Consider increasing Context Size (num_ctx) in Settings for long-form writing.",
   "Service.OllamaOutputTruncatedLength": "Output reached the token/context limit and stopped early. Consider increasing Max Tokens (num_predict) or Context Size (num_ctx) in Settings.",
-  "Service.AiInvalidStructuredResponse": "Could not parse a valid structured JSON response from AI (output may be truncated or malformed). Existing manuscripts and Story Bible data were not modified. Try increasing Context Size or Max Tokens."
+  "Service.AiInvalidStructuredResponse": "Could not parse a valid structured JSON response from AI (output may be truncated or malformed). Existing manuscripts and Story Bible data were not modified. Try increasing Context Size or Max Tokens.",
+  "Bible.DragHandleTooltip": "Drag to reorder",
+  "Status.BibleOrderChanged": "Updated Story Bible item order."
 }

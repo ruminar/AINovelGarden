@@ -742,5 +742,7 @@
   "Service.OllamaContextAboveNative": "設定されたコンテキストサイズ（{0:N0}）がモデルのネイティブ上限（{1:N0}）を超えているため、実効上限は {1:N0} として計算されます。",
   "Service.OllamaContextNearLimit": "コンテキスト使用率が高くなっています（約 {0:N0} / {1:N0} トークン）。長編執筆時は設定画面でコンテキストサイズ (num_ctx) の引き上げをおすすめします。",
   "Service.OllamaOutputTruncatedLength": "出力が最大トークン数またはコンテキスト上限に達して途中で終了しました。設定画面で最大生成トークン数 (num_predict) やコンテキストサイズ (num_ctx) を増やしてください。",
-  "Service.AiInvalidStructuredResponse": "AI からの構造化 JSON 応答を正しく解釈できませんでした（出力の途中切れまたは形式不正）。既存の原稿や設定資料は変更されていません。コンテキストサイズや最大生成トークン数を見直して再試行してください。"
+  "Service.AiInvalidStructuredResponse": "AI からの構造化 JSON 応答を正しく解釈できませんでした（出力の途中切れまたは形式不正）。既存の原稿や設定資料は変更されていません。コンテキストサイズや最大生成トークン数を見直して再試行してください。",
+  "Bible.DragHandleTooltip": "ドラッグして順番を入れ替え",
+  "Status.BibleOrderChanged": "設定資料の並び順を変更しました。"
 }

@@ -166,7 +166,30 @@ public sealed class EpisodeItemViewModel : ObservableObject
     }
 }
 
-public sealed class CharacterItemViewModel : ObservableObject
+public abstract class ReorderableBibleItemViewModel : ObservableObject
+{
+    private bool _isDropInsertBefore;
+    public bool IsDropInsertBefore
+    {
+        get => _isDropInsertBefore;
+        set => SetProperty(ref _isDropInsertBefore, value);
+    }
+
+    private bool _isDropInsertAfter;
+    public bool IsDropInsertAfter
+    {
+        get => _isDropInsertAfter;
+        set => SetProperty(ref _isDropInsertAfter, value);
+    }
+
+    public void ClearDropIndicators()
+    {
+        IsDropInsertBefore = false;
+        IsDropInsertAfter = false;
+    }
+}
+
+public sealed class CharacterItemViewModel : ReorderableBibleItemViewModel
 {
     public CharacterProfile Model { get; }
 
@@ -232,7 +255,7 @@ public sealed class CharacterItemViewModel : ObservableObject
     public void NotifyLanguageChanged() => OnPropertyChanged(nameof(DisplayName));
 }
 
-public sealed class RelationshipItemViewModel : ObservableObject
+public sealed class RelationshipItemViewModel : ReorderableBibleItemViewModel
 {
     public CharacterRelationship Model { get; }
 
@@ -268,7 +291,7 @@ public sealed class RelationshipItemViewModel : ObservableObject
     public string SummaryLine => Model.SummaryLine;
 }
 
-public sealed class LoreItemViewModel : ObservableObject
+public sealed class LoreItemViewModel : ReorderableBibleItemViewModel
 {
     public LoreEntry Model { get; }
 
@@ -305,7 +328,7 @@ public sealed class LoreItemViewModel : ObservableObject
     public void NotifyLanguageChanged() => OnPropertyChanged(nameof(CategoryDisplayName));
 }
 
-public sealed class ForeshadowingItemViewModel : ObservableObject
+public sealed class ForeshadowingItemViewModel : ReorderableBibleItemViewModel
 {
     public ForeshadowingEntry Model { get; }
 
@@ -348,7 +371,7 @@ public sealed class ForeshadowingItemViewModel : ObservableObject
     public void NotifyLanguageChanged() => OnPropertyChanged(nameof(StatusDisplayName));
 }
 
-public sealed class TimelineEventItemViewModel : ObservableObject
+public sealed class TimelineEventItemViewModel : ReorderableBibleItemViewModel
 {
     public TimelineEvent Model { get; }
 

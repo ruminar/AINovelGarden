@@ -742,5 +742,7 @@
   "Service.OllamaContextAboveNative": "Die eingestellte Kontextgröße ({0:N0}) überschreitet das native Modelllimit ({1:N0}); das effektive Limit beträgt {1:N0}.",
   "Service.OllamaContextNearLimit": "Hohe Kontextauslastung (~{0:N0} / {1:N0} Tokens). Für längere Romane empfiehlt sich eine höhere Kontextgröße (num_ctx).",
   "Service.OllamaOutputTruncatedLength": "Die Ausgabe hat das Token- oder Kontextlimit erreicht und wurde vorzeitig beendet. Erhöhen Sie num_predict oder num_ctx in den Einstellungen.",
-  "Service.AiInvalidStructuredResponse": "Strukturierte JSON-Antwort der KI konnte nicht gültig gelesen werden (abgeschnitten oder fehlerhaft). Bestehende Manuskripte und die Story Bible blieben unverändert. Erhöhen Sie ggf. Kontextgröße oder maximale Tokens."
+  "Service.AiInvalidStructuredResponse": "Strukturierte JSON-Antwort der KI konnte nicht gültig gelesen werden (abgeschnitten oder fehlerhaft). Bestehende Manuskripte und die Story Bible blieben unverändert. Erhöhen Sie ggf. Kontextgröße oder maximale Tokens.",
+  "Bible.DragHandleTooltip": "Ziehen zum Sortieren",
+  "Status.BibleOrderChanged": "Reihenfolge in der Story Bible aktualisiert."
 }

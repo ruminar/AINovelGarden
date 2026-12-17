@@ -199,31 +199,31 @@ public sealed partial class MainViewModel
         foreach (var c in novel.Bible.Characters)
         {
             var vm = new CharacterItemViewModel(c);
-            vm.PropertyChanged += (_, _) => MarkNovelDirty();
+            AttachBibleItemDirtyHandler(vm);
             BibleCharacters.Add(vm);
         }
         foreach (var r in novel.Bible.Relationships)
         {
             var vm = new RelationshipItemViewModel(r);
-            vm.PropertyChanged += (_, _) => MarkNovelDirty();
+            AttachBibleItemDirtyHandler(vm);
             BibleRelationships.Add(vm);
         }
         foreach (var l in novel.Bible.LoreEntries)
         {
             var vm = new LoreItemViewModel(l);
-            vm.PropertyChanged += (_, _) => MarkNovelDirty();
+            AttachBibleItemDirtyHandler(vm);
             BibleLoreEntries.Add(vm);
         }
         foreach (var f in novel.Bible.Foreshadowings)
         {
             var vm = new ForeshadowingItemViewModel(f);
-            vm.PropertyChanged += (_, _) => MarkNovelDirty();
+            AttachBibleItemDirtyHandler(vm);
             BibleForeshadowings.Add(vm);
         }
         foreach (var ev in novel.Bible.TimelineEvents)
         {
             var vm = new TimelineEventItemViewModel(ev);
-            vm.PropertyChanged += (_, _) => MarkNovelDirty();
+            AttachBibleItemDirtyHandler(vm);
             BibleTimelineEvents.Add(vm);
         }
 
@@ -1072,7 +1072,129 @@ public sealed partial class MainViewModel
         }
     }
 
-    // --- Story Bible CRUD ---
+    // --- Story Bible CRUD & Drag Reordering ---
+
+    private void AttachBibleItemDirtyHandler(ReorderableBibleItemViewModel vm)
+    {
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ReorderableBibleItemViewModel.IsDropInsertBefore)
+                or nameof(ReorderableBibleItemViewModel.IsDropInsertAfter))
+            {
+                return;
+            }
+            MarkNovelDirty();
+        };
+    }
+
+    public bool ReorderBibleCharacter(CharacterItemViewModel source, CharacterItemViewModel target, bool insertAfter)
+    {
+        if (SelectedNovel is null) return false;
+        if (!ReorderBibleCollection(BibleCharacters, SelectedNovel.Model.Bible.Characters, source, target, insertAfter, v => v.Model))
+            return false;
+        SelectedCharacter = source;
+        RebuildNovelScopeOptions();
+        FinalizeBibleReorder();
+        return true;
+    }
+
+    public bool ReorderBibleRelationship(RelationshipItemViewModel source, RelationshipItemViewModel target, bool insertAfter)
+    {
+        if (SelectedNovel is null) return false;
+        if (!ReorderBibleCollection(BibleRelationships, SelectedNovel.Model.Bible.Relationships, source, target, insertAfter, v => v.Model))
+            return false;
+        FinalizeBibleReorder();
+        return true;
+    }
+
+    public bool ReorderBibleLoreEntry(LoreItemViewModel source, LoreItemViewModel target, bool insertAfter)
+    {
+        if (SelectedNovel is null) return false;
+        if (!ReorderBibleCollection(BibleLoreEntries, SelectedNovel.Model.Bible.LoreEntries, source, target, insertAfter, v => v.Model))
+            return false;
+        SelectedLore = source;
+        FinalizeBibleReorder();
+        return true;
+    }
+
+    public bool ReorderBibleTimelineEvent(TimelineEventItemViewModel source, TimelineEventItemViewModel target, bool insertAfter)
+    {
+        if (SelectedNovel is null) return false;
+        if (!ReorderBibleCollection(BibleTimelineEvents, SelectedNovel.Model.Bible.TimelineEvents, source, target, insertAfter, v => v.Model))
+            return false;
+        FinalizeBibleReorder();
+        return true;
+    }
+
+    public bool ReorderBibleForeshadowing(ForeshadowingItemViewModel source, ForeshadowingItemViewModel target, bool insertAfter)
+    {
+        if (SelectedNovel is null) return false;
+        if (!ReorderBibleCollection(BibleForeshadowings, SelectedNovel.Model.Bible.Foreshadowings, source, target, insertAfter, v => v.Model))
+            return false;
+        SelectedForeshadowing = source;
+        FinalizeBibleReorder();
+        return true;
+    }
+
+    private static bool ReorderBibleCollection<TVm, TModel>(
+        ObservableCollection<TVm> vmList,
+        List<TModel> modelList,
+        TVm source,
+        TVm target,
+        bool insertAfter,
+        Func<TVm, TModel> getModel)
+        where TVm : class
+        where TModel : class
+    {
+        if (ReferenceEquals(source, target)) return false;
+
+        var oldIndex = vmList.IndexOf(source);
+        var targetIndex = vmList.IndexOf(target);
+        if (oldIndex < 0 || targetIndex < 0) return false;
+
+        var newIndex = insertAfter ? targetIndex + 1 : targetIndex;
+        if (oldIndex < newIndex)
+        {
+            newIndex--;
+        }
+
+        newIndex = Math.Clamp(newIndex, 0, vmList.Count - 1);
+        if (oldIndex == newIndex) return false;
+
+        vmList.Move(oldIndex, newIndex);
+
+        var model = getModel(source);
+        var modelOldIndex = modelList.IndexOf(model);
+        if (modelOldIndex >= 0)
+        {
+            modelList.RemoveAt(modelOldIndex);
+            var modelNewIndex = Math.Clamp(newIndex, 0, modelList.Count);
+            modelList.Insert(modelNewIndex, model);
+        }
+        else
+        {
+            modelList.Clear();
+            foreach (var item in vmList)
+            {
+                modelList.Add(getModel(item));
+            }
+        }
+
+        return true;
+    }
+
+    private void FinalizeBibleReorder()
+    {
+        if (SelectedNovel is null) return;
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+        MarkNovelDirty();
+        SaveCurrentNovel(showStatus: false);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+        StatusMessage = LocalizationService.Instance.Get("Status.BibleOrderChanged");
+    }
 
     private void AddCharacter()
     {
@@ -1081,7 +1203,7 @@ public sealed partial class MainViewModel
         var profile = new CharacterProfile { Name = loc.Format("Default.NewCharacterName", BibleCharacters.Count + 1) };
         SelectedNovel.Model.Bible.Characters.Add(profile);
         var vm = new CharacterItemViewModel(profile);
-        vm.PropertyChanged += (_, _) => MarkNovelDirty();
+        AttachBibleItemDirtyHandler(vm);
         BibleCharacters.Add(vm);
         SelectedCharacter = vm;
         RebuildNovelScopeOptions();
@@ -1182,7 +1304,7 @@ public sealed partial class MainViewModel
         };
         SelectedNovel.Model.Bible.Relationships.Add(rel);
         var vm = new RelationshipItemViewModel(rel);
-        vm.PropertyChanged += (_, _) => MarkNovelDirty();
+        AttachBibleItemDirtyHandler(vm);
         BibleRelationships.Add(vm);
         SaveCurrentNovel(showStatus: false);
         StatusMessage = loc.Get("Status.RelationshipAdded");
@@ -1203,7 +1325,7 @@ public sealed partial class MainViewModel
         var lore = new LoreEntry { Name = loc.Format("Default.NewLoreName", BibleLoreEntries.Count + 1), Category = LoreCategory.Location };
         SelectedNovel.Model.Bible.LoreEntries.Add(lore);
         var vm = new LoreItemViewModel(lore);
-        vm.PropertyChanged += (_, _) => MarkNovelDirty();
+        AttachBibleItemDirtyHandler(vm);
         BibleLoreEntries.Add(vm);
         SelectedLore = vm;
         SaveCurrentNovel(showStatus: false);
@@ -1233,7 +1355,7 @@ public sealed partial class MainViewModel
         };
         SelectedNovel.Model.Bible.Foreshadowings.Add(fsh);
         var vm = new ForeshadowingItemViewModel(fsh);
-        vm.PropertyChanged += (_, _) => MarkNovelDirty();
+        AttachBibleItemDirtyHandler(vm);
         BibleForeshadowings.Add(vm);
         SelectedForeshadowing = vm;
         SaveCurrentNovel(showStatus: false);
@@ -1262,7 +1384,7 @@ public sealed partial class MainViewModel
         };
         SelectedNovel.Model.Bible.TimelineEvents.Add(ev);
         var vm = new TimelineEventItemViewModel(ev);
-        vm.PropertyChanged += (_, _) => MarkNovelDirty();
+        AttachBibleItemDirtyHandler(vm);
         BibleTimelineEvents.Add(vm);
         SaveCurrentNovel(showStatus: false);
     }

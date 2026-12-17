@@ -742,5 +742,7 @@
   "Service.OllamaContextAboveNative": "El contexto configurado ({0:N0}) supera el máximo nativo del modelo ({1:N0}); el límite efectivo es {1:N0}.",
   "Service.OllamaContextNearLimit": "Uso alto del contexto (~{0:N0} / {1:N0} tokens). Para novelas largas conviene aumentar num_ctx en Ajustes.",
   "Service.OllamaOutputTruncatedLength": "La salida alcanzó el límite de tokens o contexto y se detuvo antes de terminar. Aumenta num_predict o num_ctx en Ajustes.",
-  "Service.AiInvalidStructuredResponse": "No se pudo analizar una respuesta JSON estructurada válida de la IA (salida truncada o inválida). Los manuscritos y la Biblia existentes no se modificaron. Revisa num_ctx o num_predict e inténtalo de nuevo."
+  "Service.AiInvalidStructuredResponse": "No se pudo analizar una respuesta JSON estructurada válida de la IA (salida truncada o inválida). Los manuscritos y la Biblia existentes no se modificaron. Revisa num_ctx o num_predict e inténtalo de nuevo.",
+  "Bible.DragHandleTooltip": "Arrastrar para reordenar",
+  "Status.BibleOrderChanged": "Se actualizó el orden en la Biblia de la historia."
 }

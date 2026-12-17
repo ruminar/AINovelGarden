@@ -742,5 +742,7 @@
   "Service.OllamaContextAboveNative": "設定的上下文長度（{0:N0}）超過模型原生上限（{1:N0}），實際有效上限將以 {1:N0} 計算。",
   "Service.OllamaContextNearLimit": "上下文使用率偏高（約 {0:N0} / {1:N0} tokens）。長篇寫作建議在設定畫面提高上下文長度 (num_ctx)。",
   "Service.OllamaOutputTruncatedLength": "輸出達到最大 Token 數或上下文上限而提前結束。請在設定畫面調高最大產生 Token 數 (num_predict) 或上下文長度 (num_ctx)。",
-  "Service.AiInvalidStructuredResponse": "無法正確解析 AI 回傳的結構化 JSON 回應（輸出可能中斷或格式錯誤）。既有原稿與設定資料皆未被修改。請調整上下文長度或最大產生 Token 數後重試。"
+  "Service.AiInvalidStructuredResponse": "無法正確解析 AI 回傳的結構化 JSON 回應（輸出可能中斷或格式錯誤）。既有原稿與設定資料皆未被修改。請調整上下文長度或最大產生 Token 數後重試。",
+  "Bible.DragHandleTooltip": "拖曳以調整順序",
+  "Status.BibleOrderChanged": "已更新設定資料的排列順序。"
 }

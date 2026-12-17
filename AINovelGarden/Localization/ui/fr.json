@@ -742,5 +742,7 @@
   "Service.OllamaContextAboveNative": "La taille de contexte configurée ({0:N0}) dépasse la limite native du modèle ({1:N0}) ; la limite effective est {1:N0}.",
   "Service.OllamaContextNearLimit": "Utilisation élevée du contexte (~{0:N0} / {1:N0} tokens). Il est conseillé d'augmenter num_ctx pour les romans longs.",
   "Service.OllamaOutputTruncatedLength": "La sortie a atteint la limite de tokens ou de contexte et s'est arrêtée tôt. Augmentez num_predict ou num_ctx dans les paramètres.",
-  "Service.AiInvalidStructuredResponse": "Impossible d'analyser la réponse JSON structurée de l'IA (sortie tronquée ou mal formée). Les manuscrits et la Bible existants n'ont pas été modifiés. Vérifiez num_ctx ou num_predict et réessayez."
+  "Service.AiInvalidStructuredResponse": "Impossible d'analyser la réponse JSON structurée de l'IA (sortie tronquée ou mal formée). Les manuscrits et la Bible existants n'ont pas été modifiés. Vérifiez num_ctx ou num_predict et réessayez.",
+  "Bible.DragHandleTooltip": "Glisser pour réorganiser",
+  "Status.BibleOrderChanged": "Ordre des éléments de la Bible mis à jour."
 }
