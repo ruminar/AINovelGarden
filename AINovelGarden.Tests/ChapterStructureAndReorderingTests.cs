@@ -268,6 +268,48 @@ public sealed class ChapterStructureAndReorderingTests : IDisposable
         Assert.Equal("第3章", afterNodes[2].DisplayTitle);
     }
 
+    [Fact]
+    public void SelectingEpisodeAndNullComboPushback_NeverEjectsEpisodeFromChapter_AndRenameCanClearToUnset()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+
+        var ch1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = "出発編" };
+        var ch2 = new NovelChapter { Order = 1, ChapterNumber = 2, Title = "迷宮編" };
+        var novel = new NovelProject { Title = "作品テスト", Chapters = [ch1, ch2] };
+        repo.SaveNovel(novel, []);
+
+        var ep1 = new NovelEpisode { NovelId = novel.Id, ChapterId = ch1.Id, EpisodeNumber = 1, Title = "一話", BodyText = "　本文1" };
+        var ep2 = new NovelEpisode { NovelId = novel.Id, ChapterId = ch2.Id, EpisodeNumber = 2, Title = "二話", BodyText = "　本文2" };
+        repo.SaveEpisode(novel, ep1);
+        repo.SaveEpisode(novel, ep2);
+
+        var vm = new MainViewModel(paths);
+
+        // Simulate clicking ep2 then ep1 in tree, plus WPF ComboBox pushing null on ItemsSource rebuild
+        var ch2EpNode = vm.ExplorerTreeRoots[0].Children.First(c => c.Chapter?.Id == ch2.Id).Children.Single();
+        vm.SelectedTreeNode = ch2EpNode;
+        vm.EpisodeChapterId = null; // Must be ignored (never turns into "" / 未分類!)
+        Assert.Equal(ch2.Id, vm.SelectedEpisode?.ChapterId);
+        Assert.Equal(ch2.Id, vm.EpisodeChapterId);
+        Assert.False(vm.IsCurrentEpisodeDirty);
+
+        var ch1EpNode = vm.ExplorerTreeRoots[0].Children.First(c => c.Chapter?.Id == ch1.Id).Children.Single();
+        vm.SelectedTreeNode = ch1EpNode;
+        Assert.Equal(ch1.Id, vm.SelectedEpisode?.ChapterId);
+        Assert.DoesNotContain(vm.ExplorerTreeRoots[0].Children, c => c.Kind == ExplorerNodeKind.UncategorizedGroup);
+
+        // Rename to empty string (未設定) works for Novel, Chapter, and Episode
+        var novelVm = vm.Novels.Single();
+        vm.RenameNovel(novelVm, string.Empty);
+        vm.RenameChapter(novelVm, vm.CurrentChapters.First(c => c.Id == ch1.Id), string.Empty);
+        vm.RenameEpisode(vm.CurrentEpisodes.First(e => e.Id == ep1.Id), string.Empty);
+
+        Assert.Equal("(無題の作品)", novelVm.DisplayTitle);
+        Assert.Equal("第1章", vm.ExplorerTreeRoots[0].Children.First(c => c.Chapter?.Id == ch1.Id).DisplayTitle);
+        Assert.Equal("第1話（無題）", vm.ExplorerTreeRoots[0].Children.First(c => c.Chapter?.Id == ch1.Id).Children.Single().DisplayTitle);
+    }
+
     private sealed class CapturingAiService : INovelAiService
     {
         public List<string>? LastContinuePreviousIds { get; private set; }

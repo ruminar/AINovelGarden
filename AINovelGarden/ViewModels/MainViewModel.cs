@@ -223,6 +223,7 @@ public sealed partial class MainViewModel : ObservableObject
     private string? _bibleSyncedNovelId;
     private bool _assetsCollectionsDirty = true;
     private bool _consultationSynced;
+    private bool _isUpdatingChapterChoices;
 
     private CancellationTokenSource? _busyCts;
 
@@ -384,22 +385,26 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    public string EpisodeChapterId
+    public string? EpisodeChapterId
     {
         get => SelectedEpisode?.Model.ChapterId ?? string.Empty;
         set
         {
-            var normalized = value ?? string.Empty;
-            if (SelectedEpisode is null || SelectedEpisode.Model.IsStandalone || (SelectedEpisode.Model.ChapterId ?? string.Empty) == normalized)
+            // Ignore null pushed by WPF ComboBox when ItemsSource is temporarily cleared/rebuilt.
+            if (value is null || _suppressAutoSave || _isUpdatingChapterChoices)
             {
                 return;
             }
-            SelectedEpisode.Model.ChapterId = normalized;
+            if (SelectedEpisode is null || SelectedEpisode.Model.IsStandalone || (SelectedEpisode.Model.ChapterId ?? string.Empty) == value)
+            {
+                return;
+            }
+            SelectedEpisode.Model.ChapterId = value;
             MarkEpisodeDirty();
             OnPropertyChanged();
-            var chTitle = string.IsNullOrWhiteSpace(normalized)
+            var chTitle = string.IsNullOrWhiteSpace(value)
                 ? "未分類"
-                : SelectedNovel?.Model.Chapters.FirstOrDefault(c => c.Id == normalized)?.DisplayTitle ?? "未分類";
+                : SelectedNovel?.Model.Chapters.FirstOrDefault(c => c.Id == value)?.DisplayTitle ?? "未分類";
             SelectedEpisode.NotifyChanged(chTitle);
             OnPropertyChanged(nameof(EpisodeAssignmentBadgeText));
             RebuildExplorerTree(ExplorerTreeNodeViewModel.BuildEpisodeKey(SelectedEpisode.Model));
@@ -1081,7 +1086,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void LoadSelectedEpisodeIntoEditor()
     {
         CurrentIllustrations.Clear();
-        RebuildEpisodeChapterChoices();
+        EnsureEpisodeChapterChoicesUpToDate();
 
         if (SelectedEpisode is not null)
         {

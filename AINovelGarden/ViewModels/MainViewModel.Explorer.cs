@@ -1326,14 +1326,36 @@ public sealed partial class MainViewModel
         return list;
     }
 
+    private string? _chapterChoicesNovelKey;
+
+    private void EnsureEpisodeChapterChoicesUpToDate()
+    {
+        var key = IsSelectedEpisodeStandalone ? "__STANDALONE__" : (SelectedNovel?.Id ?? "__NONE__");
+        if (!string.Equals(_chapterChoicesNovelKey, key, StringComparison.Ordinal) || EpisodeChapterChoices.Count == 0)
+        {
+            RebuildEpisodeChapterChoices();
+        }
+    }
+
     private void RebuildEpisodeChapterChoices()
     {
-        EpisodeChapterChoices.Clear();
         var novel = IsSelectedEpisodeStandalone ? null : SelectedNovel?.Model;
-        foreach (var opt in BuildChapterChoicesForNovel(novel))
+        _chapterChoicesNovelKey = IsSelectedEpisodeStandalone ? "__STANDALONE__" : (SelectedNovel?.Id ?? "__NONE__");
+
+        _isUpdatingChapterChoices = true;
+        try
         {
-            EpisodeChapterChoices.Add(opt);
+            EpisodeChapterChoices.Clear();
+            foreach (var opt in BuildChapterChoicesForNovel(novel))
+            {
+                EpisodeChapterChoices.Add(opt);
+            }
         }
+        finally
+        {
+            _isUpdatingChapterChoices = false;
+        }
+        OnPropertyChanged(nameof(EpisodeChapterId));
     }
 
     private void NotifyTreeNodeUpdatedForEpisode(NovelEpisode ep)

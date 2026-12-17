@@ -21,17 +21,16 @@ public partial class RenameItemWindow : Window
         };
     }
 
+    private void Clear_Click(object sender, RoutedEventArgs e)
+    {
+        NewName = string.Empty;
+        DialogResult = true;
+        Close();
+    }
+
     private void Confirm_Click(object sender, RoutedEventArgs e)
     {
-        var trimmed = NameTextBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(trimmed))
-        {
-            MessageBox.Show("名称を入力してください。", Title, MessageBoxButton.OK, MessageBoxImage.Information);
-            NameTextBox.Focus();
-            return;
-        }
-
-        NewName = trimmed;
+        NewName = NameTextBox.Text.Trim();
         DialogResult = true;
         Close();
     }

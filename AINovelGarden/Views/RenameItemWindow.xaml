@@ -32,15 +32,19 @@
                  Padding="8,6" />
 
         <TextBlock Grid.Row="2"
-                   Text="※ 名称変更によって内部ID・本文・挿絵との関連付けは変更されません。"
+                   Text="※ 空欄のまま「変更する」を押すと未設定にできます。内部ID・本文・挿絵との関連付けは変更されません。"
                    FontSize="11"
                    Foreground="{DynamicResource TextSecondaryBrush}"
+                   TextWrapping="Wrap"
                    VerticalAlignment="Bottom"
                    Margin="0,8,0,12" />
 
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="キャンセル" Style="{StaticResource SecondaryButtonStyle}" Padding="15,6" IsCancel="True" Margin="0,0,8,0" />
-            <Button Content="変更する" Style="{StaticResource PrimaryButtonStyle}" Padding="16,6" IsDefault="True" Click="Confirm_Click" />
-        </StackPanel>
+        <DockPanel Grid.Row="3">
+            <Button DockPanel.Dock="Left" Content="未設定にする" Style="{StaticResource SecondaryButtonStyle}" Padding="11,6" Click="Clear_Click" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="キャンセル" Style="{StaticResource SecondaryButtonStyle}" Padding="15,6" IsCancel="True" Margin="0,0,8,0" />
+                <Button Content="変更する" Style="{StaticResource PrimaryButtonStyle}" Padding="16,6" IsDefault="True" Click="Confirm_Click" />
+            </StackPanel>
+        </DockPanel>
     </Grid>
 </Window>

@@ -225,7 +225,7 @@ public partial class MainWindow : Window
         switch (node.Kind)
         {
             case ExplorerNodeKind.Episode:
-                AddContextMenuItem("✏ 名称変更...", _viewModel.RenameTreeNodeCommand, node);
+                AddContextMenuItem("✏ 話の名称変更...", _viewModel.RenameTreeNodeCommand, node);
                 AddContextMenuItem("📂 所属を変更...", _viewModel.AssignEpisodeCommand, node);
                 AddContextMenuItem("📑 章の所属を解除（未分類へ）", _viewModel.UnassignEpisodeChapterCommand, node, enabled: node.CanUnassignChapter);
                 AddContextMenuItem("📄 作品の所属を解除（未所属へ）", _viewModel.UnassignEpisodeNovelCommand, node, enabled: node.CanUnassignNovel);
@@ -237,7 +237,7 @@ public partial class MainWindow : Window
 
             case ExplorerNodeKind.Chapter:
                 AddContextMenuItem("＋ この章に新規話を追加", _viewModel.AddEpisodeToNodeCommand, node);
-                AddContextMenuItem("✏ 名称変更...", _viewModel.RenameTreeNodeCommand, node);
+                AddContextMenuItem("✏ 章の名称変更...", _viewModel.RenameTreeNodeCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem("🔢 話番号の振り直し", _viewModel.RenumberEpisodesInChapterCommand, node);
                 AddContextMenuItem("↩ 現在の話番号順に戻す", _viewModel.RestoreEpisodesByNumberInChapterCommand, node);
@@ -252,7 +252,7 @@ public partial class MainWindow : Window
             case ExplorerNodeKind.Novel:
                 AddContextMenuItem("＋ 新規話を追加", _viewModel.AddEpisodeToNodeCommand, node);
                 AddContextMenuItem("＋ 新しい章を追加", _viewModel.AddChapterToNovelNodeCommand, node);
-                AddContextMenuItem("✏ 名称変更...", _viewModel.RenameTreeNodeCommand, node);
+                AddContextMenuItem("✏ 作品名を変更...", _viewModel.RenameTreeNodeCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem("🔢 章番号の振り直し", _viewModel.RenumberChaptersCommand, node);
                 AddContextMenuItem("🔢 話番号の振り直し", _viewModel.RenumberEpisodesInNovelCommand, node);

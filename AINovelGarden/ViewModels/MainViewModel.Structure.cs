@@ -70,8 +70,8 @@ public sealed partial class MainViewModel
         switch (node.Kind)
         {
             case ExplorerNodeKind.Novel when node.Novel is not null:
-                var novelName = ShowRenameDialogHandler("作品の名称変更", node.Novel.Model.Title);
-                if (!string.IsNullOrWhiteSpace(novelName))
+                var novelName = ShowRenameDialogHandler("作品名を変更", node.Novel.Model.Title);
+                if (novelName is not null)
                 {
                     RenameNovel(node.Novel, novelName);
                 }
@@ -79,7 +79,7 @@ public sealed partial class MainViewModel
 
             case ExplorerNodeKind.Chapter when node.Novel is not null && node.Chapter is not null:
                 var chapterName = ShowRenameDialogHandler("章の名称変更", node.Chapter.Model.Title);
-                if (!string.IsNullOrWhiteSpace(chapterName))
+                if (chapterName is not null)
                 {
                     RenameChapter(node.Novel, node.Chapter, chapterName);
                 }
@@ -87,7 +87,7 @@ public sealed partial class MainViewModel
 
             case ExplorerNodeKind.Episode when node.Episode is not null:
                 var epName = ShowRenameDialogHandler("話の名称変更", node.Episode.Model.Title);
-                if (!string.IsNullOrWhiteSpace(epName))
+                if (epName is not null)
                 {
                     RenameEpisode(node.Episode, epName);
                 }
@@ -95,10 +95,10 @@ public sealed partial class MainViewModel
         }
     }
 
-    public void RenameNovel(NovelItemViewModel novelVm, string newTitle)
+    public void RenameNovel(NovelItemViewModel novelVm, string? newTitle)
     {
         var trimmed = newTitle?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(trimmed) || novelVm.Model.Title == trimmed) return;
+        if ((novelVm.Model.Title ?? string.Empty) == trimmed) return;
 
         novelVm.Model.Title = trimmed;
         var episodes = GetOrLoadCachedEpisodes(novelVm.Model);
@@ -113,13 +113,15 @@ public sealed partial class MainViewModel
             OnPropertyChanged(nameof(EpisodeAssignmentBadgeText));
         }
 
-        StatusMessage = $"作品の名称を「{trimmed}」へ変更しました。";
+        StatusMessage = string.IsNullOrEmpty(trimmed)
+            ? "作品名を未設定にしました。"
+            : $"作品名を「{trimmed}」へ変更しました。";
     }
 
-    public void RenameChapter(NovelItemViewModel novelVm, ChapterItemViewModel chapterVm, string newTitle)
+    public void RenameChapter(NovelItemViewModel novelVm, ChapterItemViewModel chapterVm, string? newTitle)
     {
         var trimmed = newTitle?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(trimmed) || chapterVm.Model.Title == trimmed) return;
+        if ((chapterVm.Model.Title ?? string.Empty) == trimmed) return;
 
         chapterVm.Model.Title = trimmed;
         chapterVm.NotifyChanged();
@@ -145,13 +147,15 @@ public sealed partial class MainViewModel
         {
             chNode.NotifyDisplayChanged();
         }
-        StatusMessage = $"章の名称を「{trimmed}」へ変更しました。";
+        StatusMessage = string.IsNullOrEmpty(trimmed)
+            ? $"章名を未設定にしました（{chapterVm.ChapterLabel}）。"
+            : $"章の名称を「{trimmed}」へ変更しました。";
     }
 
-    public void RenameEpisode(EpisodeItemViewModel epVm, string newTitle)
+    public void RenameEpisode(EpisodeItemViewModel epVm, string? newTitle)
     {
         var trimmed = newTitle?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(trimmed) || epVm.Model.Title == trimmed) return;
+        if ((epVm.Model.Title ?? string.Empty) == trimmed) return;
 
         var isCurrent = SelectedEpisode is not null && ReferenceEquals(SelectedEpisode.Model, epVm.Model);
         epVm.Model.Title = trimmed;
@@ -166,7 +170,9 @@ public sealed partial class MainViewModel
             OnPropertyChanged(nameof(EpisodeTitle));
         }
 
-        StatusMessage = $"話の名称を「{trimmed}」へ変更しました。";
+        StatusMessage = string.IsNullOrEmpty(trimmed)
+            ? "話の名称を未設定にしました。"
+            : $"話の名称を「{trimmed}」へ変更しました。";
     }
 
     // --- Renumber & Restore-by-Number Operations (never alters IDs, body.txt, or illustrations) ---
