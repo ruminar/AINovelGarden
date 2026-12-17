@@ -765,5 +765,11 @@
   "Status.RelationshipDuplicated": "Отношение «{0}» продублировано (по умолчанию отключено).",
   "Status.RelationshipEnabled": "Отношение «{0}» включено (учитывается в библии ИИ).",
   "Status.RelationshipDisabled": "Отношение «{0}» отключено (временно исключено из библии ИИ).",
-  "Status.RelationshipDeleted": "Отношение «{0}» удалено."
+  "Status.RelationshipDeleted": "Отношение «{0}» удалено.",
+  "Bible.Timeline.EnableTooltip": "Снимите флажок, чтобы временно исключить из контекста библии ИИ",
+  "Bible.Timeline.MenuTooltip": "Действия с событием (Дублировать, Включить, Отключить, Удалить)",
+  "Status.TimelineEventDuplicated": "Событие «{0}» продублировано (по умолчанию отключено).",
+  "Status.TimelineEventEnabled": "Событие «{0}» включено (учитывается в библии ИИ).",
+  "Status.TimelineEventDisabled": "Событие «{0}» отключено (временно исключено из библии ИИ).",
+  "Status.TimelineEventDeleted": "Событие «{0}» удалено."
 }

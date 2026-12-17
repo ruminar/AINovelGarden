@@ -157,10 +157,16 @@ public sealed class ForeshadowingEntry
 public sealed class TimelineEvent
 {
     public string Id { get; set; } = $"ev-{Guid.NewGuid().ToString("N")[..8]}";
+    public bool IsEnabled { get; set; } = true;
     public string EpisodeLabel { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public string CharacterChanges { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public string DisplayLabel => string.IsNullOrWhiteSpace(EpisodeLabel)
+        ? Title
+        : string.IsNullOrWhiteSpace(Title) ? EpisodeLabel : $"[{EpisodeLabel}] {Title}";
 }
 
 public sealed class ConsultationMessage

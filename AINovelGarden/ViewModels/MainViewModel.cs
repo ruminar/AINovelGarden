@@ -637,6 +637,9 @@ public sealed partial class MainViewModel : ObservableObject
     public ICommand AddForeshadowingCommand { get; }
     public ICommand DeleteForeshadowingCommand { get; }
     public ICommand AddTimelineEventCommand { get; }
+    public ICommand DuplicateTimelineEventCommand { get; }
+    public ICommand EnableTimelineEventCommand { get; }
+    public ICommand DisableTimelineEventCommand { get; }
     public ICommand DeleteTimelineEventCommand { get; }
     public ICommand AdoptCandidateCommand { get; }
     public ICommand DismissCandidateCommand { get; }
@@ -799,6 +802,15 @@ public sealed partial class MainViewModel : ObservableObject
         AddForeshadowingCommand = new RelayCommand(AddForeshadowing, () => SelectedNovel is not null);
         DeleteForeshadowingCommand = new RelayCommand(DeleteSelectedForeshadowing, () => SelectedForeshadowing is not null);
         AddTimelineEventCommand = new RelayCommand(AddTimelineEvent, () => SelectedNovel is not null);
+        DuplicateTimelineEventCommand = new RelayCommand(
+            p => DuplicateTimelineEvent(p as TimelineEventItemViewModel),
+            p => SelectedNovel is not null && p is TimelineEventItemViewModel);
+        EnableTimelineEventCommand = new RelayCommand(
+            p => SetTimelineEventEnabled(p as TimelineEventItemViewModel, true),
+            p => SelectedNovel is not null && p is TimelineEventItemViewModel { IsEnabled: false });
+        DisableTimelineEventCommand = new RelayCommand(
+            p => SetTimelineEventEnabled(p as TimelineEventItemViewModel, false),
+            p => SelectedNovel is not null && p is TimelineEventItemViewModel { IsEnabled: true });
         DeleteTimelineEventCommand = new RelayCommand(p => DeleteTimelineEvent(p as TimelineEventItemViewModel));
         AdoptCandidateCommand = new RelayCommand(p => { if (p is CandidateItemViewModel c) AdoptCandidate(c); });
         DismissCandidateCommand = new RelayCommand(p => { if (p is CandidateItemViewModel c) DismissCandidate(c); });

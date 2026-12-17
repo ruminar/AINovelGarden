@@ -765,5 +765,11 @@
   "Status.RelationshipDuplicated": "Se duplicó la relación «{0}» (comienza desactivada).",
   "Status.RelationshipEnabled": "Se activó la relación «{0}» (incluida en el contexto de la biblia de IA).",
   "Status.RelationshipDisabled": "Se desactivó la relación «{0}» (excluida temporalmente del contexto de la biblia de IA).",
-  "Status.RelationshipDeleted": "Se eliminó la relación «{0}»."
+  "Status.RelationshipDeleted": "Se eliminó la relación «{0}».",
+  "Bible.Timeline.EnableTooltip": "Desmarca para excluir temporalmente del contexto de la biblia de IA",
+  "Bible.Timeline.MenuTooltip": "Acciones de evento (Duplicar, Activar, Desactivar, Eliminar)",
+  "Status.TimelineEventDuplicated": "Se duplicó el evento «{0}» (comienza desactivado).",
+  "Status.TimelineEventEnabled": "Se activó el evento «{0}» (incluido en el contexto de la biblia de IA).",
+  "Status.TimelineEventDisabled": "Se desactivó el evento «{0}» (excluido temporalmente del contexto de la biblia de IA).",
+  "Status.TimelineEventDeleted": "Se eliminó el evento «{0}»."
 }

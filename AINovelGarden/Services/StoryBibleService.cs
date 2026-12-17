@@ -97,11 +97,12 @@ public static class StoryBibleService
             }
         }
 
-        if (bible.TimelineEvents.Count > 0)
+        var activeTimelineEvents = bible.TimelineEvents.Where(ev => ev.IsEnabled).ToList();
+        if (activeTimelineEvents.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine(loc.GetPrompt("Bible.Context.TimelineHeading"));
-            foreach (var ev in bible.TimelineEvents)
+            foreach (var ev in activeTimelineEvents)
             {
                 var ep = string.IsNullOrWhiteSpace(ev.EpisodeLabel) ? "" : $"[{ev.EpisodeLabel}] ";
                 sb.AppendLine($"- {ep}**{ev.Title}**: {ev.Description}");
@@ -235,7 +236,8 @@ public static class StoryBibleService
             sb.AppendLine(loc.Get("Service.BibleMdTimeline"));
             foreach (var ev in novel.Bible.TimelineEvents)
             {
-                sb.AppendLine($"- **[{ev.EpisodeLabel}] {ev.Title}**: {ev.Description}");
+                var disabledTag = ev.IsEnabled ? "" : $" ({loc.Get("Bible.Char.DisabledBadge")})";
+                sb.AppendLine($"- **[{ev.EpisodeLabel}] {ev.Title}**{disabledTag}: {ev.Description}");
                 if (!string.IsNullOrWhiteSpace(ev.CharacterChanges))
                     sb.AppendLine(loc.Format("Service.BibleMdChange", ev.CharacterChanges));
             }

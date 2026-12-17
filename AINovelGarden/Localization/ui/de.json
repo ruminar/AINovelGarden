@@ -765,5 +765,11 @@
   "Status.RelationshipDuplicated": "Beziehung „{0}“ dupliziert (startet deaktiviert).",
   "Status.RelationshipEnabled": "Beziehung „{0}“ aktiviert (im KI-Story-Bible-Kontext enthalten).",
   "Status.RelationshipDisabled": "Beziehung „{0}“ deaktiviert (vorübergehend aus dem KI-Story-Bible-Kontext ausgeschlossen).",
-  "Status.RelationshipDeleted": "Beziehung „{0}“ gelöscht."
+  "Status.RelationshipDeleted": "Beziehung „{0}“ gelöscht.",
+  "Bible.Timeline.EnableTooltip": "Abwählen, um vorübergehend aus dem KI-Story-Bible-Kontext auszuschließen",
+  "Bible.Timeline.MenuTooltip": "Ereignisaktionen (Duplizieren, Aktivieren, Deaktivieren, Löschen)",
+  "Status.TimelineEventDuplicated": "Ereignis „{0}“ dupliziert (startet deaktiviert).",
+  "Status.TimelineEventEnabled": "Ereignis „{0}“ aktiviert (im KI-Story-Bible-Kontext enthalten).",
+  "Status.TimelineEventDisabled": "Ereignis „{0}“ deaktiviert (vorübergehend aus dem KI-Story-Bible-Kontext ausgeschlossen).",
+  "Status.TimelineEventDeleted": "Ereignis „{0}“ gelöscht."
 }

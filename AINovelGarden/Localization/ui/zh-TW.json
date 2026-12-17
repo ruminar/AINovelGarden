@@ -765,5 +765,11 @@
   "Status.RelationshipDuplicated": "已複製人物關係「{0}」（複製後預設為停用狀態）。",
   "Status.RelationshipEnabled": "已啟用人物關係「{0}」（將反映至 AI 設定資料）。",
   "Status.RelationshipDisabled": "已停用人物關係「{0}」（暫時從 AI 設定資料中排除）。",
-  "Status.RelationshipDeleted": "已刪除人物關係「{0}」。"
+  "Status.RelationshipDeleted": "已刪除人物關係「{0}」。",
+  "Bible.Timeline.EnableTooltip": "取消勾選可暫時從 AI 設定資料中排除",
+  "Bible.Timeline.MenuTooltip": "事件操作選單（複製、啟用、停用、刪除）",
+  "Status.TimelineEventDuplicated": "已複製事件「{0}」（複製後預設為停用狀態）。",
+  "Status.TimelineEventEnabled": "已啟用事件「{0}」（將反映至 AI 設定資料）。",
+  "Status.TimelineEventDisabled": "已停用事件「{0}」（暫時從 AI 設定資料中排除）。",
+  "Status.TimelineEventDeleted": "已刪除事件「{0}」。"
 }

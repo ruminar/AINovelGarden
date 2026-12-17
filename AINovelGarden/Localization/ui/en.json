@@ -765,5 +765,11 @@
   "Status.RelationshipDuplicated": "Duplicated relationship \"{0}\" (starts disabled).",
   "Status.RelationshipEnabled": "Enabled relationship \"{0}\" (included in AI Story Bible context).",
   "Status.RelationshipDisabled": "Disabled relationship \"{0}\" (temporarily excluded from AI Story Bible context).",
-  "Status.RelationshipDeleted": "Deleted relationship \"{0}\"."
+  "Status.RelationshipDeleted": "Deleted relationship \"{0}\".",
+  "Bible.Timeline.EnableTooltip": "Uncheck to temporarily exclude from AI Story Bible context",
+  "Bible.Timeline.MenuTooltip": "Timeline event actions (Duplicate, Enable, Disable, Delete)",
+  "Status.TimelineEventDuplicated": "Duplicated timeline event \"{0}\" (starts disabled).",
+  "Status.TimelineEventEnabled": "Enabled timeline event \"{0}\" (included in AI Story Bible context).",
+  "Status.TimelineEventDisabled": "Disabled timeline event \"{0}\" (temporarily excluded from AI Story Bible context).",
+  "Status.TimelineEventDeleted": "Deleted timeline event \"{0}\"."
 }

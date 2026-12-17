@@ -223,7 +223,7 @@ public sealed partial class MainViewModel
         foreach (var ev in novel.Bible.TimelineEvents)
         {
             var vm = new TimelineEventItemViewModel(ev);
-            AttachBibleItemDirtyHandler(vm);
+            AttachTimelineEventHandlers(vm);
             BibleTimelineEvents.Add(vm);
         }
 
@@ -1104,6 +1104,38 @@ public sealed partial class MainViewModel
             target.IsEnabled ? "Status.RelationshipEnabled" : "Status.RelationshipDisabled",
             target.SummaryLine);
     }
+
+    private bool _suppressTimelineEventEnabledHandler;
+
+    private void AttachTimelineEventHandlers(TimelineEventItemViewModel vm)
+    {
+        AttachBibleItemDirtyHandler(vm);
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (_suppressTimelineEventEnabledHandler || e.PropertyName != nameof(TimelineEventItemViewModel.IsEnabled))
+            {
+                return;
+            }
+            PersistTimelineEventEnabledChange(vm);
+        };
+    }
+
+    private void PersistTimelineEventEnabledChange(TimelineEventItemViewModel target)
+    {
+        if (SelectedNovel is null) return;
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+        MarkNovelDirty();
+        SaveCurrentNovel(showStatus: false);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+        RelayCommand.RaiseCanExecuteChanged();
+        StatusMessage = LocalizationService.Instance.Format(
+            target.IsEnabled ? "Status.TimelineEventEnabled" : "Status.TimelineEventDisabled",
+            target.DisplayLabel);
+    }
+
     private void AttachBibleItemDirtyHandler(ReorderableBibleItemViewModel vm)
     {
         vm.PropertyChanged += (_, e) =>
@@ -1615,21 +1647,85 @@ public sealed partial class MainViewModel
         var ev = new TimelineEvent
         {
             EpisodeLabel = SelectedEpisode?.EpisodeLabel ?? loc.Format("Common.EpisodeNumberLabel", 1),
-            Title = loc.Get("Default.NewTimelineTitle")
+            Title = loc.Get("Default.NewTimelineTitle"),
+            IsEnabled = true
         };
         SelectedNovel.Model.Bible.TimelineEvents.Add(ev);
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
         var vm = new TimelineEventItemViewModel(ev);
-        AttachBibleItemDirtyHandler(vm);
+        AttachTimelineEventHandlers(vm);
         BibleTimelineEvents.Add(vm);
         SaveCurrentNovel(showStatus: false);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+        RelayCommand.RaiseCanExecuteChanged();
     }
 
-    private void DeleteTimelineEvent(TimelineEventItemViewModel? vm)
+    public TimelineEventItemViewModel? DuplicateTimelineEvent(TimelineEventItemViewModel? source)
+    {
+        if (SelectedNovel is null || source is null) return null;
+        var src = source.Model;
+        var clone = new TimelineEvent
+        {
+            EpisodeLabel = src.EpisodeLabel,
+            Title = src.Title,
+            Description = src.Description,
+            CharacterChanges = src.CharacterChanges,
+            IsEnabled = false
+        };
+
+        var vmIndex = BibleTimelineEvents.IndexOf(source);
+        var modelIndex = SelectedNovel.Model.Bible.TimelineEvents.IndexOf(src);
+        var insertVmAt = vmIndex >= 0 ? vmIndex + 1 : BibleTimelineEvents.Count;
+        var insertModelAt = modelIndex >= 0 ? modelIndex + 1 : SelectedNovel.Model.Bible.TimelineEvents.Count;
+
+        SelectedNovel.Model.Bible.TimelineEvents.Insert(insertModelAt, clone);
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+
+        var vm = new TimelineEventItemViewModel(clone);
+        AttachTimelineEventHandlers(vm);
+        BibleTimelineEvents.Insert(insertVmAt, vm);
+
+        SaveCurrentNovel(showStatus: false);
+        RelayCommand.RaiseCanExecuteChanged();
+        StatusMessage = LocalizationService.Instance.Format("Status.TimelineEventDuplicated", clone.DisplayLabel);
+        return vm;
+    }
+
+    public bool SetTimelineEventEnabled(TimelineEventItemViewModel? target, bool isEnabled)
+    {
+        if (SelectedNovel is null || target is null) return false;
+        if (target.IsEnabled == isEnabled) return false;
+
+        _suppressTimelineEventEnabledHandler = true;
+        try
+        {
+            target.IsEnabled = isEnabled;
+        }
+        finally
+        {
+            _suppressTimelineEventEnabledHandler = false;
+        }
+
+        PersistTimelineEventEnabledChange(target);
+        return true;
+    }
+
+    public void DeleteTimelineEvent(TimelineEventItemViewModel? vm)
     {
         if (SelectedNovel is null || vm is null) return;
         SelectedNovel.Model.Bible.TimelineEvents.Remove(vm.Model);
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
         BibleTimelineEvents.Remove(vm);
         SaveCurrentNovel(showStatus: false);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+        RelayCommand.RaiseCanExecuteChanged();
+        StatusMessage = LocalizationService.Instance.Format("Status.TimelineEventDeleted", vm.DisplayLabel);
     }
 
     public void RefreshPendingCandidates()

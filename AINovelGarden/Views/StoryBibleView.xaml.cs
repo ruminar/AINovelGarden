@@ -152,6 +152,54 @@ public partial class StoryBibleView : UserControl
         e.Handled = true;
     }
 
+    private void TimelineEventMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button ||
+            button.DataContext is not TimelineEventItemViewModel target ||
+            DataContext is not MainViewModel vm)
+        {
+            return;
+        }
+
+        var loc = LocalizationService.Instance;
+        var menu = new ContextMenu
+        {
+            PlacementTarget = button,
+            Placement = PlacementMode.Bottom,
+            HorizontalOffset = 0,
+            VerticalOffset = 2
+        };
+
+        var duplicateItem = new MenuItem { Header = loc.Get("Bible.Char.Context.Duplicate") };
+        duplicateItem.Click += (_, _) => vm.DuplicateTimelineEvent(target);
+        menu.Items.Add(duplicateItem);
+
+        var enableItem = new MenuItem
+        {
+            Header = loc.Get("Bible.Char.Context.Enable"),
+            IsEnabled = !target.IsEnabled
+        };
+        enableItem.Click += (_, _) => vm.SetTimelineEventEnabled(target, true);
+        menu.Items.Add(enableItem);
+
+        var disableItem = new MenuItem
+        {
+            Header = loc.Get("Bible.Char.Context.Disable"),
+            IsEnabled = target.IsEnabled
+        };
+        disableItem.Click += (_, _) => vm.SetTimelineEventEnabled(target, false);
+        menu.Items.Add(disableItem);
+
+        menu.Items.Add(new Separator());
+
+        var deleteItem = new MenuItem { Header = loc.Get("Bible.Char.Context.Delete") };
+        deleteItem.Click += (_, _) => vm.DeleteTimelineEvent(target);
+        menu.Items.Add(deleteItem);
+
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
     private void BibleItem_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         _dragCandidate = null;

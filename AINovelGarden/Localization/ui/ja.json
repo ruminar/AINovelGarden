@@ -765,5 +765,11 @@
   "Status.RelationshipDuplicated": "人物関係「{0}」を複製しました（複製直後は無効状態です）。",
   "Status.RelationshipEnabled": "人物関係「{0}」を有効化しました（AI設定資料へ反映されます）。",
   "Status.RelationshipDisabled": "人物関係「{0}」を無効化しました（AI設定資料から一時除外されます）。",
-  "Status.RelationshipDeleted": "人物関係「{0}」を削除しました。"
+  "Status.RelationshipDeleted": "人物関係「{0}」を削除しました。",
+  "Bible.Timeline.EnableTooltip": "チェックを外すとAI設定資料から一時除外されます",
+  "Bible.Timeline.MenuTooltip": "出来事の操作メニュー（複製・有効化・無効化・削除）",
+  "Status.TimelineEventDuplicated": "出来事「{0}」を複製しました（複製直後は無効状態です）。",
+  "Status.TimelineEventEnabled": "出来事「{0}」を有効化しました（AI設定資料へ反映されます）。",
+  "Status.TimelineEventDisabled": "出来事「{0}」を無効化しました（AI設定資料から一時除外されます）。",
+  "Status.TimelineEventDeleted": "出来事「{0}」を削除しました。"
 }

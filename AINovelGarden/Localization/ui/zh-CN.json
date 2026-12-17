@@ -765,5 +765,11 @@
   "Status.RelationshipDuplicated": "已复制人物关系「{0}」（复制后默认为禁用状态）。",
   "Status.RelationshipEnabled": "已启用人物关系「{0}」（将反映到 AI 设定资料中）。",
   "Status.RelationshipDisabled": "已禁用人物关系「{0}」（暂时从 AI 设定资料中排除）。",
-  "Status.RelationshipDeleted": "已删除人物关系「{0}」。"
+  "Status.RelationshipDeleted": "已删除人物关系「{0}」。",
+  "Bible.Timeline.EnableTooltip": "取消勾选可暂时从 AI 设定资料中排除",
+  "Bible.Timeline.MenuTooltip": "事件操作菜单（复制、启用、禁用、删除）",
+  "Status.TimelineEventDuplicated": "已复制事件「{0}」（复制后默认为禁用状态）。",
+  "Status.TimelineEventEnabled": "已启用事件「{0}」（将反映到 AI 设定资料中）。",
+  "Status.TimelineEventDisabled": "已禁用事件「{0}」（暂时从 AI 设定资料中排除）。",
+  "Status.TimelineEventDeleted": "已删除事件「{0}」。"
 }

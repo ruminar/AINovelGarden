@@ -466,11 +466,17 @@
                                                     Drop="BibleItem_Drop">
                                             <Border Height="2.5" CornerRadius="1.25" Background="{DynamicResource AccentBrush}" Margin="2,0,2,3"
                                                     Visibility="{Binding IsDropInsertBefore, Converter={StaticResource BoolToVis}}" />
-                                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8" Background="{DynamicResource SurfaceSubtleBrush}">
+                                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8" Background="{DynamicResource SurfaceSubtleBrush}"
+                                                    Opacity="{Binding CardOpacity}">
                                                 <DockPanel>
-                                                    <Border DockPanel.Dock="Left" Background="Transparent" Padding="2,4,8,4" VerticalAlignment="Stretch" Cursor="SizeAll" ToolTip="{infra:Loc Bible.DragHandleTooltip}">
+                                                    <Border DockPanel.Dock="Left" Background="Transparent" Padding="2,4,6,4" VerticalAlignment="Stretch" Cursor="SizeAll" ToolTip="{infra:Loc Bible.DragHandleTooltip}">
                                                         <TextBlock Text="⋮⋮" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
                                                     </Border>
+                                                    <CheckBox DockPanel.Dock="Left"
+                                                              IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                              VerticalAlignment="Center"
+                                                              Margin="0,0,8,0"
+                                                              ToolTip="{infra:Loc Bible.Timeline.EnableTooltip}" />
                                                     <StackPanel>
                                                         <Grid Margin="0,0,0,6">
                                                             <Grid.ColumnDefinitions>
@@ -481,9 +487,10 @@
                                                             </Grid.ColumnDefinitions>
                                                             <TextBox Grid.Column="0" Text="{Binding EpisodeLabel, UpdateSourceTrigger=PropertyChanged}" ToolTip="{infra:Loc Bible.Timeline.EpisodeLabel}" />
                                                             <TextBox Grid.Column="2" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold" ToolTip="{infra:Loc Bible.Timeline.TitleLabel}" />
-                                                            <Button Grid.Column="3" Content="{infra:Loc Common.Delete}" Style="{StaticResource DangerButtonStyle}" Padding="8,4" Margin="8,0,0,0"
-                                                                    Command="{Binding DataContext.DeleteTimelineEventCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                                    CommandParameter="{Binding}" />
+                                                            <Button Grid.Column="3" Content="⋯" Style="{StaticResource SecondaryButtonStyle}"
+                                                                    FontWeight="Bold" Padding="9,4" Margin="8,0,0,0" MinWidth="32"
+                                                                    Click="TimelineEventMenuButton_Click"
+                                                                    ToolTip="{infra:Loc Bible.Timeline.MenuTooltip}" />
                                                         </Grid>
                                                         <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,5" ToolTip="{infra:Loc Bible.Timeline.DescLabel}" />
                                                         <TextBox Text="{Binding CharacterChanges, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" ToolTip="{infra:Loc Bible.Timeline.ChangesLabel}" />

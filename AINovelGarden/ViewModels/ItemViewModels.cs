@@ -497,16 +497,36 @@ public sealed class TimelineEventItemViewModel : ReorderableBibleItemViewModel
         Model = model;
     }
 
+    public string Id => Model.Id;
+
+    public bool IsEnabled
+    {
+        get => Model.IsEnabled;
+        set
+        {
+            if (Model.IsEnabled != value)
+            {
+                Model.IsEnabled = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsDisabled));
+                OnPropertyChanged(nameof(CardOpacity));
+            }
+        }
+    }
+
+    public bool IsDisabled => !Model.IsEnabled;
+    public double CardOpacity => Model.IsEnabled ? 1.0 : 0.52;
+
     public string EpisodeLabel
     {
         get => Model.EpisodeLabel;
-        set { if (Model.EpisodeLabel != value) { Model.EpisodeLabel = value; OnPropertyChanged(); } }
+        set { if (Model.EpisodeLabel != value) { Model.EpisodeLabel = value; OnPropertyChanged(); OnPropertyChanged(nameof(DisplayLabel)); } }
     }
 
     public string Title
     {
         get => Model.Title;
-        set { if (Model.Title != value) { Model.Title = value; OnPropertyChanged(); } }
+        set { if (Model.Title != value) { Model.Title = value; OnPropertyChanged(); OnPropertyChanged(nameof(DisplayLabel)); } }
     }
 
     public string Description
@@ -520,6 +540,8 @@ public sealed class TimelineEventItemViewModel : ReorderableBibleItemViewModel
         get => Model.CharacterChanges;
         set { if (Model.CharacterChanges != value) { Model.CharacterChanges = value; OnPropertyChanged(); } }
     }
+
+    public string DisplayLabel => Model.DisplayLabel;
 }
 
 public sealed class CandidateItemViewModel : ObservableObject

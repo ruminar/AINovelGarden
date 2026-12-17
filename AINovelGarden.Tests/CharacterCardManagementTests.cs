@@ -653,6 +653,148 @@ public sealed class CharacterCardManagementTests : IDisposable
         Assert.Equal(2, vmAfterDelete.BibleRelationships.Count);
     }
 
+    [Fact]
+    public void TimelineEventCard_LegacyJsonWithoutIsEnabled_DefaultsToEnabled()
+    {
+        const string legacyJson = """
+        {
+          "Id": "ev-legacy01",
+          "EpisodeLabel": "第1話",
+          "Title": "王都到着",
+          "Description": "主人公が王都へ到着する",
+          "CharacterChanges": "アリスの決意が固まる"
+        }
+        """;
+
+        var ev = JsonSerializer.Deserialize<TimelineEvent>(legacyJson);
+        Assert.NotNull(ev);
+        Assert.True(ev!.IsEnabled);
+        Assert.Equal("王都到着", ev.Title);
+    }
+
+    [Fact]
+    public async Task TimelineEventCard_DuplicateCheckBoxMenuSyncPersistenceAiFilterAndDelete()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        var novel = new NovelProject { Title = "年表カードテスト" };
+        novel.Bible.TimelineEvents.Add(new TimelineEvent
+        {
+            EpisodeLabel = "第1話",
+            Title = "白銀塔の崩落",
+            Description = "TIMELINE_OLD_DESC",
+            CharacterChanges = "TIMELINE_OLD_CHANGES"
+        });
+        var ep = new NovelEpisode { NovelId = novel.Id, EpisodeNumber = 1, Title = "第一話", BodyText = "本文" };
+        repo.SaveNovel(novel, [ep]);
+        repo.SaveEpisode(novel, ep);
+
+        var vm = new MainViewModel(paths);
+        vm.ActiveTab = "Bible";
+        vm.ActiveBibleTab = "Timeline";
+
+        var ev1 = Assert.Single(vm.BibleTimelineEvents);
+        Assert.True(ev1.IsEnabled);
+        Assert.Equal(1.0, ev1.CardOpacity);
+        Assert.False(vm.EnableTimelineEventCommand.CanExecute(ev1));
+        Assert.True(vm.DisableTimelineEventCommand.CanExecute(ev1));
+
+        // 1. Duplicate -> exact copy without suffix, starts disabled, inserted immediately after source
+        vm.DuplicateTimelineEventCommand.Execute(ev1);
+        Assert.Equal(2, vm.BibleTimelineEvents.Count);
+        var ev2 = vm.BibleTimelineEvents[1];
+        Assert.NotEqual(ev1.Id, ev2.Id);
+        Assert.Equal("第1話", ev2.EpisodeLabel);
+        Assert.Equal("白銀塔の崩落", ev2.Title);
+        Assert.Equal("TIMELINE_OLD_DESC", ev2.Description);
+        Assert.Equal("TIMELINE_OLD_CHANGES", ev2.CharacterChanges);
+        Assert.DoesNotContain("コピー", ev2.Title);
+        Assert.False(ev2.IsEnabled);
+        Assert.True(ev2.IsDisabled);
+        Assert.True(ev2.CardOpacity < 1.0);
+        Assert.True(vm.EnableTimelineEventCommand.CanExecute(ev2));
+        Assert.False(vm.DisableTimelineEventCommand.CanExecute(ev2));
+
+        // Edit disabled duplicate independently -> original untouched
+        ev2.Description = "TIMELINE_REVISED_DESC";
+        ev2.CharacterChanges = "TIMELINE_REVISED_CHANGES";
+        Assert.Equal("TIMELINE_OLD_DESC", ev1.Description);
+        Assert.Equal("TIMELINE_OLD_CHANGES", ev1.CharacterChanges);
+
+        // Duplicate ev2 into ev3 (same title & episode)
+        var ev3 = vm.DuplicateTimelineEvent(ev2)!;
+        ev3.Description = "TIMELINE_SIDE_PERSPECTIVE_DESC";
+        ev3.CharacterChanges = "TIMELINE_SIDE_CHANGES";
+
+        // 2. CheckBox toggle & menu commands stay synchronized and persist immediately
+        ev2.IsEnabled = true; // simulates CheckBox checked
+        Assert.True(ev2.IsEnabled);
+        Assert.Equal(1.0, ev2.CardOpacity);
+        Assert.False(vm.EnableTimelineEventCommand.CanExecute(ev2));
+        Assert.True(vm.DisableTimelineEventCommand.CanExecute(ev2));
+
+        vm.EnableTimelineEventCommand.Execute(ev3); // simulates ⋯ menu Enable
+        Assert.True(ev3.IsEnabled);
+
+        ev1.IsEnabled = false; // simulates CheckBox unchecked
+        Assert.False(ev1.IsEnabled);
+        Assert.True(vm.EnableTimelineEventCommand.CanExecute(ev1));
+        Assert.False(vm.DisableTimelineEventCommand.CanExecute(ev1));
+
+        // Both ev2 and ev3 remain enabled simultaneously
+        Assert.False(ev1.IsEnabled);
+        Assert.True(ev2.IsEnabled);
+        Assert.True(ev3.IsEnabled);
+
+        // 3. Reload in fresh MainViewModel -> persisted states restored cleanly
+        var vmReloaded = new MainViewModel(paths);
+        vmReloaded.ActiveTab = "Bible";
+        Assert.Equal(3, vmReloaded.BibleTimelineEvents.Count);
+        Assert.False(vmReloaded.BibleTimelineEvents[0].IsEnabled);
+        Assert.Equal("TIMELINE_OLD_DESC", vmReloaded.BibleTimelineEvents[0].Description);
+        Assert.True(vmReloaded.BibleTimelineEvents[1].IsEnabled);
+        Assert.Equal("TIMELINE_REVISED_DESC", vmReloaded.BibleTimelineEvents[1].Description);
+        Assert.True(vmReloaded.BibleTimelineEvents[2].IsEnabled);
+        Assert.Equal("TIMELINE_SIDE_PERSPECTIVE_DESC", vmReloaded.BibleTimelineEvents[2].Description);
+
+        // 4. AI prompt filtering (shared by Antigravity CLI & Ollama): includes ev2 & ev3, excludes ev1
+        var loadedNovel = vmReloaded.SelectedNovel!.Model;
+        var ctx = StoryBibleService.BuildPromptContext(loadedNovel);
+        Assert.DoesNotContain("TIMELINE_OLD_DESC", ctx);
+        Assert.DoesNotContain("TIMELINE_OLD_CHANGES", ctx);
+        Assert.Contains("TIMELINE_REVISED_DESC", ctx);
+        Assert.Contains("TIMELINE_REVISED_CHANGES", ctx);
+        Assert.Contains("TIMELINE_SIDE_PERSPECTIVE_DESC", ctx);
+
+        string? capturedOllamaBody = null;
+        using var http = new HttpClient(new StubHandler(async (req, ct) =>
+        {
+            if (req.RequestUri!.AbsolutePath == "/api/show")
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"model_info":{"qwen2.context_length":32768}}""", Encoding.UTF8, "application/json") };
+            capturedOllamaBody = await req.Content!.ReadAsStringAsync(ct);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"model":"qwen2.5:14b","message":{"role":"assistant","content":"{\"reply\":\"ok\",\"suggestedOutlineSnippet\":\"\"}"},"done":true,"done_reason":"stop"}""" + "\n", Encoding.UTF8, "application/x-ndjson")
+            };
+        }));
+        var ai = new NovelAiService(new AntigravityCliRunner(paths), new DpapiSecretStore(paths.SecretsFilePath), ollamaClient: new OllamaClient(http));
+        var ollamaSettings = new AppSettings { TextAiProvider = TextAiProviderKind.Ollama, OllamaModel = "qwen2.5:14b" };
+        await ai.ConsultStoryAsync(new ConsultationRequest { Novel = loadedNovel, CurrentEpisode = ep, UserMessage = "相談" }, ollamaSettings);
+        Assert.NotNull(capturedOllamaBody);
+        Assert.DoesNotContain("TIMELINE_OLD_DESC", capturedOllamaBody);
+        Assert.Contains("TIMELINE_REVISED_DESC", capturedOllamaBody);
+        Assert.Contains("TIMELINE_SIDE_PERSPECTIVE_DESC", capturedOllamaBody);
+
+        // 5. Delete removes only the targeted card and persists
+        vmReloaded.DeleteTimelineEvent(vmReloaded.BibleTimelineEvents[0]);
+        Assert.Equal(2, vmReloaded.BibleTimelineEvents.Count);
+        Assert.DoesNotContain(vmReloaded.BibleTimelineEvents, ev => ev.Description == "TIMELINE_OLD_DESC");
+
+        var vmAfterDelete = new MainViewModel(paths);
+        vmAfterDelete.ActiveTab = "Bible";
+        Assert.Equal(2, vmAfterDelete.BibleTimelineEvents.Count);
+    }
+
     private sealed class StubHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
