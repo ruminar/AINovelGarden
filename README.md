@@ -16,10 +16,11 @@ Google AI Pro サブスクリプション枠を利用する **Antigravity CLI（
 
 ### 主な機能
 
-1. **複数作品・章・エピソード管理 & AI共同執筆**
-   - 複数の小説作品を独立して管理し、章（Chapter）・エピソード（Episode）単位で長編・連載を整理できます。
-   - 大まかな展開メモや箇条書き指示から、ブログ記事風ではなく小説として自然な地の文・会話文・情景描写を生成します。
-   - 本文の手動編集、選択箇所の部分修正、本文全体の修正、続きの執筆、過去エピソードの修正に対応しています。
+1. **作品・章・話の3階層ツリー管理 & AI共同執筆**
+   - 左ペインの3階層ツリービュー（**作品 → 章／未分類 → 話** および **未所属の話**）で長編・連載から単発原稿まで一元管理できます。
+   - **作品表示管理ウインドウ**でツリーに表示する作品を選択でき（非表示でもデータは一切削除されません）、作品・章・話の**ドラッグ＆ドロップ並べ替え**（番号とは独立管理・保存復元）、**名称変更**、**所属変更・解除（未分類／未所属）**、**章番号・話番号の振り直し／番号順復元**に対応しています。
+   - 作品・章ごとの最後に執筆していた話の記憶・復元、展開状態の保存、変更追跡とキャッシュによる高速な起動・切り替えを備えています。
+   - 大まかな展開メモや箇条書き指示から、ブログ記事風ではなく小説として自然な地の文・会話文・情景描写を生成し、本文の手動編集・選択箇所の部分修正・全体修正・続きの執筆・過去話の修正に対応します（未所属の話でも執筆・AI生成・挿絵生成・プレビュー・4形式出力が可能）。
    - **AI相談室（チャット）** で作品の設定資料とあらすじを踏まえながら展開や伏線回収を相談できます（`Ctrl＋Enter` で送信、`Enter` 単独で改行、日本語 IME 変換確定時の誤送信防止、応答待ち中の重複送信防止に対応）。
 2. **作品単位の設定資料（Story Bible）管理 & 矛盾チェック**
    - 世界観・舞台設定、文体ルール、登場人物（容姿・性格・口調・能力・変化・専用参考画像）、人物間の関係、固有設定（地名・施設・組織・魔法・道具・文化）、過去エピソードのあらすじ、重要な出来事・年表、未回収の伏線を管理できます。
@@ -50,7 +51,7 @@ Google AI Pro サブスクリプション枠を利用する **Antigravity CLI（
 
 ### クイックスタート
 
-1. [GitHub Releases](https://github.com/ruminar/AINovelGarden/releases) から最新の `AINovelGarden-0.1.0-win-x64.zip` をダウンロードし、任意のフォルダへ展開します（インストーラー不要）。
+1. [GitHub Releases](https://github.com/ruminar/AINovelGarden/releases) から最新の `AINovelGarden-0.1.1-win-x64.zip` をダウンロードし、任意のフォルダへ展開します（インストーラー不要）。
 2. トップフォルダ直下の **`AINovelGarden.exe`** を実行します（`app/versions/<version>/AINovelGarden.exe` は直接起動しないでください）。
 3. Antigravity CLI（`agy`）を未導入の場合は以下でセットアップします。
    ```powershell
@@ -91,10 +92,11 @@ Google AI Pro サブスクリプション枠を利用する **Antigravity CLI（
     │       ├── story-bible.md    # 設定資料（汎用Markdown）
     │       ├── episodes/<話>/
     │       │   ├── body.txt      # 小説本文（UTF-8）
-    │       │   ├── episode.json  # あらすじ・挿絵枠・新設定候補
+    │       │   ├── episode.json  # あらすじ・挿絵枠・新設定候補・並び順
     │       │   ├── preview.html  # 統合プレビュー
     │       │   └── images/       # 挿絵画像履歴
     │       └── exports/          # 4形式の出力先 (plain / markdown / aozora / html)
+    ├── standalone-episodes/      # 未所属の話（独立原稿・挿絵・_exports/）
     ├── logs/                     # エラーログ (crash.log)
     └── webview2/                 # WebView2 ポータブルプロファイル
 ```
@@ -133,7 +135,7 @@ It uses **Antigravity CLI (`agy`)** by default on your Google AI Pro subscriptio
 
 ### Key Features
 
-- **Multi-Novel, Chapter & Episode Co-Writing**: Draft natural literary Japanese prose from outlines, continue writing seamlessly, revise selections or full episodes, edit past episodes, and brainstorm in the persistent AI Story Consultation chat (`Ctrl+Enter` to send, `Enter` for newline, Japanese IME-safe, duplicate-send guarded).
+- **3-Level Explorer Tree & Co-Writing**: Manage Novels → Chapters / Uncategorized → Stories plus Standalone Stories in a fast, persistent tree view with drag-and-drop reordering (independent of numbers), novel visibility filtering, renumbering & restore-by-number, and last-worked story restoration. Draft natural literary Japanese prose from outlines, continue writing, revise excerpts or full stories, and brainstorm in the AI Consultation chat (`Ctrl+Enter` to send, `Enter` for newline, Japanese IME-safe, duplicate-send guarded).
 - **Story Bible & Consistency Checking**: Manage world settings, writing style, characters (appearance, personality, speech style, abilities, linked character sheets), relationships, lore entries, episode summaries, timeline events, and foreshadowing—with AI candidate extraction and Bible-vs-manuscript consistency checks.
 - **Approval-Gated Nano Banana Illustrations**: AI illustration & placement suggestions, explicit approval gate, multi-reference image support per novel/character, version history (`v1`, `v2`, ...), local replacement, and integrated WebView2 preview.
 - **Customizable Reading & Writing Experience**: Instant Light / Dark / System theme switching, Mincho / Gothic body font toggle, `Ctrl+MouseWheel` font zoom with safe bounds, independent horizontal/vertical paragraph indentation (non-destructive, no double-indentation, reflected in preview and exports), and saved resizable split panels.
