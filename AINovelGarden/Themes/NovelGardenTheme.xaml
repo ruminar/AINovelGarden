@@ -396,8 +396,9 @@
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Padding" Value="11,7" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="11,6" />
         <Setter Property="Margin" Value="2,0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
@@ -405,18 +406,35 @@
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bg"
                             Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="7"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                            <Border x:Name="ActiveUnderline"
+                                    Height="2.5"
+                                    Margin="8,0,8,0"
+                                    CornerRadius="1.25"
+                                    VerticalAlignment="Bottom"
+                                    Background="{DynamicResource NavTabActiveBorderBrush}"
+                                    Visibility="Collapsed" />
+                        </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bg" Property="Background" Value="{DynamicResource NavHoverBgBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                         </Trigger>
-                        <Trigger Property="Tag" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-                        </Trigger>
+                        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource NavTabActiveBgBrush}" />
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource NavTabActiveBorderBrush}" />
+                            <Setter TargetName="ActiveUnderline" Property="Visibility" Value="Visible" />
+                            <Setter Property="Foreground" Value="{DynamicResource NavTabActiveTextBrush}" />
+                            <Setter Property="FontWeight" Value="Bold" />
+                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

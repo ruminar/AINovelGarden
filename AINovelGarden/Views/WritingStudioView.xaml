@@ -129,10 +129,13 @@
                         </UniformGrid>
                     </Border>
 
-                    <!-- Panel A: AI Drafting, Continuing, Revising, Extracting -->
-                    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                  Visibility="{Binding IsAiWriteSideActive, Converter={StaticResource BoolToVis}}">
-                        <StackPanel>
+                    <!-- Side Panel Stack (single Grid fills full card width & height) -->
+                    <Grid>
+                        <!-- Panel A: AI Drafting, Continuing, Revising, Extracting -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Visibility="{Binding IsAiWriteSideActive, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Margin="0,0,6,0">
                             <!-- Pending candidates notice -->
                             <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10"
                                     Visibility="{Binding HasPendingCandidates, Converter={StaticResource BoolToVis}}">
@@ -298,6 +301,7 @@
                                  Background="{DynamicResource SurfaceSubtleBrush}"
                                  PreviewMouseWheel="ConsultationArea_PreviewMouseWheel" />
                     </DockPanel>
+                    </Grid>
                 </DockPanel>
             </Border>
         </infra:SplitPanelGrid>

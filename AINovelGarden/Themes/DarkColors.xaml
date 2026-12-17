@@ -16,6 +16,9 @@
     <Color x:Key="TreeHoverBgColor">#262C36</Color>
     <Color x:Key="TreeSelectedBgColor">#1E463B</Color>
     <Color x:Key="TreeSelectedBorderColor">#3F8570</Color>
+    <Color x:Key="NavTabActiveBgColor">#235346</Color>
+    <Color x:Key="NavTabActiveBorderColor">#4FB89C</Color>
+    <Color x:Key="NavTabActiveTextColor">#FFFFFF</Color>
 
     <Color x:Key="AccentColor">#4BA38B</Color>
     <Color x:Key="AccentHoverColor">#3D8E78</Color>
@@ -52,6 +55,9 @@
     <SolidColorBrush x:Key="TreeHoverBgBrush" Color="{StaticResource TreeHoverBgColor}" />
     <SolidColorBrush x:Key="TreeSelectedBgBrush" Color="{StaticResource TreeSelectedBgColor}" />
     <SolidColorBrush x:Key="TreeSelectedBorderBrush" Color="{StaticResource TreeSelectedBorderColor}" />
+    <SolidColorBrush x:Key="NavTabActiveBgBrush" Color="{StaticResource NavTabActiveBgColor}" />
+    <SolidColorBrush x:Key="NavTabActiveBorderBrush" Color="{StaticResource NavTabActiveBorderColor}" />
+    <SolidColorBrush x:Key="NavTabActiveTextBrush" Color="{StaticResource NavTabActiveTextColor}" />
 
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
