@@ -2,6 +2,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using AINovelGarden.Models;
 
 namespace AINovelGarden.Services;
 
@@ -106,7 +107,7 @@ public sealed class DpapiSecretStore : ISecretStore
 
             var plainBytes = ProtectedData.Unprotect(protectedBytes, Entropy, DataProtectionScope.CurrentUser);
             var json = Encoding.UTF8.GetString(plainBytes);
-            _cache = JsonSerializer.Deserialize<Dictionary<string, string>>(json)
+            _cache = JsonSerializer.Deserialize(json, AppJsonContext.Compact.DictionaryStringString)
                      ?? new Dictionary<string, string>(StringComparer.Ordinal);
             LastLoadWarning = null;
         }
@@ -141,7 +142,7 @@ public sealed class DpapiSecretStore : ISecretStore
             return;
         }
 
-        var json = JsonSerializer.Serialize(dict);
+        var json = JsonSerializer.Serialize(dict, AppJsonContext.Compact.DictionaryStringString);
         var plainBytes = Encoding.UTF8.GetBytes(json);
         var protectedBytes = ProtectedData.Protect(plainBytes, Entropy, DataProtectionScope.CurrentUser);
         File.WriteAllBytes(_secretsFilePath, protectedBytes);

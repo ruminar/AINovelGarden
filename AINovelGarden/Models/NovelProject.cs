@@ -69,7 +69,7 @@ public sealed class LoreEntry
     public string Id { get; set; } = $"lore-{Guid.NewGuid().ToString("N")[..8]}";
     public string Name { get; set; } = string.Empty;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<LoreCategory>))]
     public LoreCategory Category { get; set; } = LoreCategory.Location;
 
     public string Summary { get; set; } = string.Empty;
@@ -95,7 +95,7 @@ public sealed class ForeshadowingEntry
     public string Description { get; set; } = string.Empty;
     public string PlantedInEpisode { get; set; } = string.Empty;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<ForeshadowingStatus>))]
     public ForeshadowingStatus Status { get; set; } = ForeshadowingStatus.Unresolved;
 
     public string ResolutionNotes { get; set; } = string.Empty;

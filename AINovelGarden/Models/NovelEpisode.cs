@@ -23,7 +23,7 @@ public sealed class SettingCandidate
 {
     public string Id { get; set; } = $"cand-{Guid.NewGuid().ToString("N")[..8]}";
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<SettingCandidateKind>))]
     public SettingCandidateKind Kind { get; set; } = SettingCandidateKind.Lore;
 
     public string Name { get; set; } = string.Empty;
@@ -72,6 +72,18 @@ public sealed class NovelEpisode
     public string BodyText { get; set; } = string.Empty;
 
     /// <summary>
+    /// Tracks whether body.txt has been loaded into BodyText (false when loaded in lazy metadata-only mode).
+    /// </summary>
+    [JsonIgnore]
+    public bool IsBodyLoaded { get; set; } = true;
+
+    /// <summary>
+    /// Cached readable character count persisted in episode.json so episode lists display word counts
+    /// without reading every episode's body.txt on startup.
+    /// </summary>
+    public int? CachedWordCount { get; set; }
+
+    /// <summary>
     /// Episode synopsis carried forward into subsequent chapters.
     /// </summary>
     public string Summary { get; set; } = string.Empty;
@@ -83,7 +95,7 @@ public sealed class NovelEpisode
 
     public int TargetWordCount { get; set; } = 3000;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<EpisodeStatus>))]
     public EpisodeStatus Status { get; set; } = EpisodeStatus.Drafting;
 
     public List<IllustrationSlot> Illustrations { get; set; } = [];

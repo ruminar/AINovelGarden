@@ -103,8 +103,12 @@ public sealed class EpisodeItemViewModel : ObservableObject
     public string StatusDisplayName => Model.StatusDisplayName;
     public DateTimeOffset UpdatedAt => Model.UpdatedAt;
     public string ChapterDisplayName => _chapterDisplayName;
-    public int WordCount => NovelExportService.CountReadableChars(Model.BodyText);
-    public string WordCountText => $"{WordCount:N0}字";
+    public int WordCount => Model.IsBodyLoaded
+        ? NovelExportService.CountReadableChars(Model.BodyText)
+        : (Model.CachedWordCount ?? 0);
+    public string WordCountText => (Model.IsBodyLoaded || Model.CachedWordCount.HasValue)
+        ? $"{WordCount:N0}字"
+        : "—";
     public int GeneratedIllustrationCount => Model.Illustrations.Count(i => i.HasImage);
     public int TotalIllustrationCount => Model.Illustrations.Count;
     public string SummaryPreview => string.IsNullOrWhiteSpace(Model.Summary) ? "(あらすじ未記入)" : Model.Summary;

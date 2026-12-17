@@ -81,7 +81,9 @@ public static class ThemeService
         {
             var merged = app.Resources.MergedDictionaries;
             var targetUri = isDark ? DarkColorsUri : LightColorsUri;
+            var expectedSuffix = isDark ? "DarkColors.xaml" : "LightColors.xaml";
             var existingIdx = -1;
+            var alreadyMatches = false;
             for (var i = 0; i < merged.Count; i++)
             {
                 var src = merged[i].Source?.OriginalString;
@@ -90,18 +92,22 @@ public static class ThemeService
                      src.EndsWith("DarkColors.xaml", StringComparison.OrdinalIgnoreCase)))
                 {
                     existingIdx = i;
+                    alreadyMatches = src.EndsWith(expectedSuffix, StringComparison.OrdinalIgnoreCase);
                     break;
                 }
             }
 
-            var newDict = new ResourceDictionary { Source = targetUri };
-            if (existingIdx >= 0)
+            if (!alreadyMatches)
             {
-                merged[existingIdx] = newDict;
-            }
-            else
-            {
-                merged.Insert(0, newDict);
+                var newDict = new ResourceDictionary { Source = targetUri };
+                if (existingIdx >= 0)
+                {
+                    merged[existingIdx] = newDict;
+                }
+                else
+                {
+                    merged.Insert(0, newDict);
+                }
             }
 
             foreach (Window win in app.Windows)

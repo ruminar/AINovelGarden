@@ -1,7 +1,9 @@
 ﻿using System.ComponentModel;
 using System.Windows;
+using AINovelGarden.Models;
 using AINovelGarden.Services;
 using AINovelGarden.ViewModels;
+using AINovelGarden.Views;
 
 namespace AINovelGarden;
 
@@ -9,18 +11,34 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
     private readonly CancellationTokenSource _windowLifetime = new();
+    private bool _postRenderStarted;
 
     internal bool ProbeSucceeded { get; private set; }
 
-    public MainWindow()
+    public MainWindow() : this(null, null)
     {
+    }
+
+    public MainWindow(PortablePathService? paths, AppSettings? preloadedSettings)
+    {
+        paths ??= new PortablePathService(App.PortableRootDirectory, readOnly: App.IsProbe);
+        if (preloadedSettings is null)
+        {
+            preloadedSettings = new WorkspaceRepository(paths).LoadSettings(readOnly: App.IsProbe);
+            ThemeService.ApplyTheme(preloadedSettings.ThemeMode);
+        }
+
         InitializeComponent();
-        var paths = new PortablePathService(App.PortableRootDirectory, readOnly: App.IsProbe);
-        _viewModel = new MainViewModel(paths, readOnlyProbe: App.IsProbe);
+
+        _viewModel = new MainViewModel(
+            paths,
+            preloadedSettings: preloadedSettings,
+            readOnlyProbe: App.IsProbe,
+            deferWorkspaceLoad: !App.IsProbe);
         _viewModel.CheckForUpdatesHandlerAsync = () => CheckForAppUpdateAsync(automatic: false);
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         DataContext = _viewModel;
 
-        ThemeService.ApplyTheme(_viewModel.Settings.ThemeMode);
         SourceInitialized += (_, _) => ThemeService.ApplyWindowChrome(this);
 
         if (App.IsProbe)
@@ -30,15 +48,66 @@ public partial class MainWindow : Window
         }
 
         Loaded += OnWindowLoaded;
+        ContentRendered += OnContentRendered;
         Closing += OnWindowClosing;
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.ActiveTab))
+        {
+            EnsureViewCreated(_viewModel.ActiveTab);
+        }
+    }
+
+    internal void EnsureViewCreated(string tab)
+    {
+        switch (tab)
+        {
+            case "Bible":
+                BibleHost.Content ??= new StoryBibleView();
+                break;
+            case "Illustrations":
+                IllustrationsHost.Content ??= new IllustrationsView();
+                break;
+            case "Preview":
+                PreviewHost.Content ??= new PreviewExportView();
+                break;
+            case "Assets":
+                AssetsHost.Content ??= new ReferenceAssetsView();
+                break;
+            case "Settings":
+                SettingsHost.Content ??= new SettingsView();
+                break;
+        }
     }
 
     private void OnWindowLoaded(object sender, RoutedEventArgs e)
     {
         ThemeService.ApplyWindowChrome(this);
-        if (!App.IsProbe && _viewModel.Settings.CheckUpdatesOnStartup)
+    }
+
+    private async void OnContentRendered(object? sender, EventArgs e)
+    {
+        if (_postRenderStarted || App.IsProbe)
         {
-            _ = CheckForAppUpdateAsync(automatic: true);
+            return;
+        }
+        _postRenderStarted = true;
+
+        var token = _windowLifetime.Token;
+        try
+        {
+            await _viewModel.LoadWorkspaceAsync(token);
+
+            if (_viewModel.Settings.CheckUpdatesOnStartup && !token.IsCancellationRequested)
+            {
+                await Task.Delay(1500, token);
+                _ = CheckForAppUpdateAsync(automatic: true);
+            }
+        }
+        catch (OperationCanceledException)
+        {
         }
     }
 
@@ -52,8 +121,11 @@ public partial class MainWindow : Window
 
         try
         {
-            _viewModel.SaveCurrentEpisode(showStatus: false);
-            _viewModel.SaveCurrentNovel(showStatus: false);
+            if (_viewModel.IsWorkspaceLoaded)
+            {
+                _viewModel.SaveCurrentEpisode(showStatus: false);
+                _viewModel.SaveCurrentNovel(showStatus: false);
+            }
             _viewModel.Repository.SaveSettings(_viewModel.Settings);
         }
         catch

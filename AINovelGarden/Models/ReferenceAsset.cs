@@ -16,7 +16,7 @@ public sealed class ReferenceAsset
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..12];
     public string Name { get; set; } = string.Empty;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<ReferenceAssetCategory>))]
     public ReferenceAssetCategory Category { get; set; } = ReferenceAssetCategory.CharacterSheet;
 
     /// <summary>

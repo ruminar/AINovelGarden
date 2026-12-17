@@ -82,12 +82,12 @@ public sealed class AppSettings
         set => _paragraphIndent = value ?? new();
     }
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<ExportIndentMode>))]
     public ExportIndentMode ExportIndentMode { get; set; } = ExportIndentMode.AutoByFormat;
 
     public int SchemaVersion { get; set; } = 1;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<TextAiProviderKind>))]
     public TextAiProviderKind TextAiProvider { get; set; } = TextAiProviderKind.AntigravityCli;
 
     /// <summary>
@@ -122,7 +122,7 @@ public sealed class AppSettings
 
     public int AiTimeoutSeconds { get; set; } = 240;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<ImageAiProviderKind>))]
     public ImageAiProviderKind ImageAiProvider { get; set; } = ImageAiProviderKind.AntigravityCliNanoBanana;
 
     /// <summary>
@@ -158,10 +158,10 @@ public sealed class AppSettings
     private double _previewFontSize = DefaultPreviewFontSize;
     private double _consultationFontSize = DefaultConsultationFontSize;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<NovelFontFamilyKind>))]
     public NovelFontFamilyKind BodyFontFamily { get; set; } = NovelFontFamilyKind.Mincho;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<AppThemeMode>))]
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
 
     public double EditorFontSize

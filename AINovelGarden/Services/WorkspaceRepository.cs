@@ -1,6 +1,5 @@
 using System.IO;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using AINovelGarden.Models;
 
@@ -9,17 +8,11 @@ namespace AINovelGarden.Services;
 /// <summary>
 /// Persists all settings, reference assets, novels, Story Bibles (story-bible.md),
 /// and episodes (human-readable UTF-8 body.txt + episode.json + images/) strictly inside <AppDir>/data/.
-/// No proprietary database is used; all manuscripts and images remain accessible without the app.
+/// Uses source-generated System.Text.Json serialization for fast startup and supports lazy body.txt loading.
 /// </summary>
 public sealed class WorkspaceRepository
 {
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        PropertyNameCaseInsensitive = true
-    };
 
     private readonly PortablePathService _paths;
 
@@ -43,14 +36,14 @@ public sealed class WorkspaceRepository
         if (readOnly)
         {
             var raw = File.ReadAllText(_paths.SettingsFilePath, Encoding.UTF8);
-            return JsonSerializer.Deserialize<AppSettings>(raw, JsonOptions)
+            return JsonSerializer.Deserialize(raw, AppJsonContext.Pretty.AppSettings)
                    ?? throw new InvalidDataException("設定ファイル (settings.json) の形式が不正です。");
         }
 
         try
         {
             var json = File.ReadAllText(_paths.SettingsFilePath, Encoding.UTF8);
-            return JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
+            return JsonSerializer.Deserialize(json, AppJsonContext.Pretty.AppSettings) ?? new AppSettings();
         }
         catch
         {
@@ -61,7 +54,7 @@ public sealed class WorkspaceRepository
     public void SaveSettings(AppSettings settings)
     {
         _paths.EnsureDirectories();
-        var json = JsonSerializer.Serialize(settings, JsonOptions);
+        var json = JsonSerializer.Serialize(settings, AppJsonContext.Pretty.AppSettings);
         File.WriteAllText(_paths.SettingsFilePath, json, Utf8NoBom);
     }
 
@@ -75,7 +68,7 @@ public sealed class WorkspaceRepository
         try
         {
             var json = File.ReadAllText(_paths.AssetsIndexFilePath, Encoding.UTF8);
-            return JsonSerializer.Deserialize<List<ReferenceAsset>>(json, JsonOptions) ?? [];
+            return JsonSerializer.Deserialize(json, AppJsonContext.Pretty.ListReferenceAsset) ?? [];
         }
         catch
         {
@@ -86,7 +79,7 @@ public sealed class WorkspaceRepository
     public void SaveReferenceAssets(IEnumerable<ReferenceAsset> assets)
     {
         _paths.EnsureDirectories();
-        var json = JsonSerializer.Serialize(assets.ToList(), JsonOptions);
+        var json = JsonSerializer.Serialize(assets.ToList(), AppJsonContext.Pretty.ListReferenceAsset);
         File.WriteAllText(_paths.AssetsIndexFilePath, json, Utf8NoBom);
     }
 
@@ -172,7 +165,7 @@ public sealed class WorkspaceRepository
             try
             {
                 var json = File.ReadAllText(metaPath, Encoding.UTF8);
-                var novel = JsonSerializer.Deserialize<NovelProject>(json, JsonOptions);
+                var novel = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.NovelProject);
                 if (novel is not null)
                 {
                     novel.FolderName = Path.GetFileName(dir);
@@ -214,11 +207,11 @@ public sealed class WorkspaceRepository
         Directory.CreateDirectory(_paths.GetNovelEpisodesDirectory(novel.FolderName));
         Directory.CreateDirectory(_paths.GetNovelExportsDirectory(novel.FolderName));
 
-        var json = JsonSerializer.Serialize(novel, JsonOptions);
+        var json = JsonSerializer.Serialize(novel, AppJsonContext.Pretty.NovelProject);
         File.WriteAllText(Path.Combine(novelDir, "novel.json"), json, Utf8NoBom);
 
         // Always keep an app-independent human-readable Story Bible Markdown file
-        var loadedEpisodes = episodes ?? LoadEpisodesForNovel(novel, readOnly: true);
+        var loadedEpisodes = episodes ?? LoadEpisodesForNovel(novel, readOnly: true, loadBodies: false);
         var bibleMd = StoryBibleService.BuildStandaloneBibleMarkdown(novel, loadedEpisodes);
         File.WriteAllText(Path.Combine(novelDir, "story-bible.md"), bibleMd, Utf8NoBom);
     }
@@ -237,7 +230,7 @@ public sealed class WorkspaceRepository
         }
     }
 
-    public List<NovelEpisode> LoadEpisodesForNovel(NovelProject novel, bool readOnly = false)
+    public List<NovelEpisode> LoadEpisodesForNovel(NovelProject novel, bool readOnly = false, bool loadBodies = true)
     {
         if (string.IsNullOrWhiteSpace(novel.FolderName))
         {
@@ -262,16 +255,25 @@ public sealed class WorkspaceRepository
             try
             {
                 var json = File.ReadAllText(metaPath, Encoding.UTF8);
-                var ep = JsonSerializer.Deserialize<NovelEpisode>(json, JsonOptions);
+                var ep = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.NovelEpisode);
                 if (ep is not null)
                 {
                     ep.FolderName = Path.GetFileName(dir);
                     ep.NovelId = novel.Id;
 
-                    var bodyPath = Path.Combine(dir, "body.txt");
-                    if (File.Exists(bodyPath))
+                    if (loadBodies)
                     {
-                        ep.BodyText = File.ReadAllText(bodyPath, Encoding.UTF8);
+                        var bodyPath = Path.Combine(dir, "body.txt");
+                        ep.BodyText = File.Exists(bodyPath)
+                            ? File.ReadAllText(bodyPath, Encoding.UTF8)
+                            : string.Empty;
+                        ep.IsBodyLoaded = true;
+                        ep.CachedWordCount ??= NovelExportService.CountReadableChars(ep.BodyText);
+                    }
+                    else
+                    {
+                        ep.BodyText = string.Empty;
+                        ep.IsBodyLoaded = false;
                     }
 
                     result.Add(ep);
@@ -292,6 +294,34 @@ public sealed class WorkspaceRepository
             .ThenBy(e => e.EpisodeNumber)
             .ThenBy(e => e.CreatedAt)
             .ToList();
+    }
+
+    public void EnsureEpisodeBodyLoaded(NovelProject novel, NovelEpisode episode)
+    {
+        if (episode.IsBodyLoaded)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(novel.FolderName) && !string.IsNullOrWhiteSpace(episode.FolderName))
+        {
+            var bodyPath = Path.Combine(_paths.GetEpisodeDirectory(novel.FolderName, episode.FolderName), "body.txt");
+            if (File.Exists(bodyPath))
+            {
+                episode.BodyText = File.ReadAllText(bodyPath, Encoding.UTF8);
+            }
+        }
+
+        episode.IsBodyLoaded = true;
+        episode.CachedWordCount = NovelExportService.CountReadableChars(episode.BodyText);
+    }
+
+    public void EnsureEpisodeBodiesLoaded(NovelProject novel, IEnumerable<NovelEpisode> episodes)
+    {
+        foreach (var ep in episodes)
+        {
+            EnsureEpisodeBodyLoaded(novel, ep);
+        }
     }
 
     public void SaveEpisode(NovelProject novel, NovelEpisode episode)
@@ -316,10 +346,14 @@ public sealed class WorkspaceRepository
         Directory.CreateDirectory(epDir);
         Directory.CreateDirectory(imagesDir);
 
-        // Save plain UTF-8 manuscript file directly so it can be edited/read without the app
-        File.WriteAllText(Path.Combine(epDir, "body.txt"), episode.BodyText ?? string.Empty, Utf8NoBom);
+        // Only write body.txt when the body is actually loaded, never overwriting an unloaded episode with empty text.
+        if (episode.IsBodyLoaded)
+        {
+            episode.CachedWordCount = NovelExportService.CountReadableChars(episode.BodyText);
+            File.WriteAllText(Path.Combine(epDir, "body.txt"), episode.BodyText ?? string.Empty, Utf8NoBom);
+        }
 
-        var json = JsonSerializer.Serialize(episode, JsonOptions);
+        var json = JsonSerializer.Serialize(episode, AppJsonContext.Pretty.NovelEpisode);
         File.WriteAllText(Path.Combine(epDir, "episode.json"), json, Utf8NoBom);
     }
 

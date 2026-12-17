@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 
 namespace AINovelGarden.Update;
@@ -43,7 +44,10 @@ public static partial class UpdatePackage
     public const long MaximumZipBytes = 256L * 1024 * 1024;
     private const long MaximumExtractedBytes = 1024L * 1024 * 1024;
 
-    public static JsonSerializerOptions Json { get; } = new(JsonSerializerDefaults.Web);
+    public static JsonSerializerOptions Json { get; } = new(JsonSerializerDefaults.Web)
+    {
+        TypeInfoResolver = JsonTypeInfoResolver.Combine(UpdateJsonContext.Web, new DefaultJsonTypeInfoResolver())
+    };
 
     [GeneratedRegex(@"\A(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})\z")]
     private static partial Regex StableVersion();

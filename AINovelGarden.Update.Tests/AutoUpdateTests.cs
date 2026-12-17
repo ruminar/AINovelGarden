@@ -145,8 +145,8 @@ public sealed class AutoUpdateTests : IDisposable
             [UpdatePackage.SignatureName] = sigBytes
         };
 
-        Assert.Equal("0.1.0", UpdatePackage.CurrentVersion(typeof(UpdatePackage).Assembly));
-        Assert.Equal("0.1.0", UpdatePackage.CurrentVersion(typeof(InstallationUpdater).Assembly));
+        Assert.Equal("0.1.1", UpdatePackage.CurrentVersion(typeof(UpdatePackage).Assembly));
+        Assert.Equal("0.1.1", UpdatePackage.CurrentVersion(typeof(InstallationUpdater).Assembly));
 
         using (var same = new GitHubUpdates(profile, new MockGitHubHandler(profile, assets, version)))
         {
@@ -227,6 +227,39 @@ public sealed class AutoUpdateTests : IDisposable
         Assert.False(File.Exists(layout.AttemptPath));
         Assert.False(File.Exists(layout.PendingPath));
         Assert.Equal(expectedHashes, userFiles.Select(UpdatePackage.HashFile).ToArray());
+    }
+
+    [Fact]
+    public void UpdateJsonContext_RoundTripsInstallationStatePendingUpdateAndManifest()
+    {
+        var layout = PrepareLayout("json-ctx", "0.1.1");
+        var state = new InstallationState("0.1.1", "0.1.0", ["0.0.9"]);
+        layout.WriteState(state);
+        var loadedState = UpdateLayout.Read<InstallationState>(layout.StatePath);
+        Assert.NotNull(loadedState);
+        Assert.Equal("0.1.1", loadedState!.Current);
+        Assert.Equal("0.1.0", loadedState.Previous);
+        Assert.NotNull(loadedState.Obsolete);
+        Assert.Equal(["0.0.9"], loadedState.Obsolete!);
+
+        var pending = new PendingUpdate("0.2.0", "stage-0123456789abcdef0123456789abcdef");
+        layout.WritePending(pending);
+        var loadedPending = UpdateLayout.Read<PendingUpdate>(layout.PendingPath);
+        Assert.NotNull(loadedPending);
+        Assert.Equal("0.2.0", loadedPending!.Version);
+        Assert.Equal(pending.WorkDirectory, loadedPending.WorkDirectory);
+
+        var manifest = new UpdateManifest(
+            "AINovelGarden",
+            "ruminar/AINovelGarden",
+            "0.2.0",
+            "win-x64",
+            "AINovelGarden-0.2.0-win-x64.zip",
+            2048,
+            new string('f', 64));
+        byte[] raw = JsonSerializer.SerializeToUtf8Bytes(manifest, UpdatePackage.Json);
+        var roundTripped = JsonSerializer.Deserialize<UpdateManifest>(raw, UpdatePackage.Json);
+        Assert.Equal(manifest, roundTripped);
     }
 
     private UpdateLayout PrepareLayout(string name, string version)

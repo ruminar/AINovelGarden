@@ -99,7 +99,10 @@ public sealed partial class MainViewModel : ObservableObject
                 }
                 else if (value == "Writing")
                 {
-                    OnPropertyChanged(nameof(QuickStoryBibleText));
+                    if (IsQuickBibleSideActive)
+                    {
+                        OnPropertyChanged(nameof(QuickStoryBibleText));
+                    }
                 }
                 else if (value == "Bible")
                 {
@@ -192,6 +195,15 @@ public sealed partial class MainViewModel : ObservableObject
         get => _busyMessage;
         set => SetProperty(ref _busyMessage, value);
     }
+
+    private bool _isWorkspaceLoaded;
+    public bool IsWorkspaceLoaded
+    {
+        get => _isWorkspaceLoaded;
+        private set => SetProperty(ref _isWorkspaceLoaded, value);
+    }
+
+    private List<NovelEpisode>? _preloadedEpisodesForSelectedNovel;
 
     private CancellationTokenSource? _busyCts;
 
@@ -433,11 +445,30 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool HasSuggestedOutlineSnippet => !string.IsNullOrWhiteSpace(LastSuggestedOutlineSnippet);
 
-    public string QuickStoryBibleText => SelectedNovel is null
-        ? string.Empty
-        : StoryBibleService.BuildPromptContext(
-            SelectedNovel.Model,
-            CurrentEpisodes.Select(e => e.Model).Where(e => e.Id != SelectedEpisode?.Id).ToList());
+    public string QuickStoryBibleText
+    {
+        get
+        {
+            if (SelectedNovel is null || !IsQuickBibleSideActive)
+            {
+                return string.Empty;
+            }
+
+            var otherEpisodes = CurrentEpisodes
+                .Select(e => e.Model)
+                .Where(e => e.Id != SelectedEpisode?.Id)
+                .ToList();
+            foreach (var ep in otherEpisodes)
+            {
+                if (string.IsNullOrWhiteSpace(ep.Summary))
+                {
+                    Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, ep);
+                }
+            }
+
+            return StoryBibleService.BuildPromptContext(SelectedNovel.Model, otherEpisodes);
+        }
+    }
 
     // Commands
     public ICommand NavigateCommand { get; }
@@ -529,7 +560,9 @@ public sealed partial class MainViewModel : ObservableObject
         INovelAiService? aiService = null,
         INanoBananaImageService? imageService = null,
         ISecretStore? secretStore = null,
-        bool readOnlyProbe = false)
+        bool readOnlyProbe = false,
+        AppSettings? preloadedSettings = null,
+        bool deferWorkspaceLoad = false)
     {
         _readOnlyProbe = readOnlyProbe;
         Paths = paths;
@@ -540,7 +573,7 @@ public sealed partial class MainViewModel : ObservableObject
         AiService = aiService ?? new NovelAiService(CliRunner, SecretStore);
         ImageService = imageService ?? new NanoBananaImageService(paths, CliRunner, SecretStore);
 
-        Settings = Repository.LoadSettings(readOnly: readOnlyProbe);
+        Settings = preloadedSettings ?? Repository.LoadSettings(readOnly: readOnlyProbe);
 
         NavigateCommand = new RelayCommand(p => { if (p is string tab) ActiveTab = tab; });
         SwitchEditorSideTabCommand = new RelayCommand(p => { if (p is string tab) ActiveEditorSideTab = tab; });
@@ -625,7 +658,99 @@ public sealed partial class MainViewModel : ObservableObject
             NotifyPreviewAppearanceChanged();
         };
 
-        LoadInitialData(readOnlyProbe);
+        if (deferWorkspaceLoad)
+        {
+            StatusMessage = "作品データを読み込んでいます...";
+        }
+        else
+        {
+            LoadInitialData(readOnlyProbe);
+            IsWorkspaceLoaded = true;
+        }
+    }
+
+    private sealed record WorkspaceLoadSnapshot(
+        List<ReferenceAsset> Assets,
+        List<NovelProject> Novels,
+        List<NovelEpisode>? FirstNovelEpisodes,
+        bool HasGeminiKey,
+        bool HasNanoBananaKey);
+
+    public async Task LoadWorkspaceAsync(CancellationToken ct = default)
+    {
+        if (IsWorkspaceLoaded)
+        {
+            return;
+        }
+
+        WorkspaceLoadSnapshot snapshot = await Task.Run(() =>
+        {
+            ct.ThrowIfCancellationRequested();
+            var assets = Repository.LoadReferenceAssets();
+            var novels = Repository.LoadAllNovels(readOnly: _readOnlyProbe);
+
+            List<NovelEpisode>? firstEpisodes = null;
+            if (novels.Count == 0 && !_readOnlyProbe)
+            {
+                var (starterNovel, starterEpisode) = CreateStarterNovelData();
+                novels.Add(starterNovel);
+                firstEpisodes = [starterEpisode];
+            }
+            else if (novels.Count > 0)
+            {
+                firstEpisodes = Repository.LoadEpisodesForNovel(novels[0], readOnly: _readOnlyProbe, loadBodies: false);
+                if (firstEpisodes.Count > 0)
+                {
+                    Repository.EnsureEpisodeBodyLoaded(novels[0], firstEpisodes[0]);
+                }
+            }
+
+            bool hasGemini = SecretStore.HasSecret(SecretKeys.GeminiApiKey);
+            bool hasNano = SecretStore.HasSecret(SecretKeys.NanoBananaApiKey);
+            return new WorkspaceLoadSnapshot(assets, novels, firstEpisodes, hasGemini, hasNano);
+        }, ct);
+
+        if (ct.IsCancellationRequested || IsWorkspaceLoaded)
+        {
+            return;
+        }
+
+        _suppressAutoSave = true;
+        try
+        {
+            ReferenceAssets.Clear();
+            foreach (var asset in snapshot.Assets)
+            {
+                ReferenceAssets.Add(new ReferenceAssetViewModel(asset, Paths));
+            }
+
+            Novels.Clear();
+            foreach (var novel in snapshot.Novels)
+            {
+                Novels.Add(new NovelItemViewModel(novel));
+            }
+
+            _preloadedEpisodesForSelectedNovel = snapshot.FirstNovelEpisodes;
+            try
+            {
+                SelectedNovel = Novels.FirstOrDefault();
+            }
+            finally
+            {
+                _preloadedEpisodesForSelectedNovel = null;
+            }
+
+            RefreshFilteredReferenceAssets();
+            ApplySecretStatuses(snapshot.HasGeminiKey, snapshot.HasNanoBananaKey);
+            IsWorkspaceLoaded = true;
+            StatusMessage = "準備完了 — 小説を選んで執筆を始めましょう。";
+        }
+        finally
+        {
+            _suppressAutoSave = false;
+        }
+
+        RelayCommand.RaiseCanExecuteChanged();
     }
 
     private void LoadInitialData(bool readOnlyProbe)
@@ -648,7 +773,8 @@ public sealed partial class MainViewModel : ObservableObject
 
             if (Novels.Count == 0 && !readOnlyProbe)
             {
-                CreateStarterNovel();
+                var (starterNovel, _) = CreateStarterNovelData();
+                Novels.Add(new NovelItemViewModel(starterNovel));
             }
 
             SelectedNovel = Novels.FirstOrDefault();
@@ -661,7 +787,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private void CreateStarterNovel()
+    private (NovelProject Novel, NovelEpisode FirstEpisode) CreateStarterNovelData()
     {
         var chapter1 = new NovelChapter { Order = 0, Title = "第一章　はじまりの庭" };
         var novel = new NovelProject
@@ -688,7 +814,7 @@ public sealed partial class MainViewModel : ObservableObject
             OutlineMemo = "・舞台となる街の朝の情景\n・主人公が不思議な手紙（または出来事）に出会う\n・物語が動き出す予感で締めくくる"
         };
         Repository.SaveEpisode(novel, ep1);
-        Novels.Add(new NovelItemViewModel(novel));
+        return (novel, ep1);
     }
 
     private void LoadSelectedNovelWorkspace()
@@ -717,7 +843,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
         SelectedChapterForManagement = CurrentChapters.FirstOrDefault();
 
-        var episodes = Repository.LoadEpisodesForNovel(novel, readOnly: false);
+        var episodes = _preloadedEpisodesForSelectedNovel
+            ?? Repository.LoadEpisodesForNovel(novel, readOnly: _readOnlyProbe, loadBodies: false);
         foreach (var ep in episodes)
         {
             var chName = novel.Chapters.FirstOrDefault(c => c.Id == ep.ChapterId)?.DisplayTitle ?? "未分類";
@@ -756,6 +883,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (SelectedEpisode is not null && SelectedNovel is not null)
         {
+            Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, SelectedEpisode.Model);
+            SelectedEpisode.NotifyChanged();
             foreach (var slot in SelectedEpisode.Model.Illustrations.OrderBy(s => s.Order))
             {
                 CurrentIllustrations.Add(CreateSlotViewModel(slot));
@@ -926,6 +1055,7 @@ public sealed partial class MainViewModel : ObservableObject
         SaveCurrentEpisode(showStatus: false);
 
         var src = SelectedEpisode.Model;
+        Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, src);
         var nextNum = CurrentEpisodes.Max(e => e.EpisodeNumber) + 1;
         var copy = new NovelEpisode
         {

@@ -725,6 +725,7 @@ public sealed partial class MainViewModel
     public void RefreshPreview()
     {
         if (SelectedNovel is null || SelectedEpisode is null) return;
+        Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, SelectedEpisode.Model);
         SaveCurrentEpisode(showStatus: false);
         var epDir = Paths.GetEpisodeDirectory(SelectedNovel.Model.FolderName, SelectedEpisode.Model.FolderName);
         var previewPath = ExportService.WriteEpisodePreviewHtml(
@@ -746,6 +747,7 @@ public sealed partial class MainViewModel
     private void RefreshAozoraPreviewText()
     {
         if (SelectedNovel is null || SelectedEpisode is null) return;
+        Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, SelectedEpisode.Model);
         var imageMap = new Dictionary<string, (string RelativePath, string AbsolutePath)>(StringComparer.OrdinalIgnoreCase);
         foreach (var slot in SelectedEpisode.Model.Illustrations)
         {
@@ -789,6 +791,7 @@ public sealed partial class MainViewModel
         var episodes = ExportFullNovel
             ? CurrentEpisodes.Select(e => e.Model).ToList()
             : [SelectedEpisode.Model];
+        Repository.EnsureEpisodeBodiesLoaded(SelectedNovel.Model, episodes);
 
         var res = ExportService.Export(
             SelectedNovel.Model,
@@ -957,8 +960,15 @@ public sealed partial class MainViewModel
 
     private void RefreshSecretStatuses()
     {
-        GeminiApiKeyStatusText = SecretStore.HasSecret(SecretKeys.GeminiApiKey) ? "登録済み（DPAPI暗号化）" : "未登録";
-        NanoBananaApiKeyStatusText = SecretStore.HasSecret(SecretKeys.NanoBananaApiKey) ? "登録済み（DPAPI暗号化）" : "未登録";
+        ApplySecretStatuses(
+            SecretStore.HasSecret(SecretKeys.GeminiApiKey),
+            SecretStore.HasSecret(SecretKeys.NanoBananaApiKey));
+    }
+
+    private void ApplySecretStatuses(bool hasGemini, bool hasNanoBanana)
+    {
+        GeminiApiKeyStatusText = hasGemini ? "登録済み（DPAPI暗号化）" : "未登録";
+        NanoBananaApiKeyStatusText = hasNanoBanana ? "登録済み（DPAPI暗号化）" : "未登録";
         OnPropertyChanged(nameof(SecretLoadWarning));
     }
 

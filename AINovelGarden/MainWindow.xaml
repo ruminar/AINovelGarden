@@ -133,14 +133,14 @@
                 </DockPanel>
             </Border>
 
-            <!-- Active Workspace View Stack (keeps WebView2 alive across tab switches) -->
+            <!-- Active Workspace View Stack (initializes only WritingStudioView on startup; lazy-creates and caches others on first visit) -->
             <Grid Grid.Column="2">
                 <views:WritingStudioView Visibility="{Binding IsWritingActive, Converter={StaticResource BoolToVis}}" />
-                <views:StoryBibleView Visibility="{Binding IsBibleActive, Converter={StaticResource BoolToVis}}" />
-                <views:IllustrationsView Visibility="{Binding IsIllustrationsActive, Converter={StaticResource BoolToVis}}" />
-                <views:PreviewExportView Visibility="{Binding IsPreviewActive, Converter={StaticResource BoolToVis}}" />
-                <views:ReferenceAssetsView Visibility="{Binding IsAssetsActive, Converter={StaticResource BoolToVis}}" />
-                <views:SettingsView Visibility="{Binding IsSettingsActive, Converter={StaticResource BoolToVis}}" />
+                <ContentControl x:Name="BibleHost" Visibility="{Binding IsBibleActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
+                <ContentControl x:Name="IllustrationsHost" Visibility="{Binding IsIllustrationsActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
+                <ContentControl x:Name="PreviewHost" Visibility="{Binding IsPreviewActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
+                <ContentControl x:Name="AssetsHost" Visibility="{Binding IsAssetsActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
+                <ContentControl x:Name="SettingsHost" Visibility="{Binding IsSettingsActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
             </Grid>
         </infra:SplitPanelGrid>
 

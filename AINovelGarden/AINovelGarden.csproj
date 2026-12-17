@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>AINovelGarden</AssemblyName>
     <Product>AINovelGarden</Product>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <Description>AIと共同で長編・連載小説を執筆し世界観や挿絵を育てるポータブルデスクトップアプリ</Description>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>

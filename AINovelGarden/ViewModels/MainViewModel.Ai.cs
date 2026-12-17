@@ -52,13 +52,21 @@ public sealed partial class MainViewModel
 
     private List<NovelEpisode> GetPreviousEpisodesForCurrent()
     {
-        if (SelectedEpisode is null) return [];
+        if (SelectedNovel is null || SelectedEpisode is null) return [];
         var currentNum = SelectedEpisode.EpisodeNumber;
-        return CurrentEpisodes
+        var previous = CurrentEpisodes
             .Select(e => e.Model)
             .Where(e => e.Id != SelectedEpisode.Id && e.EpisodeNumber < currentNum)
             .OrderBy(e => e.EpisodeNumber)
             .ToList();
+        foreach (var ep in previous)
+        {
+            if (string.IsNullOrWhiteSpace(ep.Summary))
+            {
+                Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, ep);
+            }
+        }
+        return previous;
     }
 
     private async Task DraftEpisodeWithAiAsync()
@@ -259,11 +267,24 @@ public sealed partial class MainViewModel
                 ConsultationMessages.Add(userMsg);
                 ConsultationInput = string.Empty;
 
+                var allEpisodes = CurrentEpisodes.Select(e => e.Model).ToList();
+                foreach (var ep in allEpisodes)
+                {
+                    if (string.IsNullOrWhiteSpace(ep.Summary))
+                    {
+                        Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, ep);
+                    }
+                }
+                if (SelectedEpisode is not null)
+                {
+                    Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, SelectedEpisode.Model);
+                }
+
                 var req = new ConsultationRequest
                 {
                     Novel = SelectedNovel.Model,
                     CurrentEpisode = SelectedEpisode?.Model,
-                    AllEpisodes = CurrentEpisodes.Select(e => e.Model).ToList(),
+                    AllEpisodes = allEpisodes,
                     UserMessage = text
                 };
 
@@ -351,6 +372,15 @@ public sealed partial class MainViewModel
         if (SelectedNovel is null) return;
         SaveCurrentEpisode(showStatus: false);
         SaveCurrentNovel(showStatus: false);
+
+        if (allEpisodes)
+        {
+            Repository.EnsureEpisodeBodiesLoaded(SelectedNovel.Model, CurrentEpisodes.Select(e => e.Model));
+        }
+        else if (SelectedEpisode is not null)
+        {
+            Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, SelectedEpisode.Model);
+        }
 
         var targets = allEpisodes
             ? CurrentEpisodes.Select(e => e.Model).Where(e => !string.IsNullOrWhiteSpace(e.BodyText)).ToList()

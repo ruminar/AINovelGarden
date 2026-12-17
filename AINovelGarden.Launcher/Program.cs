@@ -18,7 +18,12 @@ internal static partial class Program
         {
             if (args is ["--supervise", var root, var parent] && int.TryParse(parent, out int pid))
             {
-                return Supervise(new UpdateLayout(root), pid);
+                return SuperviseWorker(new UpdateLayout(root), pid, applyBeforeLaunch: false);
+            }
+
+            if (args is ["--apply-and-supervise", var applyRoot, var applyParent] && int.TryParse(applyParent, out int applyPid))
+            {
+                return SuperviseWorker(new UpdateLayout(applyRoot), applyPid, applyBeforeLaunch: true);
             }
 
             if (args is ["--verify-entry", var location, var current, var candidate, var repository, var profileKind])
@@ -45,10 +50,12 @@ internal static partial class Program
             var installation = new UpdateLayout(Path.GetDirectoryName(Binary)!);
             installation.EnsureUpdateDirectories();
 
-            string worker = Path.Combine(installation.UpdateDirectory, $"worker-{Guid.NewGuid():N}.exe");
-            File.Copy(Binary, worker, overwrite: false);
-            using var process = Start(worker, installation.Root, "--supervise", installation.Root, Environment.ProcessId.ToString());
-            return 0;
+            if (UpdateLayout.Exists(installation.AttemptPath))
+            {
+                return SpawnWorker(installation, "--supervise");
+            }
+
+            return SuperviseDirect(installation);
         }
         catch (Exception error) when (IsUpdateError(error))
         {
@@ -57,7 +64,60 @@ internal static partial class Program
         }
     }
 
-    private static int Supervise(UpdateLayout layout, int parent)
+    private static int SpawnWorker(UpdateLayout installation, string mode)
+    {
+        string worker = Path.Combine(installation.UpdateDirectory, $"worker-{Guid.NewGuid():N}.exe");
+        File.Copy(Binary, worker, overwrite: false);
+        using var process = Start(worker, installation.Root, mode, installation.Root, Environment.ProcessId.ToString());
+        return 0;
+    }
+
+    private static int SuperviseDirect(UpdateLayout layout)
+    {
+        string lockPath = Path.Combine(layout.UpdateDirectory, "run.lock");
+        if (UpdateLayout.Exists(lockPath))
+        {
+            UpdateLayout.RequireFile(lockPath);
+        }
+
+        var installationLock = OpenInstallationLock(lockPath);
+        try
+        {
+            if (UpdateLayout.Exists(layout.AttemptPath))
+            {
+                installationLock.Dispose();
+                installationLock = null;
+                return SpawnWorker(layout, "--supervise");
+            }
+
+            var updater = new InstallationUpdater(layout, Profile);
+            var state = ReadOrInitializeState(layout);
+
+            CheckApplication(layout, state.Current);
+            updater.RemoveObsolete(state);
+            CleanOldWorkers(layout);
+            updater.DiscardPending();
+            updater.CleanStaleWork();
+
+            using var app = Start(layout.ApplicationPath(state.Current), layout.Root, "--portable", layout.Root);
+            app.WaitForExit();
+            if (app.ExitCode != UpdateLayout.ApplyExitCode)
+            {
+                return app.ExitCode;
+            }
+
+            // Hand off update application to an isolated worker copy so top-level AINovelGarden.exe can be replaced safely.
+            installationLock.Dispose();
+            installationLock = null;
+            return SpawnWorker(layout, "--apply-and-supervise");
+        }
+        finally
+        {
+            installationLock?.Dispose();
+        }
+    }
+
+    private static int SuperviseWorker(UpdateLayout layout, int parent, bool applyBeforeLaunch)
     {
         string name = Path.GetFileNameWithoutExtension(Binary);
         if (!name.StartsWith("worker-", StringComparison.Ordinal) ||
@@ -89,25 +149,33 @@ internal static partial class Program
 
         using var installationLock = OpenInstallationLock(lockPath);
         var updater = new InstallationUpdater(layout, Profile);
-        var state = UpdateLayout.Read<InstallationState>(layout.StatePath);
-        if (state is null)
-        {
-            string initial = UpdatePackage.CurrentVersion(Assembly);
-            CheckApplication(layout, initial);
-            state = new InstallationState(initial);
-            layout.WriteState(state);
-        }
+        var state = ReadOrInitializeState(layout);
 
         CheckApplication(layout, state.Current);
         bool recoveryFinished = updater.Recover(state);
         updater.RemoveObsolete(state);
         CleanOldWorkers(layout);
 
-        if (recoveryFinished)
+        if (applyBeforeLaunch)
         {
-            updater.DiscardPending();
+            if (recoveryFinished)
+            {
+                if (!TryApplyWithRecovery(layout, updater, ref state))
+                {
+                    return 1;
+                }
+                updater.RemoveObsolete(state);
+            }
+            updater.CleanStaleWork();
         }
-        updater.CleanStaleWork();
+        else
+        {
+            if (recoveryFinished)
+            {
+                updater.DiscardPending();
+            }
+            updater.CleanStaleWork();
+        }
 
         while (true)
         {
@@ -118,31 +186,53 @@ internal static partial class Program
                 return app.ExitCode;
             }
 
+            if (!TryApplyWithRecovery(layout, updater, ref state))
+            {
+                return 1;
+            }
+            updater.RemoveObsolete(state);
+        }
+    }
+
+    private static InstallationState ReadOrInitializeState(UpdateLayout layout)
+    {
+        var state = UpdateLayout.Read<InstallationState>(layout.StatePath);
+        if (state is null)
+        {
+            string initial = UpdatePackage.CurrentVersion(Assembly);
+            CheckApplication(layout, initial);
+            state = new InstallationState(initial);
+            layout.WriteState(state);
+        }
+        return state;
+    }
+
+    private static bool TryApplyWithRecovery(UpdateLayout layout, InstallationUpdater updater, ref InstallationState state)
+    {
+        try
+        {
+            state = updater.Apply(state);
+            return true;
+        }
+        catch (Exception error) when (IsUpdateError(error))
+        {
+            state = UpdateLayout.Read<InstallationState>(layout.StatePath) ?? state;
             try
             {
-                state = updater.Apply(state);
+                updater.Recover(state);
             }
-            catch (Exception error) when (IsUpdateError(error))
+            catch (Exception recovery) when (IsUpdateError(recovery))
             {
-                state = UpdateLayout.Read<InstallationState>(layout.StatePath) ?? state;
-                try
-                {
-                    updater.Recover(state);
-                }
-                catch (Exception recovery) when (IsUpdateError(recovery))
-                {
-                    Notify(
-                        "AINovelGarden 更新の復旧に確認が必要です",
-                        $"{error.Message}\n{recovery.Message}");
-                    return 1;
-                }
-
                 Notify(
-                    "AINovelGarden の更新結果",
-                    $"更新を適用できなかったため、現在のバージョン ({state.Current}) を起動します。\n詳細: {error.Message}");
+                    "AINovelGarden 更新の復旧に確認が必要です",
+                    $"{error.Message}\n{recovery.Message}");
+                return false;
             }
 
-            updater.RemoveObsolete(state);
+            Notify(
+                "AINovelGarden の更新結果",
+                $"更新を適用できなかったため、現在のバージョン ({state.Current}) を起動します。\n詳細: {error.Message}");
+            return true;
         }
     }
 

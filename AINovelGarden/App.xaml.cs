@@ -63,7 +63,13 @@ public partial class App : Application
                 ReleaseProfile = UpdateProfile.Load(typeof(App).Assembly);
             }
 
-            var window = new MainWindow();
+            // Load settings once and apply effective theme BEFORE constructing MainWindow
+            // so WPF builds the visual tree directly in the right theme without redundant dictionary swaps.
+            var paths = new PortablePathService(PortableRootDirectory, readOnly: IsProbe);
+            var preloadedSettings = new WorkspaceRepository(paths).LoadSettings(readOnly: IsProbe);
+            ThemeService.ApplyTheme(preloadedSettings.ThemeMode);
+
+            var window = new MainWindow(paths, preloadedSettings);
             MainWindow = window;
             window.Title += ReleaseProfile?.Test == true
                 ? $"（更新試験用 {Version}）"
