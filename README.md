@@ -1,51 +1,75 @@
 # 📖 AINovelGarden
 
+[日本語](#日本語) | [English](#english)
+
 [![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-blue.svg)](LICENSE)
 [![Platform: Windows x64](https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg)](#動作環境)
 [![Runtime: .NET 10 Desktop](https://img.shields.io/badge/.NET-10%20Desktop%20Runtime-512BD4.svg)](#動作環境)
 
+---
+
+## 日本語
+
 **AINovelGarden** は、AIと相談しながら物語や登場人物、世界観、挿絵を育てて長編・連載小説を共同執筆するための Windows x64 向けポータブルデスクトップアプリ（**.NET 10 / WPF**）です。
 
-Google AI Pro サブスクリプション枠を利用する **Antigravity CLI（`agy`）** を標準バックエンドとして採用し、無断で従量課金 API へ切り替えない安全な設計と、独自データベースを使わない汎用ファイル保存・青空文庫形式を含む 4 形式エクスポート、署名検証付き自動アップデートを備えています。
+Google AI Pro サブスクリプション枠を利用する **Antigravity CLI（`agy`）** を標準バックエンドとして採用し、無断で従量課金 API へ切り替えない安全な設計、独自データベースを使わない汎用ファイル保存、青空文庫形式を含む 4 形式エクスポート、署名検証・起動確認・自動復旧付きの **自動アップデート** を備えています。
 
-## 主な機能
+### 主な機能
 
 1. **複数作品・章・エピソード管理 & AI共同執筆**
    - 複数の小説作品を独立して管理し、章（Chapter）・エピソード（Episode）単位で長編・連載を整理できます。
    - 大まかな展開メモや箇条書き指示から、ブログ記事風ではなく小説として自然な地の文・会話文・情景描写を生成します。
    - 本文の手動編集、選択箇所の部分修正、本文全体の修正、続きの執筆、過去エピソードの修正に対応しています。
-   - **AI相談室（チャット）** で作品の設定資料を踏まえながら今後の展開や伏線回収を相談し、提案された展開メモをワンクリックで反映できます。
+   - **AI相談室（チャット）** で作品の設定資料とあらすじを踏まえながら展開や伏線回収を相談できます（`Ctrl＋Enter` で送信、`Enter` 単独で改行、日本語 IME 変換確定時の誤送信防止、応答待ち中の重複送信防止に対応）。
 2. **作品単位の設定資料（Story Bible）管理 & 矛盾チェック**
-   - 世界観・舞台設定、文体ルール、登場人物（容姿・性格・口調・能力・変化）、人物間の関係、固有設定（地名・施設・組織・魔法・道具・文化）、過去エピソードのあらすじ、重要な出来事・年表、未回収の伏線を体系的に管理できます。
-   - AIが執筆中に新しく考案した人物・設定・伏線を **「AI新設定候補」** として自動抽出し、ワンクリックで正式な設定資料へ取り込めます。
-   - 人間が設定を変更すると以降の AI 執筆へ即座に反映され、**「設定変更と過去本文の矛盾チェック」** で過去エピソードとの食い違いを検出し該当話へ移動できます。
+   - 世界観・舞台設定、文体ルール、登場人物（容姿・性格・口調・能力・変化・専用参考画像）、人物間の関係、固有設定（地名・施設・組織・魔法・道具・文化）、過去エピソードのあらすじ、重要な出来事・年表、未回収の伏線を管理できます。
+   - AIが執筆中に新しく考案した人物・設定・伏線を **「AI新設定候補」** として抽出し、ワンクリックで正式な設定資料へ取り込めます。
+   - 人間が設定を変更すると以降の AI 執筆へ即座に反映され、**「設定変更と過去本文の矛盾チェック」** で過去エピソードとの食い違いを確認できます。
 3. **承認フロー付き Nano Banana 挿絵生成**
    - 本文と設定資料をもとに AI が挿絵内容と挿入位置（`{{ILLUSTRATION:id}}`）を提案します。
    - 作画指示を確認・修正し **「✅ 作画指示を承認する」** を押してから Nano Banana（既定: Antigravity CLI サブスクリプション枠）で生成します。
-   - 作品ごと・登場人物ごとの参考画像・キャラクターシートを複数枚渡して生成でき、生成履歴（`v1`, `v2`, ...）の保持・切替・再生成・ローカル差し替えに対応します。
-4. **アプリ不要の汎用ファイル保存 & 4形式エクスポート**
-   - 本文は UTF-8 テキスト（`body.txt`）、設定資料は Markdown（`story-bible.md`）、挿絵は `images/` 配下の画像ファイルとして保存され、アプリがなくてもそのまま利用できます。
+   - 作品ごと・登場人物ごとの参考画像・キャラクターシートを複数枚渡して生成でき、生成履歴（`v1`, `v2`, ...）の保持・切替・個別再生成・ローカル画像差し替えに対応します。
+4. **快適な読書・執筆カスタマイズ（再起動不要・自動保存）**
+   - **本文フォント切替**：明朝体／ゴシック体を本文編集画面と完成プレビューの両方へ即座に反映します。
+   - **テーマ切替**：ライトモード／ダークモード／システム設定に従う、の 3 種を再起動なしで切り替えられます。
+   - **フォントサイズ調整**：本文編集・完成プレビュー・AI相談画面などの長文領域で `Ctrl＋マウスホイール` による拡大・縮小（適切な上下限付き）に対応しています。
+   - **段落の字下げ設定**：横書き・縦書きそれぞれ独立して「段落を1字下げる」「『「』で始まる段落も1字下げる」を設定できます。原稿ファイル（`body.txt`）は書き換えず、二重字下げ防止および空行・見出し・挿絵・キャプション除外のうえプレビューへ即時反映され、青空文庫・プレーンテキスト出力時にも反映可能です。
+   - **パネル幅のドラッグ調整**：各領域の仕切りをドラッグ／キーボードで調整し、`data/config/settings.json` に保存・復元します。
+5. **アプリ不要の汎用ファイル保存 & 4形式エクスポート**
+   - 本文は UTF-8 テキスト（`body.txt`）、設定資料は Markdown（`story-bible.md`）、挿絵は `images/` 配下の画像ファイルとして保存されます。
    - 単話または作品全体（全章・全話）を以下の 4 形式で書き出せます：
      - **プレーンテキスト（UTF-8）**
      - **Markdown ＋ 画像ファイル**
-     - **青空文庫形式 ＋ 画像ファイル**（正式なルビ `｜漢字《かんじ》`・傍点・見出し・改ページ・挿絵 `［＃説明（images/..., 横W×縦H）入る］`・`［＃キャプション］` 注記対応）
-     - **HTML ＋ 画像ファイル**（ルビ・挿絵・横書き/縦書き切替対応）
-5. **パネル幅のドラッグ調整 & 保存**
-   - 作品・エピソード一覧、執筆画面の AI 補助欄、設定資料の各一覧、挿絵管理、プレビュー・出力パネルなどの仕切りをドラッグまたはキーボードで調整でき、`data/config/settings.json` に保存・復元されます。
+     - **青空文庫形式 ＋ 画像ファイル**（正式なルビ `｜漢字《かんじ》`・傍点・大/中/小見出し・改ページ・区切り線・実寸付き挿絵 `［＃説明（images/..., 横W×縦H）入る］`・`［＃キャプション］` 注記対応）
+     - **HTML ＋ 画像ファイル**（ルビ・挿絵・横書き/縦書き切替・文字サイズ調整対応）
 6. **サブスクリプション枠保護 & 専用 CLI 作業領域**
    - 未ログイン・クォータ上限・エラー時も無断で従量課金 API へ切り替えず、子プロセスから API キー環境変数を除外します。
-   - `agy` の作業領域は常に `data/cli-workspace/<job>/` に隔離されます。
+   - `agy` の作業ディレクトリは常に `data/cli-workspace/<job>/` に隔離されます。
 7. **署名検証・起動確認・自動復旧付きの自動アップデート**
-   - `ruminar/AINovelGarden` 専用の署名鍵（RSA-PSS / SHA-256）で検証し、`--probe` 起動確認失敗時は自動で旧バージョンへ復旧します。`data/` 配下のユーザーデータは一切上書き・削除されません。
+   - `ruminar/AINovelGarden` 専用の署名鍵（RSA-PSS / SHA-256）でマニフェストと ZIP を検証し、読み取り専用 `--probe` 起動確認に失敗した場合は自動で旧バージョンへ復旧します。**`data/` 配下の小説原稿・設定資料・挿絵・参考画像・設定・認証情報は一切消失しません。**
 
-## 動作環境
+### クイックスタート
+
+1. [GitHub Releases](https://github.com/ruminar/AINovelGarden/releases) から最新の `AINovelGarden-0.1.0-win-x64.zip` をダウンロードし、任意のフォルダへ展開します（インストーラー不要）。
+2. トップフォルダ直下の **`AINovelGarden.exe`** を実行します（`app/versions/<version>/AINovelGarden.exe` は直接起動しないでください）。
+3. Antigravity CLI（`agy`）を未導入の場合は以下でセットアップします。
+   ```powershell
+   irm https://antigravity.google/cli/install.ps1 | iex
+   agy login
+   agy login --status
+   ```
+4. アプリ内の **「⚙ 設定」→「🔍 Antigravity CLI 接続・ログイン・クォータ診断」** で動作を確認できます。
+
+### 動作環境
 
 - **OS**: Windows 10 / 11 (x64)
-- **.NET ランタイム**: **.NET 10 Windows Desktop Runtime (x64)**（ランタイム非同梱 / Framework-dependent）
-- **WebView2 Runtime**: Windows 11 は標準搭載（Windows 10 では Microsoft Edge WebView2 Runtime が必要）
+- **.NET ランタイム**: **.NET 10 Windows Desktop Runtime (x64)**（Framework-dependent 方式のため配布 ZIP に .NET ランタイムは同梱しません）
+- **WebView2 Runtime**: Windows 11 は標準搭載（Windows 10 で未導入の場合は Microsoft Edge WebView2 Runtime が必要）
 - **Antigravity CLI (`agy`)**: Google AI Pro サブスクリプション枠での小説執筆・Nano Banana 挿絵生成に必要
 
-## ポータブルディレクトリ構成
+### ポータブルディレクトリ構成
+
+すべてのユーザーデータはトップフォルダ直下の `data/` 配下に相対パスで保存されます。フォルダごと移動・リネームしてもそのまま利用できます。
 
 ```text
 <展開先フォルダ>/
@@ -54,11 +78,11 @@ Google AI Pro サブスクリプション枠を利用する **Antigravity CLI（
 ├── LICENSE
 ├── app/
 │   ├── versions/<version>/       # WPFアプリ本体・依存DLL・.package-files.json
-│   └── update/                   # 更新状態 (installation.json)・作業領域
-└── data/                         # ユーザーデータ領域（アップデートで保持）
+│   └── update/                   # 更新状態 (installation.json)・一時作業領域・previous-launcher.exe
+└── data/                         # ユーザーデータ領域（アップデートで一切上書き・削除されない）
     ├── config/
-    │   ├── settings.json         # アプリ設定・パネル幅・自動更新設定
-    │   └── secrets.dat           # DPAPI暗号化認証情報（従量API明示利用時のみ）
+    │   ├── settings.json         # アプリ設定（テーマ・フォント・サイズ・字下げ・パネル幅・自動更新設定）
+    │   └── secrets.dat           # DPAPI暗号化認証情報（従量API明示利用時のみ生成）
     ├── cli-workspace/            # Antigravity CLI (agy) 隔離作業領域
     ├── assets/                   # 参考画像・キャラクターシート
     ├── novels/
@@ -75,7 +99,12 @@ Google AI Pro サブスクリプション枠を利用する **Antigravity CLI（
     └── webview2/                 # WebView2 ポータブルプロファイル
 ```
 
-## 開発・テスト・ビルド手順
+### アプリの自動アップデートと手動復旧
+
+- **更新確認の設定**：署名付き正式リリース版では起動時に GitHub Releases（`ruminar/AINovelGarden` の最新安定リリース）を自動確認します。**「⚙ 設定」→「5. アプリの自動アップデート」** で起動時確認の ON/OFF や手動確認を行えます。
+- **手動復旧手順**：電源断などで起動窓口の差し替えが中断した場合は、プロセス終了後に `app/update/previous-launcher.exe`（または `app/update/stage-*/launcher-backup.exe`）をトップフォルダの `AINovelGarden.exe` へ復元してください。復旧時も `data/` はそのまま保持してください。
+
+### 開発・テスト・ビルド・署名手順
 
 ```powershell
 # ユニットテスト実行
@@ -85,14 +114,35 @@ dotnet test AINovelGarden.Update.Tests/AINovelGarden.Update.Tests.csproj -m:1
 # ローカルポータブルビルド（未署名・ランタイム非同梱）
 .\build.ps1
 
-# AINovelGarden 専用署名証明書の作成（初回のみ）
+# AINovelGarden 専用署名証明書の作成（初回のみ・秘密鍵やPFXはリポジトリへ含めない）
 .\scripts\new-signing-cert.ps1
 
-# 署名付き正式リリースビルド
+# 署名付き正式リリースビルド（dist\release\<version>\ に ZIP・update-manifest.json・update-signatures.json を出力）
 .\build.ps1 -Distribution Release -SigningCertificate <AINovelGarden専用証明書のサムプリント>
 ```
 
-## ライセンス
+GitHub Releases 公開時は、`AINovelGarden-<version>-win-x64.zip`、`update-manifest.json`、`update-signatures.json` の 3 点を同じリリースへ添付します（タグ例：`0.1.0`）。
+
+---
+
+## English
+
+**AINovelGarden** is a portable Windows x64 desktop application built with **.NET 10 / WPF** for co-writing long-form and serialized novels with AI—growing stories, characters, world-building, and illustrations together.
+
+It uses **Antigravity CLI (`agy`)** by default on your Google AI Pro subscription quota (without silently falling back to pay-as-you-go APIs), stores manuscripts and Story Bibles in open, app-independent UTF-8 files (`body.txt`, `story-bible.md`, and `images/`), exports in 4 formats including formal Aozora Bunko notation, and supports signed, rollback-capable **automatic updates**.
+
+### Key Features
+
+- **Multi-Novel, Chapter & Episode Co-Writing**: Draft natural literary Japanese prose from outlines, continue writing seamlessly, revise selections or full episodes, edit past episodes, and brainstorm in the persistent AI Story Consultation chat (`Ctrl+Enter` to send, `Enter` for newline, Japanese IME-safe, duplicate-send guarded).
+- **Story Bible & Consistency Checking**: Manage world settings, writing style, characters (appearance, personality, speech style, abilities, linked character sheets), relationships, lore entries, episode summaries, timeline events, and foreshadowing—with AI candidate extraction and Bible-vs-manuscript consistency checks.
+- **Approval-Gated Nano Banana Illustrations**: AI illustration & placement suggestions, explicit approval gate, multi-reference image support per novel/character, version history (`v1`, `v2`, ...), local replacement, and integrated WebView2 preview.
+- **Customizable Reading & Writing Experience**: Instant Light / Dark / System theme switching, Mincho / Gothic body font toggle, `Ctrl+MouseWheel` font zoom with safe bounds, independent horizontal/vertical paragraph indentation (non-destructive, no double-indentation, reflected in preview and exports), and saved resizable split panels.
+- **4 Standalone Export Formats**: UTF-8 Plain Text, Markdown + Images, Aozora Bunko + Images (ruby, emphasis dots, headings, page breaks, dimensioned illustrations, captions), and HTML + Images (horizontal/vertical reading toggle).
+- **Signed Auto-Updates**: RSA-PSS / SHA-256 verified GitHub Releases (`ruminar/AINovelGarden`) with read-only `--probe` validation and automatic rollback while preserving `data/`.
+
+---
+
+## License / ライセンス
 
 Licensed under **GNU General Public License v3.0 only (`GPL-3.0-only`)**.  
-詳細は [LICENSE](LICENSE) を参照してください。
+本ソフトウェアは **GNU General Public License v3.0 only (`GPL-3.0-only`)** のもとで公開されています。詳細は [LICENSE](LICENSE) を参照してください。
