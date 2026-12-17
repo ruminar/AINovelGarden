@@ -28,6 +28,30 @@ public enum AppThemeMode
     System
 }
 
+public enum ExportIndentMode
+{
+    AutoByFormat,
+    Horizontal,
+    Vertical,
+    PreserveOriginal
+}
+
+public sealed class ParagraphIndentSettings
+{
+    public bool HorizontalIndentFirstChar { get; set; } = true;
+    public bool HorizontalIndentDialogue { get; set; } = false;
+    public bool VerticalIndentFirstChar { get; set; } = true;
+    public bool VerticalIndentDialogue { get; set; } = false;
+
+    public ParagraphIndentSettings Clone() => new()
+    {
+        HorizontalIndentFirstChar = HorizontalIndentFirstChar,
+        HorizontalIndentDialogue = HorizontalIndentDialogue,
+        VerticalIndentFirstChar = VerticalIndentFirstChar,
+        VerticalIndentDialogue = VerticalIndentDialogue
+    };
+}
+
 public sealed class PanelWidths
 {
     public double? NovelExplorer { get; set; }
@@ -44,12 +68,22 @@ public sealed class PanelWidths
 public sealed class AppSettings
 {
     private PanelWidths _panelWidths = new();
+    private ParagraphIndentSettings _paragraphIndent = new();
 
     public PanelWidths PanelWidths
     {
         get => _panelWidths;
         set => _panelWidths = value ?? new();
     }
+
+    public ParagraphIndentSettings ParagraphIndent
+    {
+        get => _paragraphIndent;
+        set => _paragraphIndent = value ?? new();
+    }
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public ExportIndentMode ExportIndentMode { get; set; } = ExportIndentMode.AutoByFormat;
 
     public int SchemaVersion { get; set; } = 1;
 

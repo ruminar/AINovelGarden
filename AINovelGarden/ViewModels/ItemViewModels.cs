@@ -614,4 +614,12 @@ public sealed class ScopeOption
 
 public sealed record ThemeModeOption(AppThemeMode Mode, string DisplayName);
 public sealed record BodyFontOption(NovelFontFamilyKind Kind, string DisplayName);
-public sealed record PreviewAppearanceState(NovelFontFamilyKind FontKind, double FontSize, bool IsDark);
+public sealed record ExportIndentOption(ExportIndentMode Mode, string DisplayName);
+public sealed record PreviewAppearanceState(
+    NovelFontFamilyKind FontKind,
+    double FontSize,
+    bool IsDark,
+    bool HorizontalIndentFirstChar,
+    bool HorizontalIndentDialogue,
+    bool VerticalIndentFirstChar,
+    bool VerticalIndentDialogue);

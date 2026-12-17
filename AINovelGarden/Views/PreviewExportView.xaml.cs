@@ -179,8 +179,12 @@ public partial class PreviewExportView : UserControl
             var cssFont = JsonSerializer.Serialize(ThemeService.ResolvePreviewCssFontFamily(appearance.FontKind));
             var fontSize = appearance.FontSize.ToString("0.#", CultureInfo.InvariantCulture);
             var isDark = appearance.IsDark ? "true" : "false";
+            var hIndent = appearance.HorizontalIndentFirstChar ? "true" : "false";
+            var hDialogue = appearance.HorizontalIndentDialogue ? "true" : "false";
+            var vIndent = appearance.VerticalIndentFirstChar ? "true" : "false";
+            var vDialogue = appearance.VerticalIndentDialogue ? "true" : "false";
             await PreviewWebView.CoreWebView2.ExecuteScriptAsync(
-                $"if (window.ainovelApplyAppearance) window.ainovelApplyAppearance({cssFont}, {fontSize}, {isDark});");
+                $"if (window.ainovelApplyAppearance) window.ainovelApplyAppearance({cssFont}, {fontSize}, {isDark}, {hIndent}, {hDialogue}, {vIndent}, {vDialogue});");
         }
         catch
         {

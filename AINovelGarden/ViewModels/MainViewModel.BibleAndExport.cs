@@ -380,8 +380,84 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(PreviewFontSizeDisplay));
     }
 
+    public bool HorizontalIndentFirstChar
+    {
+        get => Settings.ParagraphIndent.HorizontalIndentFirstChar;
+        set
+        {
+            if (Settings.ParagraphIndent.HorizontalIndentFirstChar == value) return;
+            Settings.ParagraphIndent.HorizontalIndentFirstChar = value;
+            PersistAppearanceSettings();
+            OnPropertyChanged();
+            NotifyPreviewAppearanceChanged();
+            RefreshAozoraPreviewText();
+        }
+    }
+
+    public bool HorizontalIndentDialogue
+    {
+        get => Settings.ParagraphIndent.HorizontalIndentDialogue;
+        set
+        {
+            if (Settings.ParagraphIndent.HorizontalIndentDialogue == value) return;
+            Settings.ParagraphIndent.HorizontalIndentDialogue = value;
+            PersistAppearanceSettings();
+            OnPropertyChanged();
+            NotifyPreviewAppearanceChanged();
+            RefreshAozoraPreviewText();
+        }
+    }
+
+    public bool VerticalIndentFirstChar
+    {
+        get => Settings.ParagraphIndent.VerticalIndentFirstChar;
+        set
+        {
+            if (Settings.ParagraphIndent.VerticalIndentFirstChar == value) return;
+            Settings.ParagraphIndent.VerticalIndentFirstChar = value;
+            PersistAppearanceSettings();
+            OnPropertyChanged();
+            NotifyPreviewAppearanceChanged();
+            RefreshAozoraPreviewText();
+        }
+    }
+
+    public bool VerticalIndentDialogue
+    {
+        get => Settings.ParagraphIndent.VerticalIndentDialogue;
+        set
+        {
+            if (Settings.ParagraphIndent.VerticalIndentDialogue == value) return;
+            Settings.ParagraphIndent.VerticalIndentDialogue = value;
+            PersistAppearanceSettings();
+            OnPropertyChanged();
+            NotifyPreviewAppearanceChanged();
+            RefreshAozoraPreviewText();
+        }
+    }
+
+    public ExportIndentMode ExportIndentMode
+    {
+        get => Settings.ExportIndentMode;
+        set
+        {
+            if (Settings.ExportIndentMode == value) return;
+            Settings.ExportIndentMode = value;
+            PersistAppearanceSettings();
+            OnPropertyChanged();
+            RefreshAozoraPreviewText();
+        }
+    }
+
     public PreviewAppearanceState GetCurrentPreviewAppearance() =>
-        new(Settings.BodyFontFamily, Settings.PreviewFontSize, ThemeService.IsDarkActive);
+        new(
+            Settings.BodyFontFamily,
+            Settings.PreviewFontSize,
+            ThemeService.IsDarkActive,
+            Settings.ParagraphIndent.HorizontalIndentFirstChar,
+            Settings.ParagraphIndent.HorizontalIndentDialogue,
+            Settings.ParagraphIndent.VerticalIndentFirstChar,
+            Settings.ParagraphIndent.VerticalIndentDialogue);
 
     private void NotifyPreviewAppearanceChanged() =>
         PreviewAppearanceChanged?.Invoke(this, GetCurrentPreviewAppearance());
@@ -657,9 +733,19 @@ public sealed partial class MainViewModel
             Settings.PreviewVerticalWriting,
             Settings.BodyFontFamily,
             Settings.PreviewFontSize,
-            ThemeService.IsDarkActive);
+            ThemeService.IsDarkActive,
+            Settings.ParagraphIndent);
 
-        // Also refresh Aozora Bunko text preview for quick inspection
+        RefreshAozoraPreviewText();
+
+        var target = new PreviewNavigationTarget(epDir, previewPath, DateTime.UtcNow.Ticks);
+        CurrentPreviewTarget = target;
+        PreviewTargetUpdated?.Invoke(this, target);
+    }
+
+    private void RefreshAozoraPreviewText()
+    {
+        if (SelectedNovel is null || SelectedEpisode is null) return;
         var imageMap = new Dictionary<string, (string RelativePath, string AbsolutePath)>(StringComparer.OrdinalIgnoreCase);
         foreach (var slot in SelectedEpisode.Model.Illustrations)
         {
@@ -671,11 +757,16 @@ public sealed partial class MainViewModel
             }
         }
         var ch = SelectedNovel.Model.Chapters.FirstOrDefault(c => c.Id == SelectedEpisode.ChapterId);
-        AozoraPreviewText = NovelExportService.BuildAozoraBunkoText(SelectedNovel.Model, [(ch, SelectedEpisode.Model, imageMap)], isFullNovel: false);
-
-        var target = new PreviewNavigationTarget(epDir, previewPath, DateTime.UtcNow.Ticks);
-        CurrentPreviewTarget = target;
-        PreviewTargetUpdated?.Invoke(this, target);
+        var (indentFirst, indentDialogue) = NovelExportService.ResolveTextExportIndent(
+            Settings.ParagraphIndent,
+            Settings.ExportIndentMode,
+            ExportFormatKind.AozoraBunkoWithImages);
+        AozoraPreviewText = NovelExportService.BuildAozoraBunkoText(
+            SelectedNovel.Model,
+            [(ch, SelectedEpisode.Model, imageMap)],
+            isFullNovel: false,
+            indentFirstChar: indentFirst,
+            indentDialogue: indentDialogue);
     }
 
     private void ExportCurrent(ExportFormatKind format)
@@ -699,7 +790,14 @@ public sealed partial class MainViewModel
             ? CurrentEpisodes.Select(e => e.Model).ToList()
             : [SelectedEpisode.Model];
 
-        var res = ExportService.Export(SelectedNovel.Model, episodes, format, ExportFullNovel, customDir);
+        var res = ExportService.Export(
+            SelectedNovel.Model,
+            episodes,
+            format,
+            ExportFullNovel,
+            customDir,
+            Settings.ParagraphIndent,
+            Settings.ExportIndentMode);
         LastExportDirectory = res.OutputDirectory;
         var formatLabel = format switch
         {

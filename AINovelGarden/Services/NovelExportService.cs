@@ -87,7 +87,8 @@ public sealed partial class NovelExportService
         bool verticalWriting = false,
         NovelFontFamilyKind bodyFont = NovelFontFamilyKind.Mincho,
         double previewFontSize = AppSettings.DefaultPreviewFontSize,
-        bool isDarkTheme = false)
+        bool isDarkTheme = false,
+        ParagraphIndentSettings? indentSettings = null)
     {
         var epDir = _paths.GetEpisodeDirectory(novel.FolderName, episode.FolderName);
         Directory.CreateDirectory(epDir);
@@ -115,7 +116,8 @@ public sealed partial class NovelExportService
             bodyFont: bodyFont,
             initialFontSize: previewFontSize,
             isDarkTheme: isDarkTheme,
-            enableHostSync: true);
+            enableHostSync: true,
+            indentSettings: indentSettings);
 
         var previewPath = Path.Combine(epDir, "preview.html");
         File.WriteAllText(previewPath, html, Utf8NoBom);
@@ -131,7 +133,9 @@ public sealed partial class NovelExportService
         IReadOnlyList<NovelEpisode> episodes,
         ExportFormatKind format,
         bool isFullNovel,
-        string? customOutputDirectory = null)
+        string? customOutputDirectory = null,
+        ParagraphIndentSettings? indentSettings = null,
+        ExportIndentMode exportIndentMode = ExportIndentMode.AutoByFormat)
     {
         if (episodes.Count == 0)
         {
@@ -191,12 +195,14 @@ public sealed partial class NovelExportService
             prepared.Add((chapter, ep, map));
         }
 
+        var (textIndentFirst, textIndentDialogue) = ResolveTextExportIndent(indentSettings, exportIndentMode, format);
+
         string mainPath;
         switch (format)
         {
             case ExportFormatKind.PlainTextUtf8:
                 mainPath = Path.Combine(outDir, $"{baseName}.txt");
-                File.WriteAllText(mainPath, BuildPlainText(novel, prepared, isFullNovel), Utf8NoBom);
+                File.WriteAllText(mainPath, BuildPlainText(novel, prepared, isFullNovel, textIndentFirst, textIndentDialogue), Utf8NoBom);
                 break;
 
             case ExportFormatKind.MarkdownWithImages:
@@ -206,14 +212,20 @@ public sealed partial class NovelExportService
 
             case ExportFormatKind.AozoraBunkoWithImages:
                 mainPath = Path.Combine(outDir, $"{baseName}_aozora.txt");
-                File.WriteAllText(mainPath, BuildAozoraBunkoText(novel, prepared, isFullNovel), Utf8NoBom);
+                File.WriteAllText(mainPath, BuildAozoraBunkoText(novel, prepared, isFullNovel, textIndentFirst, textIndentDialogue), Utf8NoBom);
                 break;
 
             case ExportFormatKind.HtmlWithImages:
                 mainPath = Path.Combine(outDir, $"{baseName}.html");
                 File.WriteAllText(
                     mainPath,
-                    BuildHtmlDocument(novel, prepared, isFullNovel, verticalWritingDefault: false, showPlaceholdersForUngenerated: false),
+                    BuildHtmlDocument(
+                        novel,
+                        prepared,
+                        isFullNovel,
+                        verticalWritingDefault: false,
+                        showPlaceholdersForUngenerated: false,
+                        indentSettings: indentSettings),
                     Utf8NoBom);
                 break;
 
@@ -224,10 +236,106 @@ public sealed partial class NovelExportService
         return new ExportOutputResult(format, outDir, mainPath, copiedImages);
     }
 
+    public static (bool? IndentFirstChar, bool IndentDialogue) ResolveTextExportIndent(
+        ParagraphIndentSettings? settings,
+        ExportIndentMode mode,
+        ExportFormatKind format)
+    {
+        if (settings is null || mode == ExportIndentMode.PreserveOriginal)
+        {
+            return (null, false);
+        }
+
+        var useVertical = mode switch
+        {
+            ExportIndentMode.Vertical => true,
+            ExportIndentMode.Horizontal => false,
+            _ => format == ExportFormatKind.AozoraBunkoWithImages
+        };
+
+        return useVertical
+            ? (settings.VerticalIndentFirstChar, settings.VerticalIndentDialogue)
+            : (settings.HorizontalIndentFirstChar, settings.HorizontalIndentDialogue);
+    }
+
+    /// <summary>
+    /// Formats a single logical paragraph line for plain text or Aozora Bunko output according to
+    /// indentation settings without double-indenting already indented lines and while excluding
+    /// blank lines, scene breaks, headings, illustrations, and captions.
+    /// </summary>
+    public static string FormatParagraphForTextOutput(string rawLine, bool? indentFirstChar, bool indentDialogue)
+    {
+        if (indentFirstChar is null)
+        {
+            return rawLine;
+        }
+
+        if (string.IsNullOrWhiteSpace(rawLine))
+        {
+            return string.Empty;
+        }
+
+        var trimmed = rawLine.Trim();
+        if (IsNonIndentedSpecialLine(trimmed))
+        {
+            return trimmed;
+        }
+
+        var leadingFullWidthSpaces = CountLeadingFullWidthSpaces(rawLine);
+        if (leadingFullWidthSpaces >= 2)
+        {
+            // Preserve intentional multi-character indentation; never double-indent
+            return rawLine;
+        }
+
+        var core = leadingFullWidthSpaces == 1 ? rawLine[1..] : rawLine;
+        if (IsNonIndentedSpecialLine(core.Trim()))
+        {
+            return core.Trim();
+        }
+
+        var isDialogue = core.StartsWith('「');
+        var shouldIndent = indentFirstChar.Value && (!isDialogue || indentDialogue);
+        return shouldIndent ? $"　{core}" : core;
+    }
+
+    private static (string DisplayText, string CssClass) InspectParagraphForHtml(string rawLine)
+    {
+        var leadingFullWidthSpaces = CountLeadingFullWidthSpaces(rawLine);
+        if (leadingFullWidthSpaces >= 2)
+        {
+            return (rawLine, "prose pre-indented");
+        }
+
+        var normalized = leadingFullWidthSpaces == 1 ? rawLine[1..] : rawLine;
+        var isDialogue = normalized.StartsWith('「');
+        return (normalized, isDialogue ? "dialogue" : "prose");
+    }
+
+    private static int CountLeadingFullWidthSpaces(string line)
+    {
+        var count = 0;
+        while (count < line.Length && line[count] == '　')
+        {
+            count++;
+        }
+        return count;
+    }
+
+    private static bool IsNonIndentedSpecialLine(string trimmed) =>
+        string.IsNullOrEmpty(trimmed) ||
+        trimmed is "---" or "***" or "───" or "━━━" or "＊　＊　＊" or "* * *" ||
+        trimmed.StartsWith("［＃", StringComparison.Ordinal) ||
+        trimmed.StartsWith("［挿絵：", StringComparison.Ordinal) ||
+        trimmed.StartsWith("## ", StringComparison.Ordinal) ||
+        trimmed.StartsWith("### ", StringComparison.Ordinal);
+
     public static string BuildPlainText(
         NovelProject novel,
         IReadOnlyList<(NovelChapter? Chapter, NovelEpisode Episode, Dictionary<string, (string RelativePath, string AbsolutePath)> ImageMap)> items,
-        bool isFullNovel)
+        bool isFullNovel,
+        bool? indentFirstChar = null,
+        bool indentDialogue = false)
     {
         var sb = new StringBuilder();
         sb.AppendLine(novel.DisplayTitle);
@@ -263,7 +371,22 @@ public sealed partial class NovelExportService
 
             body = ConvertRubyToPlainText(body);
             body = EmphasisDotRegex().Replace(body, "$1");
-            sb.AppendLine(CollapseExtraBlankLines(body).Trim());
+            var lines = CollapseExtraBlankLines(body).Trim().Split('\n');
+            foreach (var rawLine in lines)
+            {
+                var trimmed = rawLine.Trim();
+                if (trimmed.StartsWith("### ", StringComparison.Ordinal))
+                {
+                    sb.AppendLine(trimmed[4..].Trim());
+                    continue;
+                }
+                if (trimmed.StartsWith("## ", StringComparison.Ordinal))
+                {
+                    sb.AppendLine(trimmed[3..].Trim());
+                    continue;
+                }
+                sb.AppendLine(FormatParagraphForTextOutput(rawLine, indentFirstChar, indentDialogue));
+            }
             sb.AppendLine();
         }
 
@@ -347,7 +470,9 @@ public sealed partial class NovelExportService
     public static string BuildAozoraBunkoText(
         NovelProject novel,
         IReadOnlyList<(NovelChapter? Chapter, NovelEpisode Episode, Dictionary<string, (string RelativePath, string AbsolutePath)> ImageMap)> items,
-        bool isFullNovel)
+        bool isFullNovel,
+        bool? indentFirstChar = null,
+        bool indentDialogue = false)
     {
         var sb = new StringBuilder();
         sb.Append(novel.DisplayTitle).Append("\r\n");
@@ -432,7 +557,8 @@ public sealed partial class NovelExportService
                     continue;
                 }
 
-                sb.Append(NormalizeAozoraInline(rawLine)).Append("\r\n");
+                var formatted = FormatParagraphForTextOutput(rawLine, indentFirstChar, indentDialogue);
+                sb.Append(NormalizeAozoraInline(formatted)).Append("\r\n");
             }
 
             foreach (var orphan in ep.Illustrations.OrderBy(i => i.Order))
@@ -457,7 +583,8 @@ public sealed partial class NovelExportService
         NovelFontFamilyKind bodyFont = NovelFontFamilyKind.Mincho,
         double initialFontSize = AppSettings.DefaultPreviewFontSize,
         bool isDarkTheme = false,
-        bool enableHostSync = false)
+        bool enableHostSync = false,
+        ParagraphIndentSettings? indentSettings = null)
     {
         var content = new StringBuilder();
         string? lastChapterId = null;
@@ -546,8 +673,10 @@ public sealed partial class NovelExportService
                     continue;
                 }
 
+                var (displayLine, cssClass) = InspectParagraphForHtml(rawLine);
+
                 // Replace any inline marker if mixed inside a line
-                var lineHtml = MarkerRegex().Replace(rawLine, m =>
+                var lineHtml = MarkerRegex().Replace(displayLine, m =>
                 {
                     var id = m.Groups[1].Value;
                     return slotMap.TryGetValue(id, out var slot)
@@ -555,8 +684,6 @@ public sealed partial class NovelExportService
                         : string.Empty;
                 });
 
-                var isDialogue = trimmed.StartsWith('「') || trimmed.StartsWith('『') || trimmed.StartsWith('（');
-                var cssClass = isDialogue ? "dialogue" : "prose";
                 content.AppendLine($"""<p class="{cssClass}">{RenderInlineHtml(lineHtml)}</p>""");
             }
 
@@ -574,6 +701,11 @@ public sealed partial class NovelExportService
 
         var bodyClass = verticalWritingDefault ? "vertical" : "horizontal";
         var themeAttr = isDarkTheme ? "dark" : "light";
+        var indent = indentSettings ?? new ParagraphIndentSettings();
+        var hIndentAttr = indent.HorizontalIndentFirstChar ? "1" : "0";
+        var hDialogueAttr = indent.HorizontalIndentDialogue ? "1" : "0";
+        var vIndentAttr = indent.VerticalIndentFirstChar ? "1" : "0";
+        var vDialogueAttr = indent.VerticalIndentDialogue ? "1" : "0";
         var clampedFontSize = AppSettings.ClampFontSize(
             initialFontSize,
             AppSettings.MinPreviewFontSize,
@@ -590,7 +722,7 @@ public sealed partial class NovelExportService
 
         return $$"""
 <!DOCTYPE html>
-<html lang="ja" data-theme="{{themeAttr}}">
+<html lang="ja" data-theme="{{themeAttr}}" data-h-indent="{{hIndentAttr}}" data-h-dialogue="{{hDialogueAttr}}" data-v-indent="{{vIndentAttr}}" data-v-dialogue="{{vDialogueAttr}}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -755,6 +887,22 @@ public sealed partial class NovelExportService
   p.prose, p.dialogue {
     margin: 0 0 0.45em;
     text-align: justify;
+    text-indent: 0;
+  }
+  :root[data-h-indent="1"] body.horizontal p.prose {
+    text-indent: 1em;
+  }
+  :root[data-h-indent="1"][data-h-dialogue="1"] body.horizontal p.dialogue {
+    text-indent: 1em;
+  }
+  :root[data-v-indent="1"] body.vertical p.prose {
+    text-indent: 1em;
+  }
+  :root[data-v-indent="1"][data-v-dialogue="1"] body.vertical p.dialogue {
+    text-indent: 1em;
+  }
+  p.pre-indented {
+    text-indent: 0 !important;
   }
   body.vertical p.prose, body.vertical p.dialogue {
     margin: 0 0 0 0.45em;
@@ -874,10 +1022,15 @@ public sealed partial class NovelExportService
     function adjustFont(delta) {
       applyFontSize(currentSize + delta, true);
     }
-    window.ainovelApplyAppearance = function(fontCss, fontSizePx, isDark) {
-      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    window.ainovelApplyAppearance = function(fontCss, fontSizePx, isDark, hIndent, hDialogue, vIndent, vDialogue) {
+      const root = document.documentElement;
+      root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      if (typeof hIndent === 'boolean') root.setAttribute('data-h-indent', hIndent ? '1' : '0');
+      if (typeof hDialogue === 'boolean') root.setAttribute('data-h-dialogue', hDialogue ? '1' : '0');
+      if (typeof vIndent === 'boolean') root.setAttribute('data-v-indent', vIndent ? '1' : '0');
+      if (typeof vDialogue === 'boolean') root.setAttribute('data-v-dialogue', vDialogue ? '1' : '0');
       if (fontCss) {
-        document.documentElement.style.setProperty('--body-font', fontCss);
+        root.style.setProperty('--body-font', fontCss);
       }
       if (typeof fontSizePx === 'number' && !isNaN(fontSizePx)) {
         applyFontSize(fontSizePx, false);

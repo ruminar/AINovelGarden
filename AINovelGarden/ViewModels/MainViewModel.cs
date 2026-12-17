@@ -64,6 +64,13 @@ public sealed partial class MainViewModel : ObservableObject
         new(NovelFontFamilyKind.Mincho, "明朝体"),
         new(NovelFontFamilyKind.Gothic, "ゴシック体")
     ];
+    public IReadOnlyList<ExportIndentOption> ExportIndentOptions { get; } =
+    [
+        new(ExportIndentMode.AutoByFormat, "自動（青空文庫＝縦書き／テキスト＝横書き）"),
+        new(ExportIndentMode.Vertical, "縦書きの字下げ設定を適用"),
+        new(ExportIndentMode.Horizontal, "横書きの字下げ設定を適用"),
+        new(ExportIndentMode.PreserveOriginal, "原稿のまま出力（字下げ変換なし）")
+    ];
 
     // Events for View code-behind
     public event EventHandler<PreviewNavigationTarget>? PreviewTargetUpdated;
@@ -904,7 +911,8 @@ public sealed partial class MainViewModel : ObservableObject
                 Settings.PreviewVerticalWriting,
                 Settings.BodyFontFamily,
                 Settings.PreviewFontSize,
-                ThemeService.IsDarkActive);
+                ThemeService.IsDarkActive,
+                Settings.ParagraphIndent);
         }
         if (showStatus)
         {

@@ -62,7 +62,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10">
+                    <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="既定サイズに戻す" Style="{StaticResource SecondaryButtonStyle}" Padding="10,4" FontSize="11.5"
                                     Command="{Binding ResetAppearanceFontSizesCommand}" VerticalAlignment="Center" />
@@ -75,6 +75,52 @@
                                 </StackPanel>
                             </StackPanel>
                         </DockPanel>
+                    </Border>
+
+                    <!-- Paragraph Indentation Settings (Horizontal & Vertical independent) -->
+                    <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="段落の字下げ設定" FontSize="13" FontWeight="Bold" Margin="0,0,0,8" />
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="24" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="横書き" FontSize="12.5" FontWeight="Bold" Margin="0,0,0,6" />
+                                    <CheckBox Content="段落を1字下げる"
+                                              IsChecked="{Binding HorizontalIndentFirstChar, Mode=TwoWay}"
+                                              Margin="0,0,0,6" />
+                                    <CheckBox Content="「で始まる段落（会話文）も1字下げる"
+                                              IsChecked="{Binding HorizontalIndentDialogue, Mode=TwoWay}"
+                                              IsEnabled="{Binding HorizontalIndentFirstChar}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="縦書き" FontSize="12.5" FontWeight="Bold" Margin="0,0,0,6" />
+                                    <CheckBox Content="段落を1字下げる"
+                                              IsChecked="{Binding VerticalIndentFirstChar, Mode=TwoWay}"
+                                              Margin="0,0,0,6" />
+                                    <CheckBox Content="「で始まる段落（会話文）も1字下げる"
+                                              IsChecked="{Binding VerticalIndentDialogue, Mode=TwoWay}"
+                                              IsEnabled="{Binding VerticalIndentFirstChar}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <DockPanel Margin="0,4,0,0">
+                                <TextBlock DockPanel.Dock="Left" Text="青空文庫・プレーンテキスト出力時の字下げ:" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <ComboBox ItemsSource="{Binding ExportIndentOptions}"
+                                          DisplayMemberPath="DisplayName"
+                                          SelectedValuePath="Mode"
+                                          SelectedValue="{Binding ExportIndentMode, Mode=TwoWay}"
+                                          Width="340"
+                                          HorizontalAlignment="Left" />
+                            </DockPanel>
+                            <TextBlock Text="※ 既に1字下げされている段落は二重字下げされず、空行・見出し・挿絵・キャプションは対象外です。表示設定を変更しても原稿データ (body.txt) は書き換えません。"
+                                       FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        </StackPanel>
                     </Border>
                 </StackPanel>
             </Border>

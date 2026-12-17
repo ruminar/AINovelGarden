@@ -62,19 +62,63 @@
                 </Grid>
             </Border>
 
-            <!-- Right: Multi-format Export & Aozora Inspection -->
+            <!-- Right: Paragraph Indent, Multi-format Export & Aozora Inspection -->
             <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="14">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
+                        <!-- Quick Paragraph Indent Settings (live preview sync) -->
+                        <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="段落の字下げ設定（プレビュー即時反映）" FontSize="12.5" FontWeight="Bold" Margin="0,0,0,8" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="横書き" Style="{StaticResource FieldLabelStyle}" />
+                                        <CheckBox Content="段落を1字下げる"
+                                                  IsChecked="{Binding HorizontalIndentFirstChar, Mode=TwoWay}"
+                                                  FontSize="12" Margin="0,0,0,4" />
+                                        <CheckBox Content="「で始まる段落も下げる"
+                                                  IsChecked="{Binding HorizontalIndentDialogue, Mode=TwoWay}"
+                                                  IsEnabled="{Binding HorizontalIndentFirstChar}"
+                                                  FontSize="11.5"
+                                                  ToolTip="横書き時、会話文（「で始まる段落）も1字下げます" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="縦書き" Style="{StaticResource FieldLabelStyle}" />
+                                        <CheckBox Content="段落を1字下げる"
+                                                  IsChecked="{Binding VerticalIndentFirstChar, Mode=TwoWay}"
+                                                  FontSize="12" Margin="0,0,0,4" />
+                                        <CheckBox Content="「で始まる段落も下げる"
+                                                  IsChecked="{Binding VerticalIndentDialogue, Mode=TwoWay}"
+                                                  IsEnabled="{Binding VerticalIndentFirstChar}"
+                                                  FontSize="11.5"
+                                                  ToolTip="縦書き時、会話文（「で始まる段落）も1字下げます" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="※ 原稿ファイル (body.txt) は書き換えません" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+
                         <TextBlock Text="📦 ファイル書き出し（アプリ不要の汎用形式）" Style="{StaticResource SectionTitleStyle}" />
                         <TextBlock Text="本文・ルビ・挿絵・キャプションを一般的なファイル形式で書き出します。青空文庫形式は正式なルビ・挿絵・キャプション注記に対応しています。"
-                                   FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                                   FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                         <TextBlock Text="出力対象" Style="{StaticResource FieldLabelStyle}" />
                         <StackPanel Margin="0,0,0,10">
                             <RadioButton Content="現在のエピソードのみ" IsChecked="{Binding ExportFullNovel, Converter={StaticResource InverseBool}}" Margin="0,0,0,4" />
                             <RadioButton Content="作品全体（全章・全エピソードを1つに結合）" IsChecked="{Binding ExportFullNovel, Mode=TwoWay}" FontWeight="SemiBold" />
                         </StackPanel>
+
+                        <TextBlock Text="青空文庫・プレーンテキスト出力時の字下げ反映" Style="{StaticResource FieldLabelStyle}" />
+                        <ComboBox ItemsSource="{Binding ExportIndentOptions}"
+                                  DisplayMemberPath="DisplayName"
+                                  SelectedValuePath="Mode"
+                                  SelectedValue="{Binding ExportIndentMode, Mode=TwoWay}"
+                                  Margin="0,0,0,10" />
 
                         <CheckBox Content="出力先フォルダを毎回選択する（未チェック時は data/novels/.../exports/ へ出力）"
                                   IsChecked="{Binding ChooseCustomExportFolder, Mode=TwoWay}"
