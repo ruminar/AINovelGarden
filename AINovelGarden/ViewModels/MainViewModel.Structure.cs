@@ -405,6 +405,15 @@ public sealed partial class MainViewModel
             return false;
         }
 
+        if (source.Kind == ExplorerNodeKind.Novel)
+        {
+            return target.Kind == ExplorerNodeKind.Novel &&
+                   source.Novel is not null &&
+                   target.Novel is not null &&
+                   !string.Equals(source.Novel.Id, target.Novel.Id, StringComparison.Ordinal) &&
+                   position is ExplorerDropPosition.InsertBefore or ExplorerDropPosition.InsertAfter;
+        }
+
         if (source.Kind == ExplorerNodeKind.Chapter)
         {
             return target.Kind == ExplorerNodeKind.Chapter &&
@@ -441,6 +450,12 @@ public sealed partial class MainViewModel
     {
         if (!CanDropTreeNode(source, target, position))
         {
+            return;
+        }
+
+        if (source.Kind == ExplorerNodeKind.Novel && source.Novel is not null && target.Novel is not null)
+        {
+            ReorderNovelByDrop(source.Novel.Id, target.Novel.Id, insertAfter: position == ExplorerDropPosition.InsertAfter);
             return;
         }
 
@@ -481,6 +496,35 @@ public sealed partial class MainViewModel
                 ReorderOrMoveEpisodeByDrop(source.Episode, targetNovelVm: null, targetChapterId: string.Empty, anchorEpisodeId: null, insertAfter: true);
             }
         }
+    }
+
+    public void ReorderNovelByDrop(string sourceNovelId, string targetNovelId, bool insertAfter)
+    {
+        var sourceVm = Novels.FirstOrDefault(n => string.Equals(n.Id, sourceNovelId, StringComparison.Ordinal));
+        var targetVm = Novels.FirstOrDefault(n => string.Equals(n.Id, targetNovelId, StringComparison.Ordinal));
+        if (sourceVm is null || targetVm is null || ReferenceEquals(sourceVm, targetVm))
+        {
+            return;
+        }
+
+        var oldIndex = Novels.IndexOf(sourceVm);
+        if (oldIndex < 0) return;
+        Novels.RemoveAt(oldIndex);
+
+        var targetIndex = Novels.IndexOf(targetVm);
+        if (targetIndex < 0)
+        {
+            Novels.Add(sourceVm);
+        }
+        else
+        {
+            Novels.Insert(insertAfter ? targetIndex + 1 : targetIndex, sourceVm);
+        }
+
+        SyncTreeStateToSettings();
+        PersistAppearanceSettings();
+        RebuildExplorerTree();
+        StatusMessage = $"作品「{sourceVm.DisplayTitle}」の表示順を変更しました。";
     }
 
     public void ReorderChapterByDrop(NovelItemViewModel novelVm, string sourceChapterId, string targetChapterId, bool insertAfter)

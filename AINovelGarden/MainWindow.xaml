@@ -99,6 +99,7 @@
                               AllowDrop="True"
                               SelectedItemChanged="ExplorerTreeView_SelectedItemChanged"
                               PreviewMouseLeftButtonDown="ExplorerTreeView_PreviewMouseLeftButtonDown"
+                              PreviewMouseLeftButtonUp="ExplorerTreeView_PreviewMouseLeftButtonUp"
                               PreviewMouseMove="ExplorerTreeView_PreviewMouseMove"
                               DragOver="ExplorerTreeView_DragOver"
                               DragLeave="ExplorerTreeView_DragLeave"

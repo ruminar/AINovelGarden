@@ -70,6 +70,10 @@ public sealed class TreeNavigationState
     public bool HasSavedState { get; set; }
     public List<string> HiddenNovelIds { get; set; } = [];
     public List<string> ExpandedNodeKeys { get; set; } = [];
+    public List<string> NovelDisplayOrderIds { get; set; } = [];
+    public Dictionary<string, string> LastEpisodeIdByNovel { get; set; } = [];
+    public Dictionary<string, string> LastEpisodeIdByChapter { get; set; } = [];
+    public string? LastStandaloneEpisodeId { get; set; }
     public string? SelectedNodeKey { get; set; }
 }
 

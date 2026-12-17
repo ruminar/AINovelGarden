@@ -310,6 +310,112 @@ public sealed class ChapterStructureAndReorderingTests : IDisposable
         Assert.Equal("第1話（無題）", vm.ExplorerTreeRoots[0].Children.First(c => c.Chapter?.Id == ch1.Id).Children.Single().DisplayTitle);
     }
 
+    [Fact]
+    public void NovelDragReorder_PersistsOrder_TreeClickReturnsFromBible_AndRestoresLastWorkedStoryWithAutoExpand()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+
+        var chA1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" };
+        var chA2 = new NovelChapter { Order = 1, ChapterNumber = 2, Title = "第二章" };
+        var novelA = new NovelProject { Title = "作品A", Chapters = [chA1, chA2] };
+        repo.SaveNovel(novelA, []);
+        var epA1 = new NovelEpisode { NovelId = novelA.Id, ChapterId = chA1.Id, EpisodeNumber = 1, SortOrder = 0, Title = "A1-1", BodyText = "　A1-1" };
+        var epA2 = new NovelEpisode { NovelId = novelA.Id, ChapterId = chA1.Id, EpisodeNumber = 2, SortOrder = 1, Title = "A1-2", BodyText = "　A1-2" };
+        var epA3 = new NovelEpisode { NovelId = novelA.Id, ChapterId = chA2.Id, EpisodeNumber = 3, SortOrder = 0, Title = "A2-1", BodyText = "　A2-1" };
+        var epA4 = new NovelEpisode { NovelId = novelA.Id, ChapterId = chA2.Id, EpisodeNumber = 4, SortOrder = 1, Title = "A2-2", BodyText = "　A2-2" };
+        foreach (var ep in new[] { epA1, epA2, epA3, epA4 }) repo.SaveEpisode(novelA, ep);
+
+        var chB1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" };
+        var novelB = new NovelProject { Title = "作品B", Chapters = [chB1] };
+        repo.SaveNovel(novelB, []);
+        var epB1 = new NovelEpisode { NovelId = novelB.Id, ChapterId = chB1.Id, EpisodeNumber = 1, SortOrder = 0, Title = "B1", BodyText = "　B1" };
+        repo.SaveEpisode(novelB, epB1);
+
+        var chC1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" };
+        var novelC = new NovelProject { Title = "作品C", Chapters = [chC1] };
+        repo.SaveNovel(novelC, []);
+        var epC1 = new NovelEpisode { NovelId = novelC.Id, ChapterId = chC1.Id, EpisodeNumber = 1, SortOrder = 0, Title = "C1", BodyText = "　C1" };
+        repo.SaveEpisode(novelC, epC1);
+
+        var vm = new MainViewModel(paths);
+
+        // 1. Drag Novel C before Novel A -> custom novel display order persists across reload!
+        var novelANode = vm.ExplorerTreeRoots.First(r => r.Novel?.Id == novelA.Id);
+        var novelCNode = vm.ExplorerTreeRoots.First(r => r.Novel?.Id == novelC.Id);
+        Assert.True(vm.CanDropTreeNode(novelCNode, novelANode, ExplorerDropPosition.InsertBefore));
+        vm.DropTreeNode(novelCNode, novelANode, ExplorerDropPosition.InsertBefore);
+
+        var expectedNovelIds = vm.ExplorerTreeRoots
+            .Where(r => r.Kind == ExplorerNodeKind.Novel)
+            .Select(r => r.Novel!.Id)
+            .ToArray();
+        Assert.True(Array.IndexOf(expectedNovelIds, novelC.Id) < Array.IndexOf(expectedNovelIds, novelA.Id));
+
+        // 2. Work on epA4 (in Ch2), then epA2 (in Ch1), then switch to Novel B
+        var epA4Node = vm.ExplorerTreeRoots.First(r => r.Novel?.Id == novelA.Id)
+            .Children.First(c => c.Chapter?.Id == chA2.Id)
+            .Children.First(e => e.Episode?.Id == epA4.Id);
+        vm.ActivateTreeNode(epA4Node);
+        Assert.Equal(epA4.Id, vm.SelectedEpisode?.Id);
+
+        var epA2Node = vm.ExplorerTreeRoots.First(r => r.Novel?.Id == novelA.Id)
+            .Children.First(c => c.Chapter?.Id == chA1.Id)
+            .Children.First(e => e.Episode?.Id == epA2.Id);
+        vm.ActivateTreeNode(epA2Node);
+        Assert.Equal(epA2.Id, vm.SelectedEpisode?.Id);
+
+        var novelBNode = vm.ExplorerTreeRoots.First(r => r.Novel?.Id == novelB.Id);
+        vm.ActivateTreeNode(novelBNode);
+        Assert.Equal(epB1.Id, vm.SelectedEpisode?.Id);
+
+        // 3. Switch to Story Bible, collapse Novel A and its chapters, then click Novel A ->
+        //    - Returns ActiveTab to "Writing"
+        //    - Restores epA2 (last worked in Novel A, NOT epA1!)
+        //    - Expands Novel A and Ch1 so epA2 is visible!
+        vm.ActiveTab = "Bible";
+        Assert.True(vm.IsBibleActive);
+
+        novelANode = vm.ExplorerTreeRoots.First(r => r.Novel?.Id == novelA.Id);
+        var chA1Node = novelANode.Children.First(c => c.Chapter?.Id == chA1.Id);
+        var chA2Node = novelANode.Children.First(c => c.Chapter?.Id == chA2.Id);
+        chA1Node.IsExpanded = false;
+        chA2Node.IsExpanded = false;
+        novelANode.IsExpanded = false;
+
+        vm.ActivateTreeNode(novelANode);
+        Assert.Equal("Writing", vm.ActiveTab);
+        Assert.Equal(epA2.Id, vm.SelectedEpisode?.Id);
+        Assert.True(novelANode.IsExpanded);
+        Assert.True(chA1Node.IsExpanded);
+
+        // 4. Click collapsed Ch2 -> restores epA4 (last worked in Ch2, NOT epA3!) and expands Ch2!
+        vm.ActiveTab = "Bible";
+        chA2Node.IsExpanded = false;
+        vm.ActivateTreeNode(chA2Node);
+        Assert.Equal("Writing", vm.ActiveTab);
+        Assert.Equal(epA4.Id, vm.SelectedEpisode?.Id);
+        Assert.True(chA2Node.IsExpanded);
+
+        // 5. Persist & reload -> custom novel display order & last-worked story memory both survive restart!
+        vm.SyncTreeStateToSettings();
+        repo.SaveSettings(vm.Settings);
+
+        var vmReloaded = new MainViewModel(paths);
+        var reloadedNovelIds = vmReloaded.ExplorerTreeRoots
+            .Where(r => r.Kind == ExplorerNodeKind.Novel)
+            .Select(r => r.Novel!.Id)
+            .ToArray();
+        Assert.Equal(expectedNovelIds, reloadedNovelIds);
+
+        var reloadedNovelANode = vmReloaded.ExplorerTreeRoots.First(r => r.Novel?.Id == novelA.Id);
+        var reloadedChA1Node = reloadedNovelANode.Children.First(c => c.Chapter?.Id == chA1.Id);
+        reloadedChA1Node.IsExpanded = false;
+        vmReloaded.ActivateTreeNode(reloadedChA1Node);
+        Assert.Equal(epA2.Id, vmReloaded.SelectedEpisode?.Id);
+        Assert.True(reloadedChA1Node.IsExpanded);
+    }
+
     private sealed class CapturingAiService : INovelAiService
     {
         public List<string>? LastContinuePreviousIds { get; private set; }

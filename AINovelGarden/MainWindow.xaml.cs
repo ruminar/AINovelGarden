@@ -19,6 +19,8 @@ public partial class MainWindow : Window
     private ExplorerTreeNodeViewModel? _contextMenuTargetNode;
     private Point _dragStartPoint;
     private ExplorerTreeNodeViewModel? _dragCandidateNode;
+    private ExplorerTreeNodeViewModel? _leftMouseDownNode;
+    private bool _didDragMove;
     private ExplorerTreeNodeViewModel? _activeDropTargetNode;
     private ExplorerDropPosition _activeDropPosition = ExplorerDropPosition.None;
 
@@ -285,16 +287,54 @@ public partial class MainWindow : Window
     private void ExplorerTreeView_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         _dragCandidateNode = null;
+        _leftMouseDownNode = null;
+        _didDragMove = false;
         if (FindAncestor<ToggleButton>(e.OriginalSource as DependencyObject) is not null)
         {
             return;
         }
 
         var item = FindAncestor<TreeViewItem>(e.OriginalSource as DependencyObject);
-        if (item?.DataContext is ExplorerTreeNodeViewModel { Kind: ExplorerNodeKind.Chapter or ExplorerNodeKind.Episode } node)
+        if (item?.DataContext is ExplorerTreeNodeViewModel node)
         {
-            _dragStartPoint = e.GetPosition(ExplorerTreeView);
-            _dragCandidateNode = node;
+            _leftMouseDownNode = node;
+            if (node.Kind is ExplorerNodeKind.Novel or ExplorerNodeKind.Chapter or ExplorerNodeKind.Episode)
+            {
+                _dragStartPoint = e.GetPosition(ExplorerTreeView);
+                _dragCandidateNode = node;
+            }
+        }
+    }
+
+    private void ExplorerTreeView_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        var clickedNode = _leftMouseDownNode;
+        var wasDrag = _didDragMove;
+        _leftMouseDownNode = null;
+        _dragCandidateNode = null;
+        _didDragMove = false;
+
+        if (wasDrag || clickedNode is null)
+        {
+            return;
+        }
+
+        if (FindAncestor<ToggleButton>(e.OriginalSource as DependencyObject) is not null)
+        {
+            return;
+        }
+
+        // Handle clicks on an already-selected node (where SelectedItemChanged does not re-fire):
+        // - Return from Story Bible to Writing Studio
+        // - Expand collapsed Novel/Chapter to reveal the last-worked story
+        if (_viewModel.IsBibleActive)
+        {
+            _viewModel.ActiveTab = "Writing";
+        }
+
+        if (clickedNode.Kind is ExplorerNodeKind.Novel or ExplorerNodeKind.Chapter or ExplorerNodeKind.UncategorizedGroup or ExplorerNodeKind.StandaloneRoot)
+        {
+            _viewModel.ActivateTreeNode(clickedNode);
         }
     }
 
@@ -316,6 +356,7 @@ public partial class MainWindow : Window
 
         var sourceNode = _dragCandidateNode;
         _dragCandidateNode = null;
+        _didDragMove = true;
         try
         {
             var data = new DataObject(typeof(ExplorerTreeNodeViewModel), sourceNode);

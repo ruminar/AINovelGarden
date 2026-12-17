@@ -329,6 +329,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 _isCurrentEpisodeDirty = false;
                 LoadSelectedEpisodeIntoEditor();
+                RecordLastWorkedEpisode(value?.Model);
                 UpdateEditingCurrentTreeNode();
                 OnPropertyChanged(nameof(HasSelectedEpisode));
                 OnPropertyChanged(nameof(IsSelectedEpisodeStandalone));
@@ -805,7 +806,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             ct.ThrowIfCancellationRequested();
             var assets = Repository.LoadReferenceAssets();
-            var novels = Repository.LoadAllNovels(readOnly: _readOnlyProbe);
+            var novels = SortNovelsBySavedDisplayOrder(Repository.LoadAllNovels(readOnly: _readOnlyProbe));
             var standalone = Repository.LoadStandaloneEpisodes(readOnly: _readOnlyProbe, loadBodies: false);
             var episodesByNovel = new Dictionary<string, List<NovelEpisode>>(StringComparer.Ordinal);
 
@@ -946,7 +947,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
 
             Novels.Clear();
-            var loadedNovels = Repository.LoadAllNovels(readOnly: readOnlyProbe);
+            var loadedNovels = SortNovelsBySavedDisplayOrder(Repository.LoadAllNovels(readOnly: readOnlyProbe));
             var standalone = Repository.LoadStandaloneEpisodes(readOnly: readOnlyProbe, loadBodies: false);
 
             _episodesByNovelId.Clear();
@@ -1065,7 +1066,8 @@ public sealed partial class MainViewModel : ObservableObject
         _suppressAutoSave = true;
         try
         {
-            if (_pendingEpisodeToSelectOnNovelSwitch is { } preferred)
+            var preferred = _pendingEpisodeToSelectOnNovelSwitch ?? ResolveLastWorkedEpisodeForNovel(novel);
+            if (preferred is not null)
             {
                 SelectedEpisode = CurrentEpisodes.FirstOrDefault(e => ReferenceEquals(e.Model, preferred) || e.Id == preferred.Id)
                     ?? CurrentEpisodes.FirstOrDefault();
