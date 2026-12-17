@@ -157,18 +157,23 @@
 
                                 <!-- Draft from Outline -->
                                 <TextBlock Text="{infra:Loc Writing.AiWrite.DraftTitle}" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" TextWrapping="Wrap" />
-                                <TextBox Text="{Binding EpisodeOutlineMemo, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox x:Name="DraftOutlineTextBox"
+                                         Text="{Binding EpisodeOutlineMemo, UpdateSourceTrigger=PropertyChanged}"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
                                          VerticalContentAlignment="Top"
                                          VerticalScrollBarVisibility="Auto"
                                          Height="115"
                                          Margin="0,0,0,8"
+                                         PreviewKeyDown="DraftInput_PreviewKeyDown"
                                          ToolTip="{infra:Loc Writing.AiWrite.DraftTooltip}" />
                                 <DockPanel Margin="0,0,0,14">
                                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
                                         <TextBlock Text="{infra:Loc Writing.AiWrite.TargetLengthLabel}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                        <TextBox Text="{Binding EpisodeTargetWordCount, UpdateSourceTrigger=PropertyChanged}" Width="70" />
+                                        <TextBox x:Name="DraftTargetWordCountTextBox"
+                                                 Text="{Binding EpisodeTargetWordCount, UpdateSourceTrigger=PropertyChanged}"
+                                                 Width="70"
+                                                 PreviewKeyDown="DraftInput_PreviewKeyDown" />
                                     </StackPanel>
                                     <Button DockPanel.Dock="Right" Content="{infra:Loc Writing.AiWrite.DraftButton}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding DraftEpisodeCommand}" />
                                 </DockPanel>
@@ -177,18 +182,23 @@
 
                                 <!-- Continue Writing -->
                                 <TextBlock Text="{infra:Loc Writing.AiWrite.ContinueTitle}" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" TextWrapping="Wrap" />
-                                <TextBox Text="{Binding ContinuationGuidance, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox x:Name="ContinueGuidanceTextBox"
+                                         Text="{Binding ContinuationGuidance, UpdateSourceTrigger=PropertyChanged}"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
                                          VerticalContentAlignment="Top"
                                          VerticalScrollBarVisibility="Auto"
                                          Height="64"
                                          Margin="0,0,0,8"
+                                         PreviewKeyDown="ContinueInput_PreviewKeyDown"
                                          ToolTip="{infra:Loc Writing.AiWrite.ContinueTooltip}" />
                                 <DockPanel Margin="0,0,0,14">
                                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
                                         <TextBlock Text="{infra:Loc Writing.AiWrite.AddLengthLabel}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                        <TextBox Text="{Binding ContinueAdditionalWordCount, UpdateSourceTrigger=PropertyChanged}" Width="70" />
+                                        <TextBox x:Name="ContinueAdditionalWordCountTextBox"
+                                                 Text="{Binding ContinueAdditionalWordCount, UpdateSourceTrigger=PropertyChanged}"
+                                                 Width="70"
+                                                 PreviewKeyDown="ContinueInput_PreviewKeyDown" />
                                     </StackPanel>
                                     <Button DockPanel.Dock="Right" Content="{infra:Loc Writing.AiWrite.ContinueButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ContinueEpisodeCommand}" />
                                 </DockPanel>
@@ -197,13 +207,15 @@
 
                                 <!-- Partial / Full Revision -->
                                 <TextBlock Text="{infra:Loc Writing.AiWrite.ReviseTitle}" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" TextWrapping="Wrap" />
-                                <TextBox Text="{Binding RevisionInstruction, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox x:Name="RevisionInstructionTextBox"
+                                         Text="{Binding RevisionInstruction, UpdateSourceTrigger=PropertyChanged}"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
                                          VerticalContentAlignment="Top"
                                          VerticalScrollBarVisibility="Auto"
                                          Height="72"
                                          Margin="0,0,0,8"
+                                         PreviewKeyDown="RevisionInput_PreviewKeyDown"
                                          ToolTip="{infra:Loc Writing.AiWrite.ReviseTooltip}" />
                                 <UniformGrid Columns="2" Margin="0,0,0,14">
                                     <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReviseSelectedExcerptCommand}" Margin="0,0,4,0">

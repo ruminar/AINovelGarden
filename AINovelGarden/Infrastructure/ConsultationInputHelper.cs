@@ -13,7 +13,8 @@ public static class ConsultationInputHelper
         ModifierKeys modifiers,
         bool isImeComposing,
         bool isSendingOrBusy,
-        string? inputText)
+        string? inputText,
+        bool allowEmptyInput = false)
     {
         if (isImeComposing || isSendingOrBusy)
         {
@@ -35,7 +36,19 @@ public static class ConsultationInputHelper
             return false;
         }
 
-        return !string.IsNullOrWhiteSpace(inputText);
+        return allowEmptyInput || !string.IsNullOrWhiteSpace(inputText);
+    }
+
+    public static ICommand ResolveRevisionCommand(
+        bool hasEditorSelection,
+        ICommand reviseSelectedCommand,
+        ICommand reviseWholeCommand)
+    {
+        if (hasEditorSelection && reviseSelectedCommand.CanExecute(null))
+        {
+            return reviseSelectedCommand;
+        }
+        return reviseWholeCommand;
     }
 
     public static double ComputeZoomStep(int wheelDelta, double step = 1.0)

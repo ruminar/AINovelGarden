@@ -146,6 +146,25 @@ public sealed class UxImprovementsTests : IDisposable
     }
 
     [Fact]
+    public void ConsultationInputHelper_SupportsEmptyContinueAndRevisionCommandSelection()
+    {
+        // Continuation panel allows Ctrl+Enter even with empty guidance (while still blocking IME / busy / standalone Enter)
+        Assert.True(ConsultationInputHelper.ShouldSendOnPreviewKeyDown(Key.Return, ModifierKeys.Control, false, false, "", allowEmptyInput: true));
+        Assert.False(ConsultationInputHelper.ShouldSendOnPreviewKeyDown(Key.Return, ModifierKeys.None, false, false, "", allowEmptyInput: true));
+        Assert.False(ConsultationInputHelper.ShouldSendOnPreviewKeyDown(Key.Return, ModifierKeys.Control, true, false, "", allowEmptyInput: true));
+        Assert.False(ConsultationInputHelper.ShouldSendOnPreviewKeyDown(Key.Return, ModifierKeys.Control, false, true, "", allowEmptyInput: true));
+
+        // Revision panel chooses selected-excerpt command when editor selection exists, otherwise whole-episode command
+        var selectedCmd = new RelayCommand(() => { }, () => true);
+        var wholeCmd = new RelayCommand(() => { }, () => true);
+        Assert.Same(selectedCmd, ConsultationInputHelper.ResolveRevisionCommand(true, selectedCmd, wholeCmd));
+        Assert.Same(wholeCmd, ConsultationInputHelper.ResolveRevisionCommand(false, selectedCmd, wholeCmd));
+
+        var disabledSelectedCmd = new RelayCommand(() => { }, () => false);
+        Assert.Same(wholeCmd, ConsultationInputHelper.ResolveRevisionCommand(true, disabledSelectedCmd, wholeCmd));
+    }
+
+    [Fact]
     public async Task MainViewModel_PreventsDuplicateConsultationSendsWhileWaitingForAi()
     {
         var paths = new PortablePathService(_root);
