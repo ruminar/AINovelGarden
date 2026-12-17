@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AINovelGarden.Services;
 
 namespace AINovelGarden.Models;
 
@@ -75,11 +76,11 @@ public sealed class IllustrationSlot
     [JsonIgnore]
     public string StatusDisplayName => Status switch
     {
-        IllustrationStatus.Proposed => "提案中（未承認）",
-        IllustrationStatus.Approved => "承認済み（生成可）",
-        IllustrationStatus.Generating => "生成中...",
-        IllustrationStatus.Generated => "生成済み",
-        IllustrationStatus.Error => "エラー",
-        _ => "未定"
+        IllustrationStatus.Proposed => LocalizationService.Instance.Get("Enum.IllustrationStatus.Proposed"),
+        IllustrationStatus.Approved => LocalizationService.Instance.Get("Enum.IllustrationStatus.Approved"),
+        IllustrationStatus.Generating => LocalizationService.Instance.Get("Enum.IllustrationStatus.Generating"),
+        IllustrationStatus.Generated => LocalizationService.Instance.Get("Enum.IllustrationStatus.Generated"),
+        IllustrationStatus.Error => LocalizationService.Instance.Get("Enum.IllustrationStatus.Error"),
+        _ => LocalizationService.Instance.Get("Enum.IllustrationStatus.Unknown")
     };
 }

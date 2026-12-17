@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using AINovelGarden.Infrastructure;
 using AINovelGarden.Models;
+using AINovelGarden.Services;
 
 namespace AINovelGarden.ViewModels;
 
@@ -133,17 +134,17 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
 
     public string DisplayTitle => Kind switch
     {
-        ExplorerNodeKind.Novel => Novel?.DisplayTitle ?? "(無題の作品)",
+        ExplorerNodeKind.Novel => Novel?.DisplayTitle ?? LocalizationService.Instance.Get("Common.UntitledNovel"),
         ExplorerNodeKind.Chapter => FormatChapterNodeTitle(Chapter),
-        ExplorerNodeKind.UncategorizedGroup => "未分類（章なし）",
-        ExplorerNodeKind.StandaloneRoot => "未所属の話",
+        ExplorerNodeKind.UncategorizedGroup => LocalizationService.Instance.Get("Common.UncategorizedNoChapter"),
+        ExplorerNodeKind.StandaloneRoot => LocalizationService.Instance.Get("Common.StandaloneStories"),
         ExplorerNodeKind.Episode => FormatEpisodeNodeTitle(Episode),
         _ => string.Empty
     };
 
     private static string FormatChapterNodeTitle(ChapterItemViewModel? chapter)
     {
-        if (chapter is null) return "章";
+        if (chapter is null) return LocalizationService.Instance.Get("Common.Chapter");
         var rawTitle = chapter.Title?.Trim() ?? string.Empty;
         if (string.IsNullOrEmpty(rawTitle) ||
             string.Equals(rawTitle, chapter.ChapterLabel, StringComparison.Ordinal))
@@ -155,7 +156,7 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
 
     private static string FormatEpisodeNodeTitle(EpisodeItemViewModel? episode)
     {
-        if (episode is null) return "(無題)";
+        if (episode is null) return LocalizationService.Instance.Get("Common.Untitled");
         if (episode.Model.IsStandalone) return episode.DisplayTitle;
         var rawTitle = episode.Model.Title?.Trim() ?? string.Empty;
         if (string.IsNullOrEmpty(rawTitle))
@@ -171,10 +172,10 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
 
     public string BadgeText => Kind switch
     {
-        ExplorerNodeKind.Novel => $"{CountEpisodesRecursive()}話",
-        ExplorerNodeKind.Chapter => $"{Children.Count}話",
-        ExplorerNodeKind.UncategorizedGroup => $"{Children.Count}話",
-        ExplorerNodeKind.StandaloneRoot => $"{Children.Count}話",
+        ExplorerNodeKind.Novel => LocalizationService.Instance.Format("Common.StoriesCount", CountEpisodesRecursive()),
+        ExplorerNodeKind.Chapter => LocalizationService.Instance.Format("Common.StoriesCount", Children.Count),
+        ExplorerNodeKind.UncategorizedGroup => LocalizationService.Instance.Format("Common.StoriesCount", Children.Count),
+        ExplorerNodeKind.StandaloneRoot => LocalizationService.Instance.Format("Common.StoriesCount", Children.Count),
         ExplorerNodeKind.Episode => Episode?.WordCountText ?? string.Empty,
         _ => string.Empty
     };
@@ -200,13 +201,13 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
 
     public string ToolTipText => Kind switch
     {
-        ExplorerNodeKind.Novel => $"{DisplayTitle}（右クリックで操作）",
-        ExplorerNodeKind.Chapter when Chapter is not null => $"{DisplayTitle}（ドラッグで並べ替え・右クリックで管理）",
-        ExplorerNodeKind.Chapter => $"{DisplayTitle}（右クリックで話の追加・管理）",
-        ExplorerNodeKind.UncategorizedGroup => "作品には所属するが、どの章にも所属していない話",
-        ExplorerNodeKind.StandaloneRoot => "どの作品にも所属しない独立した話（執筆・AI・挿絵・プレビュー・出力に対応）",
+        ExplorerNodeKind.Novel => LocalizationService.Instance.Format("Explorer.Tooltip.Novel", DisplayTitle),
+        ExplorerNodeKind.Chapter when Chapter is not null => LocalizationService.Instance.Format("Explorer.Tooltip.Chapter", DisplayTitle),
+        ExplorerNodeKind.Chapter => LocalizationService.Instance.Format("Explorer.Tooltip.ChapterFallback", DisplayTitle),
+        ExplorerNodeKind.UncategorizedGroup => LocalizationService.Instance.Get("Explorer.Tooltip.Uncategorized"),
+        ExplorerNodeKind.StandaloneRoot => LocalizationService.Instance.Get("Explorer.Tooltip.StandaloneRoot"),
         ExplorerNodeKind.Episode when Episode is not null =>
-            $"{DisplayTitle}\n{Episode.StatusDisplayName} / {Episode.WordCountText}\n右クリックで所属変更・解除・複製・削除",
+            LocalizationService.Instance.Format("Explorer.Tooltip.Episode", DisplayTitle, Episode.StatusDisplayName, Episode.WordCountText),
         _ => DisplayTitle
     };
 
@@ -271,9 +272,13 @@ public sealed class NovelVisibilityItemViewModel : ObservableObject
 
     public string NovelId => Novel.Id;
     public string DisplayTitle => Novel.DisplayTitle;
-    public string Genre => string.IsNullOrWhiteSpace(Novel.Genre) ? "ジャンル未設定" : Novel.Genre;
+    public string Genre => string.IsNullOrWhiteSpace(Novel.Genre)
+        ? LocalizationService.Instance.Get("Dialog.Visibility.GenreUnset")
+        : Novel.Genre;
     public string UpdatedAtText => Novel.UpdatedAt.ToString("yyyy/MM/dd HH:mm");
-    public string EpisodeCountText => IsEpisodeCountKnown ? $"{EpisodeCount}話" : "非表示（未読込）";
+    public string EpisodeCountText => IsEpisodeCountKnown
+        ? LocalizationService.Instance.Format("Common.StoriesCount", EpisodeCount)
+        : LocalizationService.Instance.Get("Dialog.Visibility.HiddenUnloaded");
 
     public bool IsVisible
     {

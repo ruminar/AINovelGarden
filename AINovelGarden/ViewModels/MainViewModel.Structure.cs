@@ -70,7 +70,7 @@ public sealed partial class MainViewModel
         switch (node.Kind)
         {
             case ExplorerNodeKind.Novel when node.Novel is not null:
-                var novelName = ShowRenameDialogHandler("作品名を変更", node.Novel.Model.Title);
+                var novelName = ShowRenameDialogHandler(LocalizationService.Instance.Get("Dialog.Rename.NovelTitle"), node.Novel.Model.Title);
                 if (novelName is not null)
                 {
                     RenameNovel(node.Novel, novelName);
@@ -78,7 +78,7 @@ public sealed partial class MainViewModel
                 break;
 
             case ExplorerNodeKind.Chapter when node.Novel is not null && node.Chapter is not null:
-                var chapterName = ShowRenameDialogHandler("章の名称変更", node.Chapter.Model.Title);
+                var chapterName = ShowRenameDialogHandler(LocalizationService.Instance.Get("Dialog.Rename.ChapterTitle"), node.Chapter.Model.Title);
                 if (chapterName is not null)
                 {
                     RenameChapter(node.Novel, node.Chapter, chapterName);
@@ -86,7 +86,7 @@ public sealed partial class MainViewModel
                 break;
 
             case ExplorerNodeKind.Episode when node.Episode is not null:
-                var epName = ShowRenameDialogHandler("話の名称変更", node.Episode.Model.Title);
+                var epName = ShowRenameDialogHandler(LocalizationService.Instance.Get("Dialog.Rename.StoryTitle"), node.Episode.Model.Title);
                 if (epName is not null)
                 {
                     RenameEpisode(node.Episode, epName);
@@ -114,8 +114,8 @@ public sealed partial class MainViewModel
         }
 
         StatusMessage = string.IsNullOrEmpty(trimmed)
-            ? "作品名を未設定にしました。"
-            : $"作品名を「{trimmed}」へ変更しました。";
+            ? LocalizationService.Instance.Get("Status.NovelNameCleared")
+            : LocalizationService.Instance.Format("Status.NovelRenamed", trimmed);
     }
 
     public void RenameChapter(NovelItemViewModel novelVm, ChapterItemViewModel chapterVm, string? newTitle)
@@ -148,8 +148,8 @@ public sealed partial class MainViewModel
             chNode.NotifyDisplayChanged();
         }
         StatusMessage = string.IsNullOrEmpty(trimmed)
-            ? $"章名を未設定にしました（{chapterVm.ChapterLabel}）。"
-            : $"章の名称を「{trimmed}」へ変更しました。";
+            ? LocalizationService.Instance.Format("Status.ChapterNameCleared", chapterVm.ChapterLabel)
+            : LocalizationService.Instance.Format("Status.ChapterRenamed", trimmed);
     }
 
     public void RenameEpisode(EpisodeItemViewModel epVm, string? newTitle)
@@ -171,8 +171,8 @@ public sealed partial class MainViewModel
         }
 
         StatusMessage = string.IsNullOrEmpty(trimmed)
-            ? "話の名称を未設定にしました。"
-            : $"話の名称を「{trimmed}」へ変更しました。";
+            ? LocalizationService.Instance.Get("Status.StoryNameCleared")
+            : LocalizationService.Instance.Format("Status.StoryRenamed", trimmed);
     }
 
     // --- Renumber & Restore-by-Number Operations (never alters IDs, body.txt, or illustrations) ---
@@ -216,7 +216,7 @@ public sealed partial class MainViewModel
             RebuildExplorerTree();
         }
 
-        StatusMessage = $"作品「{novelVm.DisplayTitle}」の章番号を現在の並び順で 1〜{ordered.Count} に振り直しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.ChaptersRenumbered", novelVm.DisplayTitle, ordered.Count);
     }
 
     private static bool IsBareChapterNumberTitle(string? title)
@@ -241,7 +241,7 @@ public sealed partial class MainViewModel
             .ToList();
 
         ApplyChapterOrder(novelVm, restored);
-        StatusMessage = $"作品「{novelVm.DisplayTitle}」の章を現在の章番号順に戻しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.ChaptersRestored", novelVm.DisplayTitle);
     }
 
     public void RenumberEpisodesInNovel(NovelItemViewModel novelVm)
@@ -260,9 +260,11 @@ public sealed partial class MainViewModel
                 ep.EpisodeNumber = newNum;
                 epChanged = true;
             }
-            if (string.Equals(ep.Title?.Trim(), $"第{oldNum}話", StringComparison.Ordinal) && oldNum != newNum)
+            var oldAutoLabel = LocalizationService.Instance.Format("Common.EpisodeNumberLabel", oldNum);
+            if ((string.Equals(ep.Title?.Trim(), $"第{oldNum}話", StringComparison.Ordinal) ||
+                 string.Equals(ep.Title?.Trim(), oldAutoLabel, StringComparison.Ordinal)) && oldNum != newNum)
             {
-                ep.Title = $"第{newNum}話";
+                ep.Title = LocalizationService.Instance.Format("Common.EpisodeNumberLabel", newNum);
                 epChanged = true;
             }
             if (epChanged)
@@ -280,7 +282,7 @@ public sealed partial class MainViewModel
 
         SyncSelectedNovelEpisodesAfterOrderOrNumberChange(novelVm);
         RebuildExplorerTree();
-        StatusMessage = $"作品「{novelVm.DisplayTitle}」の全話番号を現在の並び順で 1〜{ordered.Count} に振り直しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.StoriesRenumberedInNovel", novelVm.DisplayTitle, ordered.Count);
     }
 
     public void RestoreEpisodesByNumberOrderInNovel(NovelItemViewModel novelVm)
@@ -318,7 +320,7 @@ public sealed partial class MainViewModel
 
         SyncSelectedNovelEpisodesAfterOrderOrNumberChange(novelVm);
         RebuildExplorerTree();
-        StatusMessage = $"作品「{novelVm.DisplayTitle}」の話を現在の話番号順に戻しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.StoriesRestoredInNovel", novelVm.DisplayTitle);
     }
 
     public void RenumberEpisodesInChapter(NovelItemViewModel novelVm, string chapterId)
@@ -340,9 +342,11 @@ public sealed partial class MainViewModel
                 ep.EpisodeNumber = newNum;
                 epChanged = true;
             }
-            if (string.Equals(ep.Title?.Trim(), $"第{oldNum}話", StringComparison.Ordinal) && oldNum != newNum)
+            var oldAutoLabel = LocalizationService.Instance.Format("Common.EpisodeNumberLabel", oldNum);
+            if ((string.Equals(ep.Title?.Trim(), $"第{oldNum}話", StringComparison.Ordinal) ||
+                 string.Equals(ep.Title?.Trim(), oldAutoLabel, StringComparison.Ordinal)) && oldNum != newNum)
             {
-                ep.Title = $"第{newNum}話";
+                ep.Title = LocalizationService.Instance.Format("Common.EpisodeNumberLabel", newNum);
                 epChanged = true;
             }
             if (epChanged)
@@ -361,8 +365,8 @@ public sealed partial class MainViewModel
 
         SyncSelectedNovelEpisodesAfterOrderOrNumberChange(novelVm);
         RebuildExplorerTree();
-        var chTitle = novel.Chapters.FirstOrDefault(c => c.Id == chapterId)?.DisplayTitle ?? "章";
-        StatusMessage = $"「{chTitle}」内の話番号を現在の並び順で 1〜{chapterEpisodes.Count} に振り直しました。";
+        var chTitle = novel.Chapters.FirstOrDefault(c => c.Id == chapterId)?.DisplayTitle ?? LocalizationService.Instance.Get("Common.Chapter");
+        StatusMessage = LocalizationService.Instance.Format("Status.StoriesRenumberedInChapter", chTitle, chapterEpisodes.Count);
     }
 
     public void RestoreEpisodesByNumberOrderInChapter(NovelItemViewModel novelVm, string chapterId)
@@ -389,8 +393,8 @@ public sealed partial class MainViewModel
 
         SyncSelectedNovelEpisodesAfterOrderOrNumberChange(novelVm);
         RebuildExplorerTree();
-        var chTitle = novel.Chapters.FirstOrDefault(c => c.Id == chapterId)?.DisplayTitle ?? "章";
-        StatusMessage = $"「{chTitle}」内の話を現在の話番号順に戻しました。";
+        var chTitle = novel.Chapters.FirstOrDefault(c => c.Id == chapterId)?.DisplayTitle ?? LocalizationService.Instance.Get("Common.Chapter");
+        StatusMessage = LocalizationService.Instance.Format("Status.StoriesRestoredInChapter", chTitle);
     }
 
     // --- Drag & Drop Reordering (independent from ChapterNumber / EpisodeNumber) ---
@@ -524,7 +528,7 @@ public sealed partial class MainViewModel
         SyncTreeStateToSettings();
         PersistAppearanceSettings();
         RebuildExplorerTree();
-        StatusMessage = $"作品「{sourceVm.DisplayTitle}」の表示順を変更しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.NovelReordered", sourceVm.DisplayTitle);
     }
 
     public void ReorderChapterByDrop(NovelItemViewModel novelVm, string sourceChapterId, string targetChapterId, bool insertAfter)
@@ -547,7 +551,7 @@ public sealed partial class MainViewModel
         }
 
         ApplyChapterOrder(novelVm, ordered);
-        StatusMessage = $"章「{sourceCh.DisplayTitle}」の並び順を変更しました（章番号は維持されています）。";
+        StatusMessage = LocalizationService.Instance.Format("Status.ChapterReordered", sourceCh.DisplayTitle);
     }
 
     public void ReorderOrMoveEpisodeByDrop(
@@ -624,7 +628,7 @@ public sealed partial class MainViewModel
         }
 
         RebuildExplorerTree();
-        StatusMessage = $"話「{episode.DisplayTitle}」の並び順を変更しました（話番号は維持されています）。";
+        StatusMessage = LocalizationService.Instance.Format("Status.StoryReordered", episode.DisplayTitle);
     }
 
     private void ApplyChapterOrder(NovelItemViewModel novelVm, List<NovelChapter> orderedChapters)

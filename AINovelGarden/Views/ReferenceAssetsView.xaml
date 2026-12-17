@@ -10,16 +10,19 @@
 
         <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="14,10" Margin="0,0,0,10">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="🖼 参考画像・キャラクターシートライブラリ" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0" />
-                    <ComboBox ItemsSource="{Binding AssetScopeFilters}"
-                              SelectedItem="{Binding SelectedAssetScopeFilter, Mode=TwoWay}"
-                              Width="165" />
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="＋ 参考画像を登録（複数選択可）" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ImportReferenceAssetsCommand}" Margin="0,0,8,0" />
-                    <Button Content="💾 変更を保存" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SaveReferenceAssetsCommand}" />
-                </StackPanel>
+                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <Button Content="{infra:Loc Assets.ImportButton}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ImportReferenceAssetsCommand}" Margin="0,0,8,4" />
+                    <Button Content="{infra:Loc Assets.SaveButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SaveReferenceAssetsCommand}" Margin="0,0,0,4" />
+                </WrapPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="{infra:Loc Assets.Header}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,4" />
+                    <ComboBox ItemsSource="{Binding AssetScopeFilterOptions}"
+                              DisplayMemberPath="DisplayName"
+                              SelectedValuePath="Kind"
+                              SelectedValue="{Binding SelectedAssetScopeFilter, Mode=TwoWay}"
+                              MinWidth="165"
+                              Margin="0,0,0,4" />
+                </WrapPanel>
             </DockPanel>
         </Border>
 
@@ -66,7 +69,7 @@
                 <Grid>
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                                 Visibility="{Binding HasSelectedReferenceAsset, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}">
-                        <TextBlock Text="画像を選択するか、新規登録してください。" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{infra:Loc Assets.EmptyState}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
                     </StackPanel>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto"
@@ -76,44 +79,46 @@
                                 <Image Source="{Binding AbsoluteImagePath, Converter={StaticResource FilePathToImage}}" Stretch="Uniform" />
                             </Border>
 
-                            <TextBlock Text="画像名（例: 主人公アルト 立ち絵）" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{infra:Loc Assets.NameLabel}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
                             <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
 
-                            <TextBlock Text="カテゴリ" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox ItemsSource="{Binding DataContext.AssetCategories, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                      SelectedItem="{Binding Category, Mode=TwoWay}"
+                            <TextBlock Text="{infra:Loc Assets.CategoryLabel}" Style="{StaticResource FieldLabelStyle}" />
+                            <ComboBox ItemsSource="{Binding DataContext.AssetCategoryOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                      DisplayMemberPath="DisplayName"
+                                      SelectedValuePath="Value"
+                                      SelectedValue="{Binding Category, Mode=TwoWay}"
                                       Margin="0,0,0,10" />
 
-                            <TextBlock Text="所属作品（作品ごとに管理 / 全作品共通）" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{infra:Loc Assets.NovelScopeLabel}" Style="{StaticResource FieldLabelStyle}" />
                             <ComboBox ItemsSource="{Binding DataContext.AssetNovelScopeOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                       DisplayMemberPath="DisplayName"
                                       SelectedValuePath="Id"
                                       SelectedValue="{Binding NovelId, Mode=TwoWay}"
                                       Margin="0,0,0,10" />
 
-                            <TextBlock Text="紐づけキャラクター（任意）" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{infra:Loc Assets.CharScopeLabel}" Style="{StaticResource FieldLabelStyle}" />
                             <ComboBox ItemsSource="{Binding DataContext.AssetCharacterScopeOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                       DisplayMemberPath="DisplayName"
                                       SelectedValuePath="Id"
                                       SelectedValue="{Binding CharacterId, Mode=TwoWay}"
                                       Margin="0,0,0,10" />
 
-                            <TextBlock Text="作画ヒント（Nano Banana に併記する外見・特徴）" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{infra:Loc Assets.PromptHintLabel}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
                             <TextBox Text="{Binding PromptHint, UpdateSourceTrigger=PropertyChanged}"
                                      AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="68" Margin="0,0,0,10" />
 
-                            <TextBlock Text="説明・メモ" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{infra:Loc Assets.DescriptionLabel}" Style="{StaticResource FieldLabelStyle}" />
                             <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
                                      AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="56" Margin="0,0,0,10" />
 
-                            <TextBlock Text="タグ（カンマ区切り）" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{infra:Loc Assets.TagsLabel}" Style="{StaticResource FieldLabelStyle}" />
                             <TextBox Text="{Binding TagsText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,14" />
 
                             <StackPanel Orientation="Horizontal">
-                                <Button Content="💾 保存" Style="{StaticResource PrimaryButtonStyle}"
+                                <Button Content="{infra:Loc Common.Save}" Style="{StaticResource PrimaryButtonStyle}"
                                         Command="{Binding DataContext.SaveReferenceAssetsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         Margin="0,0,8,0" />
-                                <Button Content="🗑 削除" Style="{StaticResource DangerButtonStyle}"
+                                <Button Content="{infra:Loc Common.Delete}" Style="{StaticResource DangerButtonStyle}"
                                         Command="{Binding DataContext.DeleteReferenceAssetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                             </StackPanel>
                         </StackPanel>

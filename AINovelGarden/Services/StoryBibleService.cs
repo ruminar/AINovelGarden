@@ -14,66 +14,67 @@ public static class StoryBibleService
         IReadOnlyList<NovelEpisode>? previousEpisodes = null,
         bool includeResolvedForeshadowing = false)
     {
+        var loc = LocalizationService.Instance;
         var sb = new StringBuilder();
         var bible = novel.Bible;
 
-        sb.AppendLine($"## 作品情報: {novel.DisplayTitle}");
+        sb.AppendLine(loc.FormatPrompt("Bible.Context.NovelHeader", novel.DisplayTitle));
         if (!string.IsNullOrWhiteSpace(novel.Author))
-            sb.AppendLine($"- 著者: {novel.Author}");
+            sb.AppendLine(loc.FormatPrompt("Bible.Context.Author", novel.Author));
         if (!string.IsNullOrWhiteSpace(novel.Genre))
-            sb.AppendLine($"- ジャンル: {novel.Genre}");
+            sb.AppendLine(loc.FormatPrompt("Bible.Context.Genre", novel.Genre));
         if (!string.IsNullOrWhiteSpace(novel.Synopsis))
-            sb.AppendLine($"- 作品あらすじ・構想:\n{novel.Synopsis}");
+            sb.AppendLine(loc.FormatPrompt("Bible.Context.Synopsis", novel.Synopsis));
 
         if (!string.IsNullOrWhiteSpace(bible.WorldSetting))
         {
             sb.AppendLine();
-            sb.AppendLine("### 世界観・舞台設定");
+            sb.AppendLine(loc.GetPrompt("Bible.Context.WorldHeading"));
             sb.AppendLine(bible.WorldSetting);
         }
 
         if (!string.IsNullOrWhiteSpace(bible.StyleGuide))
         {
             sb.AppendLine();
-            sb.AppendLine("### 文体・語り口ルール（必ず厳守）");
+            sb.AppendLine(loc.GetPrompt("Bible.Context.StyleHeading"));
             sb.AppendLine(bible.StyleGuide);
         }
 
         if (bible.Characters.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("### 登場人物（容姿・性格・口調・能力を厳守すること）");
+            sb.AppendLine(loc.GetPrompt("Bible.Context.CharactersHeading"));
             foreach (var c in bible.Characters)
             {
-                var reading = string.IsNullOrWhiteSpace(c.Reading) ? string.Empty : $"（{c.Reading}）";
+                var reading = string.IsNullOrWhiteSpace(c.Reading) ? string.Empty : $" ({c.Reading})";
                 sb.AppendLine($"- **{c.DisplayName}{reading}** [{c.Role}]");
-                if (!string.IsNullOrWhiteSpace(c.Appearance)) sb.AppendLine($"  - 容姿: {c.Appearance}");
-                if (!string.IsNullOrWhiteSpace(c.Personality)) sb.AppendLine($"  - 性格: {c.Personality}");
-                if (!string.IsNullOrWhiteSpace(c.SpeechStyle)) sb.AppendLine($"  - 口調: {c.SpeechStyle}");
-                if (!string.IsNullOrWhiteSpace(c.Abilities)) sb.AppendLine($"  - 能力・特技: {c.Abilities}");
-                if (!string.IsNullOrWhiteSpace(c.CurrentStatusAndChanges)) sb.AppendLine($"  - 現在の状態・変化: {c.CurrentStatusAndChanges}");
+                if (!string.IsNullOrWhiteSpace(c.Appearance)) sb.AppendLine(loc.FormatPrompt("Bible.Context.CharAppearance", c.Appearance));
+                if (!string.IsNullOrWhiteSpace(c.Personality)) sb.AppendLine(loc.FormatPrompt("Bible.Context.CharPersonality", c.Personality));
+                if (!string.IsNullOrWhiteSpace(c.SpeechStyle)) sb.AppendLine(loc.FormatPrompt("Bible.Context.CharSpeech", c.SpeechStyle));
+                if (!string.IsNullOrWhiteSpace(c.Abilities)) sb.AppendLine(loc.FormatPrompt("Bible.Context.CharAbilities", c.Abilities));
+                if (!string.IsNullOrWhiteSpace(c.CurrentStatusAndChanges)) sb.AppendLine(loc.FormatPrompt("Bible.Context.CharStatus", c.CurrentStatusAndChanges));
             }
         }
 
         if (bible.Relationships.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("### 登場人物間の関係");
+            sb.AppendLine(loc.GetPrompt("Bible.Context.RelationshipsHeading"));
             foreach (var r in bible.Relationships)
             {
-                sb.AppendLine($"- {r.FromCharacterName} ⇔ {r.ToCharacterName}（{r.RelationType}）: {r.Description}");
+                sb.AppendLine(loc.FormatPrompt("Bible.Context.RelationshipLine", r.FromCharacterName, r.ToCharacterName, r.RelationType, r.Description));
             }
         }
 
         if (bible.LoreEntries.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("### 固有設定（地名・施設・組織・魔法・道具等）");
+            sb.AppendLine(loc.GetPrompt("Bible.Context.LoreHeading"));
             foreach (var l in bible.LoreEntries)
             {
                 sb.AppendLine($"- [{l.CategoryDisplayName}] **{l.Name}**: {l.Summary}");
                 if (!string.IsNullOrWhiteSpace(l.Details))
-                    sb.AppendLine($"  - 詳細: {l.Details}");
+                    sb.AppendLine(loc.FormatPrompt("Bible.Context.LoreDetails", l.Details));
             }
         }
 
@@ -83,41 +84,41 @@ public static class StoryBibleService
         if (foreshadowings.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("### 伏線リスト");
+            sb.AppendLine(loc.GetPrompt("Bible.Context.ForeshadowingHeading"));
             foreach (var f in foreshadowings)
             {
-                var planted = string.IsNullOrWhiteSpace(f.PlantedInEpisode) ? "" : $" [設置: {f.PlantedInEpisode}]";
+                var planted = string.IsNullOrWhiteSpace(f.PlantedInEpisode) ? "" : loc.FormatPrompt("Bible.Context.ForeshadowingPlanted", f.PlantedInEpisode);
                 sb.AppendLine($"- [{f.StatusDisplayName}]{planted} **{f.Title}**: {f.Description}");
                 if (!string.IsNullOrWhiteSpace(f.ResolutionNotes))
-                    sb.AppendLine($"  - 回収メモ: {f.ResolutionNotes}");
+                    sb.AppendLine(loc.FormatPrompt("Bible.Context.ForeshadowingNotes", f.ResolutionNotes));
             }
         }
 
         if (bible.TimelineEvents.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("### 重要な出来事・人物の変化");
+            sb.AppendLine(loc.GetPrompt("Bible.Context.TimelineHeading"));
             foreach (var ev in bible.TimelineEvents)
             {
                 var ep = string.IsNullOrWhiteSpace(ev.EpisodeLabel) ? "" : $"[{ev.EpisodeLabel}] ";
                 sb.AppendLine($"- {ep}**{ev.Title}**: {ev.Description}");
                 if (!string.IsNullOrWhiteSpace(ev.CharacterChanges))
-                    sb.AppendLine($"  - 人物の変化: {ev.CharacterChanges}");
+                    sb.AppendLine(loc.FormatPrompt("Bible.Context.TimelineChanges", ev.CharacterChanges));
             }
         }
 
         if (previousEpisodes is { Count: > 0 })
         {
             sb.AppendLine();
-            sb.AppendLine("### 過去エピソードのあらすじ（話の流れ・出来事を必ず引き継ぐこと）");
+            sb.AppendLine(loc.GetPrompt("Bible.Context.PreviousEpisodesHeading"));
             foreach (var ep in NovelStructureOrder.OrderEpisodes(novel, previousEpisodes))
             {
                 var summary = !string.IsNullOrWhiteSpace(ep.Summary)
                     ? ep.Summary
                     : Truncate(ep.BodyText, 240);
-                sb.AppendLine($"- **{ep.EpisodeLabel}『{ep.DisplayTitle}』**: {summary}");
+                sb.AppendLine($"- **{ep.EpisodeLabel} \"{ep.DisplayTitle}\"**: {summary}");
                 if (!string.IsNullOrWhiteSpace(ep.KeyEventsAndChanges))
-                    sb.AppendLine($"  - 重要な出来事・変化: {ep.KeyEventsAndChanges}");
+                    sb.AppendLine(loc.FormatPrompt("Bible.Context.EpisodeKeyEvents", ep.KeyEventsAndChanges));
             }
         }
 
@@ -129,72 +130,73 @@ public static class StoryBibleService
     /// </summary>
     public static string BuildStandaloneBibleMarkdown(NovelProject novel, IReadOnlyList<NovelEpisode> episodes)
     {
+        var loc = LocalizationService.Instance;
         var sb = new StringBuilder();
-        sb.AppendLine($"# {novel.DisplayTitle} — 設定資料（Story Bible）");
+        sb.AppendLine(loc.Format("Service.BibleMdTitle", novel.DisplayTitle));
         sb.AppendLine();
-        if (!string.IsNullOrWhiteSpace(novel.Author)) sb.AppendLine($"- 著者: {novel.Author}");
-        if (!string.IsNullOrWhiteSpace(novel.Genre)) sb.AppendLine($"- ジャンル: {novel.Genre}");
-        sb.AppendLine($"- 最終更新: {novel.UpdatedAt:yyyy/MM/dd HH:mm}");
+        if (!string.IsNullOrWhiteSpace(novel.Author)) sb.AppendLine($"- {loc.Format("Service.ExportAuthorLine", novel.Author)}");
+        if (!string.IsNullOrWhiteSpace(novel.Genre)) sb.AppendLine($"- {loc.Get("Bible.World.GenreLabel")}: {novel.Genre}");
+        sb.AppendLine(loc.Format("Service.BibleMdUpdated", novel.UpdatedAt.ToString("yyyy/MM/dd HH:mm")));
         sb.AppendLine();
 
         if (!string.IsNullOrWhiteSpace(novel.Synopsis))
         {
-            sb.AppendLine("## 作品概要・あらすじ");
+            sb.AppendLine(loc.Get("Service.BibleMdOverview"));
             sb.AppendLine(novel.Synopsis);
             sb.AppendLine();
         }
 
         if (!string.IsNullOrWhiteSpace(novel.Bible.WorldSetting))
         {
-            sb.AppendLine("## 世界観・舞台設定");
+            sb.AppendLine(loc.Get("Service.BibleMdWorld"));
             sb.AppendLine(novel.Bible.WorldSetting);
             sb.AppendLine();
         }
 
         if (!string.IsNullOrWhiteSpace(novel.Bible.StyleGuide))
         {
-            sb.AppendLine("## 文体・語り口ルール");
+            sb.AppendLine(loc.Get("Service.BibleMdStyle"));
             sb.AppendLine(novel.Bible.StyleGuide);
             sb.AppendLine();
         }
 
         if (!string.IsNullOrWhiteSpace(novel.Bible.ArtStyleHint))
         {
-            sb.AppendLine("## 挿絵の共通画風");
+            sb.AppendLine(loc.Get("Service.BibleMdArtStyle"));
             sb.AppendLine(novel.Bible.ArtStyleHint);
             sb.AppendLine();
         }
 
         if (novel.Bible.Characters.Count > 0)
         {
-            sb.AppendLine("## 登場人物");
+            sb.AppendLine(loc.Get("Service.BibleMdCharacters"));
             foreach (var c in novel.Bible.Characters)
             {
-                var reading = string.IsNullOrWhiteSpace(c.Reading) ? "" : $"（{c.Reading}）";
+                var reading = string.IsNullOrWhiteSpace(c.Reading) ? "" : $" ({c.Reading})";
                 sb.AppendLine($"### {c.DisplayName}{reading}");
-                if (!string.IsNullOrWhiteSpace(c.Role)) sb.AppendLine($"- **役割**: {c.Role}");
-                if (!string.IsNullOrWhiteSpace(c.Appearance)) sb.AppendLine($"- **容姿**: {c.Appearance}");
-                if (!string.IsNullOrWhiteSpace(c.Personality)) sb.AppendLine($"- **性格**: {c.Personality}");
-                if (!string.IsNullOrWhiteSpace(c.SpeechStyle)) sb.AppendLine($"- **口調**: {c.SpeechStyle}");
-                if (!string.IsNullOrWhiteSpace(c.Abilities)) sb.AppendLine($"- **能力・特技**: {c.Abilities}");
-                if (!string.IsNullOrWhiteSpace(c.CurrentStatusAndChanges)) sb.AppendLine($"- **現在の状態・変化**: {c.CurrentStatusAndChanges}");
+                if (!string.IsNullOrWhiteSpace(c.Role)) sb.AppendLine(loc.Format("Service.BibleMdRole", c.Role));
+                if (!string.IsNullOrWhiteSpace(c.Appearance)) sb.AppendLine(loc.Format("Service.BibleMdAppearance", c.Appearance));
+                if (!string.IsNullOrWhiteSpace(c.Personality)) sb.AppendLine(loc.Format("Service.BibleMdPersonality", c.Personality));
+                if (!string.IsNullOrWhiteSpace(c.SpeechStyle)) sb.AppendLine(loc.Format("Service.BibleMdSpeech", c.SpeechStyle));
+                if (!string.IsNullOrWhiteSpace(c.Abilities)) sb.AppendLine(loc.Format("Service.BibleMdAbilities", c.Abilities));
+                if (!string.IsNullOrWhiteSpace(c.CurrentStatusAndChanges)) sb.AppendLine(loc.Format("Service.BibleMdStatus", c.CurrentStatusAndChanges));
                 sb.AppendLine();
             }
         }
 
         if (novel.Bible.Relationships.Count > 0)
         {
-            sb.AppendLine("## 登場人物間の関係");
+            sb.AppendLine(loc.Get("Service.BibleMdRelationships"));
             foreach (var r in novel.Bible.Relationships)
             {
-                sb.AppendLine($"- **{r.FromCharacterName} ⇔ {r.ToCharacterName}**（{r.RelationType}）: {r.Description}");
+                sb.AppendLine($"- **{r.FromCharacterName} ⇔ {r.ToCharacterName}** ({r.RelationType}): {r.Description}");
             }
             sb.AppendLine();
         }
 
         if (novel.Bible.LoreEntries.Count > 0)
         {
-            sb.AppendLine("## 固有設定（地名・施設・組織・魔法・道具等）");
+            sb.AppendLine(loc.Get("Service.BibleMdLore"));
             foreach (var l in novel.Bible.LoreEntries)
             {
                 sb.AppendLine($"### [{l.CategoryDisplayName}] {l.Name}");
@@ -210,37 +212,37 @@ public static class StoryBibleService
 
         if (novel.Bible.Foreshadowings.Count > 0)
         {
-            sb.AppendLine("## 伏線一覧");
+            sb.AppendLine(loc.Get("Service.BibleMdForeshadowing"));
             foreach (var f in novel.Bible.Foreshadowings)
             {
-                sb.AppendLine($"- **[{f.StatusDisplayName}] {f.Title}**（設置: {f.PlantedInEpisode}）");
-                if (!string.IsNullOrWhiteSpace(f.Description)) sb.AppendLine($"  - 内容: {f.Description}");
-                if (!string.IsNullOrWhiteSpace(f.ResolutionNotes)) sb.AppendLine($"  - 回収予定・メモ: {f.ResolutionNotes}");
+                sb.AppendLine($"- **[{f.StatusDisplayName}] {f.Title}**{loc.Format("Service.BibleMdPlanted", f.PlantedInEpisode)}");
+                if (!string.IsNullOrWhiteSpace(f.Description)) sb.AppendLine(loc.Format("Service.BibleMdContent", f.Description));
+                if (!string.IsNullOrWhiteSpace(f.ResolutionNotes)) sb.AppendLine(loc.Format("Service.BibleMdResolution", f.ResolutionNotes));
             }
             sb.AppendLine();
         }
 
         if (novel.Bible.TimelineEvents.Count > 0)
         {
-            sb.AppendLine("## 重要な出来事・人物の変化");
+            sb.AppendLine(loc.Get("Service.BibleMdTimeline"));
             foreach (var ev in novel.Bible.TimelineEvents)
             {
                 sb.AppendLine($"- **[{ev.EpisodeLabel}] {ev.Title}**: {ev.Description}");
                 if (!string.IsNullOrWhiteSpace(ev.CharacterChanges))
-                    sb.AppendLine($"  - 変化: {ev.CharacterChanges}");
+                    sb.AppendLine(loc.Format("Service.BibleMdChange", ev.CharacterChanges));
             }
             sb.AppendLine();
         }
 
         if (episodes.Count > 0)
         {
-            sb.AppendLine("## 各エピソードのあらすじ");
+            sb.AppendLine(loc.Get("Service.BibleMdEpisodes"));
             foreach (var ep in NovelStructureOrder.OrderEpisodes(novel, episodes))
             {
                 sb.AppendLine($"### {ep.EpisodeLabel} {ep.DisplayTitle}");
                 if (!string.IsNullOrWhiteSpace(ep.Summary)) sb.AppendLine(ep.Summary);
                 if (!string.IsNullOrWhiteSpace(ep.KeyEventsAndChanges))
-                    sb.AppendLine($"- 重要な出来事・変化: {ep.KeyEventsAndChanges}");
+                    sb.AppendLine(loc.Format("Service.BibleMdKeyEvents", ep.KeyEventsAndChanges));
                 sb.AppendLine();
             }
         }
@@ -270,7 +272,7 @@ public static class StoryBibleService
                     existingChar.CurrentStatusAndChanges = MergeNote(existingChar.CurrentStatusAndChanges, candidate.Details);
                     candidate.IsAdopted = true;
                     bible.LastUpdatedAt = DateTimeOffset.Now;
-                    return $"既存の登場人物「{existingChar.Name}」に情報を追記しました。";
+                    return LocalizationService.Instance.Format("Service.AdoptCharUpdated", existingChar.Name);
                 }
                 else
                 {
@@ -286,7 +288,7 @@ public static class StoryBibleService
                     });
                     candidate.IsAdopted = true;
                     bible.LastUpdatedAt = DateTimeOffset.Now;
-                    return $"登場人物「{name}」を設定資料へ追加しました。";
+                    return LocalizationService.Instance.Format("Service.AdoptCharAdded", name);
                 }
 
             case SettingCandidateKind.Relationship:
@@ -316,7 +318,7 @@ public static class StoryBibleService
                 }
                 candidate.IsAdopted = true;
                 bible.LastUpdatedAt = DateTimeOffset.Now;
-                return $"人物関係「{fromName} ⇔ {toName}」を設定資料へ反映しました。";
+                return LocalizationService.Instance.Format("Service.AdoptRel", fromName, toName);
 
             case SettingCandidateKind.Lore:
                 var existingLore = bible.LoreEntries.FirstOrDefault(l =>
@@ -338,7 +340,7 @@ public static class StoryBibleService
                 }
                 candidate.IsAdopted = true;
                 bible.LastUpdatedAt = DateTimeOffset.Now;
-                return $"固有設定「{name}」を設定資料へ反映しました。";
+                return LocalizationService.Instance.Format("Service.AdoptLore", name);
 
             case SettingCandidateKind.Foreshadowing:
                 var existingFsh = bible.Foreshadowings.FirstOrDefault(f =>
@@ -361,7 +363,7 @@ public static class StoryBibleService
                 }
                 candidate.IsAdopted = true;
                 bible.LastUpdatedAt = DateTimeOffset.Now;
-                return $"伏線「{name}」を設定資料へ追加しました。";
+                return LocalizationService.Instance.Format("Service.AdoptForeshadowing", name);
 
             case SettingCandidateKind.TimelineEvent:
                 bible.TimelineEvents.Add(new TimelineEvent
@@ -373,11 +375,11 @@ public static class StoryBibleService
                 });
                 candidate.IsAdopted = true;
                 bible.LastUpdatedAt = DateTimeOffset.Now;
-                return $"出来事「{name}」を物語年表へ追加しました。";
+                return LocalizationService.Instance.Format("Service.AdoptTimeline", name);
 
             default:
                 candidate.IsAdopted = true;
-                return "設定候補を反映しました。";
+                return LocalizationService.Instance.Get("Service.AdoptDefault");
         }
     }
 

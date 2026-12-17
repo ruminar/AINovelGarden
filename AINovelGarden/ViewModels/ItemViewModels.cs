@@ -129,17 +129,20 @@ public sealed class EpisodeItemViewModel : ObservableObject
     public string EpisodeLabel => Model.EpisodeLabel;
     public string DisplayTitle => Model.DisplayTitle;
     public string StatusDisplayName => Model.StatusDisplayName;
+    public void NotifyLanguageChanged() => OnPropertyChanged(nameof(StatusDisplayName));
     public DateTimeOffset UpdatedAt => Model.UpdatedAt;
     public string ChapterDisplayName => _chapterDisplayName;
     public int WordCount => Model.IsBodyLoaded
         ? NovelExportService.CountReadableChars(Model.BodyText)
         : (Model.CachedWordCount ?? 0);
     public string WordCountText => (Model.IsBodyLoaded || Model.CachedWordCount.HasValue)
-        ? $"{WordCount:N0}字"
+        ? LocalizationService.Instance.Format("Common.WordCountShort", WordCount)
         : "—";
     public int GeneratedIllustrationCount => Model.Illustrations.Count(i => i.HasImage);
     public int TotalIllustrationCount => Model.Illustrations.Count;
-    public string SummaryPreview => string.IsNullOrWhiteSpace(Model.Summary) ? "(あらすじ未記入)" : Model.Summary;
+    public string SummaryPreview => string.IsNullOrWhiteSpace(Model.Summary)
+        ? LocalizationService.Instance.Get("Common.NoSynopsis")
+        : Model.Summary;
 
     public void NotifyChanged(string? chapterDisplayName = null)
     {
@@ -226,6 +229,7 @@ public sealed class CharacterItemViewModel : ObservableObject
     public int LinkedAssetCount => Model.ReferenceAssetIds.Count;
 
     public void RefreshAssetCount() => OnPropertyChanged(nameof(LinkedAssetCount));
+    public void NotifyLanguageChanged() => OnPropertyChanged(nameof(DisplayName));
 }
 
 public sealed class RelationshipItemViewModel : ObservableObject
@@ -298,6 +302,7 @@ public sealed class LoreItemViewModel : ObservableObject
     }
 
     public string CategoryDisplayName => Model.CategoryDisplayName;
+    public void NotifyLanguageChanged() => OnPropertyChanged(nameof(CategoryDisplayName));
 }
 
 public sealed class ForeshadowingItemViewModel : ObservableObject
@@ -340,6 +345,7 @@ public sealed class ForeshadowingItemViewModel : ObservableObject
     }
 
     public string StatusDisplayName => Model.StatusDisplayName;
+    public void NotifyLanguageChanged() => OnPropertyChanged(nameof(StatusDisplayName));
 }
 
 public sealed class TimelineEventItemViewModel : ObservableObject
@@ -388,6 +394,11 @@ public sealed class CandidateItemViewModel : ObservableObject
     }
 
     public string KindDisplayName => Model.KindDisplayName;
+    public void NotifyLanguageChanged()
+    {
+        OnPropertyChanged(nameof(KindDisplayName));
+        OnPropertyChanged(nameof(SourceEpisodeTitle));
+    }
     public string Name => Model.Name;
     public string SubCategory => Model.SubCategory;
     public string Summary => Model.Summary;
@@ -465,10 +476,18 @@ public sealed class ReferenceAssetViewModel : ObservableObject
     }
 
     public string ScopeLabel => string.IsNullOrWhiteSpace(Model.NovelId)
-        ? "全作品共通"
-        : string.IsNullOrWhiteSpace(Model.CharacterId) ? "作品専用" : "キャラクター紐づけ";
+        ? LocalizationService.Instance.Get("Assets.ScopeGlobal")
+        : string.IsNullOrWhiteSpace(Model.CharacterId)
+            ? LocalizationService.Instance.Get("Assets.ScopeNovelOnly")
+            : LocalizationService.Instance.Get("Assets.ScopeCharacter");
 
     public string AbsoluteImagePath => _paths.ResolveDataRelativePath(Model.RelativeImagePath);
+
+    public void NotifyLanguageChanged()
+    {
+        OnPropertyChanged(nameof(CategoryDisplayName));
+        OnPropertyChanged(nameof(ScopeLabel));
+    }
 }
 
 public sealed class SelectableReferenceAssetViewModel : ObservableObject
@@ -518,7 +537,9 @@ public sealed class IllustrationVersionViewModel : ObservableObject
         IsCurrent = isCurrent;
     }
 
-    public string Label => IsCurrent ? $"v{VersionNumber} (使用中) - {Model.Source}" : $"v{VersionNumber} - {Model.Source}";
+    public string Label => IsCurrent
+        ? LocalizationService.Instance.Format("Illustrations.VersionCurrent", VersionNumber, Model.Source)
+        : LocalizationService.Instance.Format("Illustrations.VersionItem", VersionNumber, Model.Source);
     public string TimestampText => Model.CreatedAt.ToString("yyyy/MM/dd HH:mm");
 }
 
@@ -591,6 +612,7 @@ public sealed class IllustrationSlotViewModel : ObservableObject
 
     public IllustrationStatus Status => Model.Status;
     public string StatusDisplayName => Model.StatusDisplayName;
+    public void NotifyLanguageChanged() => OnPropertyChanged(nameof(StatusDisplayName));
     public bool IsApproved => Model.IsApproved;
     public bool HasImage => Model.HasImage;
     public string? LastError => Model.LastError;
@@ -611,7 +633,9 @@ public sealed class IllustrationSlotViewModel : ObservableObject
         }
     }
 
-    public string ApproveButtonLabel => IsApproved ? "承認済み（解除する）" : "✅ 作画指示を承認する";
+    public string ApproveButtonLabel => IsApproved
+        ? LocalizationService.Instance.Get("Illustrations.ApprovedLabel")
+        : $"✅ {LocalizationService.Instance.Get("Illustrations.ApproveLabel")}";
 
     public void RefreshVersions()
     {
@@ -638,15 +662,126 @@ public sealed class IllustrationSlotViewModel : ObservableObject
     }
 }
 
-public sealed class ScopeOption
+public sealed class ScopeOption : ObservableObject
 {
+    private string _displayName = string.Empty;
     public string? Id { get; init; }
-    public string DisplayName { get; init; } = string.Empty;
+    public string DisplayName
+    {
+        get => _displayName;
+        set => SetProperty(ref _displayName, value);
+    }
 }
 
-public sealed record ThemeModeOption(AppThemeMode Mode, string DisplayName);
-public sealed record BodyFontOption(NovelFontFamilyKind Kind, string DisplayName);
-public sealed record ExportIndentOption(ExportIndentMode Mode, string DisplayName);
+public enum AssetScopeFilterKind
+{
+    All,
+    CurrentNovel,
+    Global
+}
+
+public sealed class AssetScopeFilterOption : ObservableObject
+{
+    private string _displayName;
+    public AssetScopeFilterKind Kind { get; }
+    public string DisplayName
+    {
+        get => _displayName;
+        set => SetProperty(ref _displayName, value);
+    }
+
+    public AssetScopeFilterOption(AssetScopeFilterKind kind, string displayName)
+    {
+        Kind = kind;
+        _displayName = displayName;
+    }
+}
+
+public sealed class EnumChoiceOption<T> : ObservableObject where T : struct, Enum
+{
+    private string _displayName;
+    public T Value { get; }
+    public string DisplayName
+    {
+        get => _displayName;
+        set => SetProperty(ref _displayName, value);
+    }
+
+    public EnumChoiceOption(T value, string displayName)
+    {
+        Value = value;
+        _displayName = displayName;
+    }
+}
+
+public sealed class LanguageOption : ObservableObject
+{
+    private string _displayName;
+    public string Code { get; }
+    public string DisplayName
+    {
+        get => _displayName;
+        set => SetProperty(ref _displayName, value);
+    }
+
+    public LanguageOption(string code, string displayName)
+    {
+        Code = code;
+        _displayName = displayName;
+    }
+}
+
+public sealed class ThemeModeOption : ObservableObject
+{
+    private string _displayName;
+    public AppThemeMode Mode { get; }
+    public string DisplayName
+    {
+        get => _displayName;
+        set => SetProperty(ref _displayName, value);
+    }
+
+    public ThemeModeOption(AppThemeMode mode, string displayName)
+    {
+        Mode = mode;
+        _displayName = displayName;
+    }
+}
+
+public sealed class BodyFontOption : ObservableObject
+{
+    private string _displayName;
+    public NovelFontFamilyKind Kind { get; }
+    public string DisplayName
+    {
+        get => _displayName;
+        set => SetProperty(ref _displayName, value);
+    }
+
+    public BodyFontOption(NovelFontFamilyKind kind, string displayName)
+    {
+        Kind = kind;
+        _displayName = displayName;
+    }
+}
+
+public sealed class ExportIndentOption : ObservableObject
+{
+    private string _displayName;
+    public ExportIndentMode Mode { get; }
+    public string DisplayName
+    {
+        get => _displayName;
+        set => SetProperty(ref _displayName, value);
+    }
+
+    public ExportIndentOption(ExportIndentMode mode, string displayName)
+    {
+        Mode = mode;
+        _displayName = displayName;
+    }
+}
+
 public sealed record PreviewAppearanceState(
     NovelFontFamilyKind FontKind,
     double FontSize,

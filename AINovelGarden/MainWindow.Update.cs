@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
+using AINovelGarden.Services;
 using AINovelGarden.Update;
 
 namespace AINovelGarden;
@@ -19,14 +20,15 @@ public partial class MainWindow
             return;
         }
 
+        var loc = LocalizationService.Instance;
         if (App.Installation is not { } installation || App.ReleaseProfile is not { } profile)
         {
             if (!automatic)
             {
                 MessageBox.Show(
                     this,
-                    $"現在のバージョン: {App.Version}\n\n自動アップデートは署名付きポータブル配布版をトップフォルダの AINovelGarden.exe から起動した場合に利用できます。",
-                    "アプリの更新",
+                    $"{loc.Get("Settings.Section4.VersionLabel")}: {App.Version}\n\n{loc.Get("Update.NoPortableInstall")}",
+                    loc.Get("Update.AlreadyLatestDialogTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
             }
@@ -35,7 +37,7 @@ public partial class MainWindow
 
         _checkingUpdate = true;
         _viewModel.IsCheckingUpdate = true;
-        _viewModel.UpdateStatusMessage = "GitHub Releases で新しいバージョンを確認しています...";
+        _viewModel.UpdateStatusMessage = loc.Get("Update.CheckingStatus");
         bool approved = false;
         var token = _windowLifetime.Token;
 
@@ -45,14 +47,14 @@ public partial class MainWindow
             var candidate = await updates.CheckAsync(Version.Parse(App.Version), token);
             if (candidate is null)
             {
-                _viewModel.UpdateStatusMessage = $"最新バージョンです ({App.Version})";
+                _viewModel.UpdateStatusMessage = loc.Format("Update.AlreadyLatest", App.Version);
                 if (!automatic)
                 {
                     await WaitForIdleAsync(token);
                     MessageBox.Show(
                         this,
-                        $"お使いの AINovelGarden ({App.Version}) は最新です。",
-                        "アプリの更新",
+                        loc.Format("Update.AlreadyLatest", App.Version),
+                        loc.Get("Update.AlreadyLatestDialogTitle"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
                 }
@@ -62,27 +64,27 @@ public partial class MainWindow
             await WaitForIdleAsync(token);
             string notesSection = string.IsNullOrWhiteSpace(candidate.Notes)
                 ? string.Empty
-                : $"\n\n--- リリースノート ---\n{candidate.Notes}";
+                : loc.Format("Update.NotesHeader", candidate.Notes);
 
             approved = MessageBox.Show(
                 this,
-                $"AINovelGarden の新しいバージョンが公開されています。\n\n現在: {App.Version}\n最新: {candidate.Version}{notesSection}\n\n更新をダウンロードして適用しますか？（既存の小説原稿・設定資料・挿絵・参考画像・設定・認証情報は保持されます）",
-                "アプリの更新",
+                loc.Format("Update.AvailableBody", candidate.Version, App.Version, notesSection),
+                loc.Get("Update.AvailableTitle"),
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Question,
                 MessageBoxResult.Cancel) == MessageBoxResult.OK;
 
             if (!approved)
             {
-                _viewModel.UpdateStatusMessage = $"{candidate.Version} の更新をスキップしました。";
+                _viewModel.UpdateStatusMessage = loc.Get("Main.Status.Canceled");
                 return;
             }
 
-            _viewModel.UpdateStatusMessage = $"{candidate.Version} をダウンロード・署名検証しています...";
+            _viewModel.UpdateStatusMessage = loc.Format("Update.Downloading", candidate.Version);
             ValidateUpdateDataBoundary(installation);
             await Task.Run(() => updates.StageAsync(candidate, installation, token), token);
 
-            _viewModel.UpdateStatusMessage = "進行中の処理が完了するのを待っています...";
+            _viewModel.UpdateStatusMessage = loc.Get("Update.BusyChecking");
             await WaitForIdleAsync(token);
 
             IsEnabled = false;
@@ -96,7 +98,7 @@ public partial class MainWindow
             }
 
             token.ThrowIfCancellationRequested();
-            _viewModel.UpdateStatusMessage = $"{candidate.Version} を適用するため再起動します...";
+            _viewModel.UpdateStatusMessage = loc.Format("Update.ReadyStatus", candidate.Version);
             App.ExitForUpdate = true;
             Close();
 
@@ -105,8 +107,8 @@ public partial class MainWindow
                 App.ExitForUpdate = false;
                 MessageBox.Show(
                     this,
-                    "設定や原稿の保存を完了できなかったため更新の適用を中止しました。ファイルの状態を確認してから再試行してください。",
-                    "アプリの更新",
+                    loc.Format("Update.ApplyFailedMessage", loc.Get("Main.Status.Canceled")),
+                    loc.Get("Update.ApplyFailedTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }
@@ -116,10 +118,10 @@ public partial class MainWindow
         }
         catch (Exception error) when (IsUpdateOperationError(error))
         {
-            string message = error is OperationCanceledException
-                ? "更新サーバーへの接続がタイムアウトしました。"
-                : error.Message;
-            _viewModel.UpdateStatusMessage = $"更新エラー: {message}";
+            string message = error.Message;
+            _viewModel.UpdateStatusMessage = automatic
+                ? loc.Format("Update.StartupCheckFailed", message)
+                : loc.Format("Update.CheckFailedMessage", message);
 
             if (IsLoaded && (!automatic || approved))
             {
@@ -128,8 +130,8 @@ public partial class MainWindow
                     await WaitForIdleAsync(token);
                     MessageBox.Show(
                         this,
-                        $"アプリの更新を完了できませんでした。\n\n{message}",
-                        "アプリの更新エラー",
+                        approved ? loc.Format("Update.ApplyFailedMessage", message) : loc.Format("Update.CheckFailedMessage", message),
+                        approved ? loc.Get("Update.ApplyFailedTitle") : loc.Get("Update.CheckFailedTitle"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
                 }
@@ -149,7 +151,7 @@ public partial class MainWindow
     {
         if (AINovelGarden.Update.UpdateLayout.PathsOverlap(_viewModel.Paths.DataDirectory, installation.AppDirectory))
         {
-            throw new IOException($"更新管理フォルダ ({installation.AppDirectory}) とユーザーデータフォルダ ({_viewModel.Paths.DataDirectory}) が重複しているため更新を中止しました。");
+            throw new IOException(UpdateLocalization.Get("Layout.WorkFolderOutsideAllowed"));
         }
     }
 

@@ -9,8 +9,8 @@ namespace AINovelGarden.Services;
 
 public static class ThemeService
 {
-    private static readonly Uri LightColorsUri = new("pack://application:,,,/AINovelGarden;component/Themes/LightColors.xaml", UriKind.Absolute);
-    private static readonly Uri DarkColorsUri = new("pack://application:,,,/AINovelGarden;component/Themes/DarkColors.xaml", UriKind.Absolute);
+    private const string LightColorsUriString = "pack://application:,,,/AINovelGarden;component/Themes/LightColors.xaml";
+    private const string DarkColorsUriString = "pack://application:,,,/AINovelGarden;component/Themes/DarkColors.xaml";
 
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaUseImmersiveDarkModeBefore20H1 = 19;
@@ -77,10 +77,13 @@ public static class ThemeService
         var changed = IsDarkActive != isDark;
         IsDarkActive = isDark;
 
-        if (Application.Current is { } app)
+        if (Application.Current is { } app &&
+            !app.Dispatcher.HasShutdownStarted &&
+            !app.Dispatcher.HasShutdownFinished &&
+            app.Dispatcher.CheckAccess())
         {
             var merged = app.Resources.MergedDictionaries;
-            var targetUri = isDark ? DarkColorsUri : LightColorsUri;
+            var targetUri = new Uri(isDark ? DarkColorsUriString : LightColorsUriString, UriKind.Absolute);
             var expectedSuffix = isDark ? "DarkColors.xaml" : "LightColors.xaml";
             var existingIdx = -1;
             var alreadyMatches = false;

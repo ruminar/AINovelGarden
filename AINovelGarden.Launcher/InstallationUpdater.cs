@@ -12,22 +12,22 @@ internal sealed class InstallationUpdater(UpdateLayout layout, UpdateProfile? pr
     {
         if (UpdateLayout.Exists(layout.AttemptPath))
         {
-            throw new IOException("前回の更新の後処理が完了していません。");
+            throw new IOException(UpdateLocalization.Get("Updater.PendingCleanupIncomplete"));
         }
 
         if (profile is null)
         {
-            throw new InvalidDataException("このビルドには更新署名検証用の公開鍵が組み込まれていません。");
+            throw new InvalidDataException(UpdateLocalization.Get("Updater.NoPublicKey"));
         }
 
         var pending = UpdateLayout.Read<PendingUpdate>(layout.PendingPath)
-                      ?? throw new IOException("適用待ちの更新パッケージが見つかりませんでした。");
+                      ?? throw new IOException(UpdateLocalization.Get("Updater.PendingPackageNotFound"));
 
         if (UpdatePackage.ParseVersion(pending.Version) is not { } next ||
             UpdatePackage.ParseVersion(current.Current) is not { } version ||
             next <= version)
         {
-            throw new InvalidDataException("更新先バージョンが現在のバージョンより新しくありません。");
+            throw new InvalidDataException(UpdateLocalization.Get("Updater.TargetVersionNotNewer"));
         }
 
         string work = layout.WorkDirectory(pending.WorkDirectory);
@@ -45,7 +45,7 @@ internal sealed class InstallationUpdater(UpdateLayout layout, UpdateProfile? pr
         string destination = layout.VersionDirectory(pending.Version);
         if (UpdateLayout.Exists(destination))
         {
-            throw new IOException($"更新先のバージョンフォルダが既に存在します: {destination}");
+            throw new IOException(UpdateLocalization.Format("Updater.VersionFolderExists", destination));
         }
 
         UpdateLayout.WriteAtomic(layout.AttemptPath, new Attempt(pending.Version, pending.WorkDirectory));
@@ -102,7 +102,7 @@ internal sealed class InstallationUpdater(UpdateLayout layout, UpdateProfile? pr
 
         if (!check.WaitForExit(15000) || check.ExitCode != 0)
         {
-            throw new IOException("新しい起動窓口 (AINovelGarden.exe) の動作検証に失敗しました。");
+            throw new IOException(UpdateLocalization.Get("Updater.EntryVerificationFailed"));
         }
     }
 

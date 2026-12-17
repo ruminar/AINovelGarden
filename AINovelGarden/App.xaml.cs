@@ -33,7 +33,7 @@ public partial class App : Application
                 if (!UpdateLayout.PathEquals(AppContext.BaseDirectory, Installation.VersionDirectory(Version)) ||
                     !UpdateLayout.PathEquals(Environment.ProcessPath!, Installation.ApplicationPath(Version)))
                 {
-                    throw new InvalidDataException("ポータブル版の配置場所を検証できませんでした。展開先直下の AINovelGarden.exe から起動してください。");
+                    throw new InvalidDataException(LocalizationService.Instance.Get("App.InvalidPortableLocation"));
                 }
 
                 UpdateLayout.RequireDirectory(Installation.Root);
@@ -50,30 +50,29 @@ public partial class App : Application
             }
             else if (e.Args.Length != 0)
             {
-                throw new InvalidDataException("起動引数が不正です。");
+                throw new InvalidDataException(LocalizationService.Instance.Get("App.InvalidArguments"));
             }
             else if (Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)) is { } parent &&
                      string.Equals(Path.GetFileName(parent), "versions", StringComparison.OrdinalIgnoreCase) &&
                      string.Equals(Path.GetFileName(Path.GetDirectoryName(parent)), "app", StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("このフォルダ内の実行ファイルは直接起動できません。展開先トップフォルダの AINovelGarden.exe から起動してください。");
+                throw new InvalidDataException(LocalizationService.Instance.Get("App.DirectLaunchForbidden"));
             }
             else
             {
                 ReleaseProfile = UpdateProfile.Load(typeof(App).Assembly);
             }
 
-            // Load settings once and apply effective theme BEFORE constructing MainWindow
-            // so WPF builds the visual tree directly in the right theme without redundant dictionary swaps.
+            // Load settings once and apply effective theme & UI language BEFORE constructing MainWindow
+            // so WPF builds the visual tree directly in the right theme and language without redundant swaps.
             var paths = new PortablePathService(PortableRootDirectory, readOnly: IsProbe);
             var preloadedSettings = new WorkspaceRepository(paths).LoadSettings(readOnly: IsProbe);
+            LocalizationService.Instance.ApplyLanguage(preloadedSettings.UiLanguage);
             ThemeService.ApplyTheme(preloadedSettings.ThemeMode);
 
             var window = new MainWindow(paths, preloadedSettings);
             MainWindow = window;
-            window.Title += ReleaseProfile?.Test == true
-                ? $"（更新試験用 {Version}）"
-                : $" {Version}";
+            window.Title = FormatMainWindowTitle();
 
             if (IsProbe)
             {
@@ -94,7 +93,7 @@ public partial class App : Application
             if (!IsProbe)
             {
                 WriteCrashLog("StartupError", error);
-                MessageBox.Show(error.Message, "AINovelGarden を起動できませんでした", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(error.Message, LocalizationService.Instance.Get("App.StartupErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
             Shutdown(1);
         }
@@ -108,6 +107,11 @@ public partial class App : Application
             e.ApplicationExitCode = UpdateLayout.ApplyExitCode;
         }
     }
+
+    internal static string FormatMainWindowTitle() =>
+        ReleaseProfile?.Test == true
+            ? LocalizationService.Instance.Format("App.TitleTestBuild", Version)
+            : LocalizationService.Instance.Format("App.TitleWithVersion", Version);
 
     internal static bool IsStartupError(Exception error) =>
         error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or JsonException or InvalidOperationException;
@@ -123,8 +127,8 @@ public partial class App : Application
 
         var logPath = WriteCrashLog("DispatcherUnhandledException", e.Exception);
         MessageBox.Show(
-            $"予期しないエラーが発生しました:\n{e.Exception.Message}\n\n詳細ログ: {logPath}",
-            "AINovelGarden エラー",
+            LocalizationService.Instance.Format("App.UnhandledErrorBody", e.Exception.Message, logPath),
+            LocalizationService.Instance.Get("App.UnhandledErrorTitle"),
             MessageBoxButton.OK,
             MessageBoxImage.Error);
         e.Handled = true;
@@ -162,7 +166,7 @@ public partial class App : Application
         }
         catch
         {
-            return "(ログ出力不可)";
+            return LocalizationService.Instance.Get("App.LogWriteFailed");
         }
     }
 }

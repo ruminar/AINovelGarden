@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AINovelGarden.Services;
 
 namespace AINovelGarden.Models;
 
@@ -49,11 +50,11 @@ public sealed class ReferenceAsset
     [JsonIgnore]
     public string CategoryDisplayName => Category switch
     {
-        ReferenceAssetCategory.CharacterSheet => "キャラクターシート",
-        ReferenceAssetCategory.Background => "舞台・背景",
-        ReferenceAssetCategory.ArtStyle => "画風・テイスト",
-        ReferenceAssetCategory.Item => "アイテム・小物",
-        _ => "その他"
+        ReferenceAssetCategory.CharacterSheet => LocalizationService.Instance.Get("Enum.AssetCategory.CharacterSheet"),
+        ReferenceAssetCategory.Background => LocalizationService.Instance.Get("Enum.AssetCategory.Background"),
+        ReferenceAssetCategory.ArtStyle => LocalizationService.Instance.Get("Enum.AssetCategory.ArtStyle"),
+        ReferenceAssetCategory.Item => LocalizationService.Instance.Get("Enum.AssetCategory.Item"),
+        _ => LocalizationService.Instance.Get("Enum.AssetCategory.Other")
     };
 
     [JsonIgnore]

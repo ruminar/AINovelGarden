@@ -11,15 +11,15 @@
         <!-- Top Action Bar -->
         <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="14,10" Margin="0,0,0,10">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="🎨 小説挿絵の提案・承認・Nano Banana 作画" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0" />
-                    <Button Content="✨ AIで挿絵案を提案" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ProposeIllustrationsCommand}" Margin="0,0,6,0" />
-                    <Button Content="＋ 手動枠を追加" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding AddManualIllustrationCommand}" Margin="0,0,6,0" />
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="🍌 承認済みを一括生成" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding GenerateAllApprovedCommand}" Margin="0,0,8,0" />
-                    <Button Content="👁 プレビュー・出力へ →" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding NavigateCommand}" CommandParameter="Preview" />
-                </StackPanel>
+                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <Button Content="{infra:Loc Illustrations.GenerateAllButton}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding GenerateAllApprovedCommand}" Margin="0,0,8,4" />
+                    <Button Content="{infra:Loc Main.Nav.Preview}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding NavigateCommand}" CommandParameter="Preview" Margin="0,0,0,4" />
+                </WrapPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="{infra:Loc Illustrations.Header}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,4" />
+                    <Button Content="{infra:Loc Illustrations.ProposeButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ProposeIllustrationsCommand}" Margin="0,0,6,4" />
+                    <Button Content="{infra:Loc Illustrations.AddManualButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding AddManualIllustrationCommand}" Margin="0,0,6,4" />
+                </WrapPanel>
             </DockPanel>
         </Border>
 
@@ -36,7 +36,7 @@
             <!-- Left: Illustration Slots List -->
             <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="10">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="この話の挿絵枠一覧" Style="{StaticResource SectionTitleStyle}" Margin="4,0,0,8" />
+                    <TextBlock DockPanel.Dock="Top" Text="{infra:Loc Illustrations.ListHeader}" Style="{StaticResource SectionTitleStyle}" Margin="4,0,0,8" />
                     <ListBox ItemsSource="{Binding CurrentIllustrations}"
                              SelectedItem="{Binding SelectedIllustration, Mode=TwoWay}"
                              BorderThickness="0"
@@ -53,7 +53,7 @@
                                         </Grid.ColumnDefinitions>
                                         <Border Grid.Column="0" Width="64" Height="48" CornerRadius="6" Background="{DynamicResource SurfaceMutedBrush}" ClipToBounds="True">
                                             <Grid>
-                                                <TextBlock Text="未生成" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                <TextBlock Text="{infra:Loc Illustrations.NotGeneratedShort}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 <Image Source="{Binding SelectedImageAbsolutePath, Converter={StaticResource FilePathToImage}, ConverterParameter=160}" Stretch="UniformToFill" />
                                             </Grid>
                                         </Border>
@@ -77,8 +77,8 @@
                 <Grid>
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                                 Visibility="{Binding HasSelectedIllustration, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}">
-                        <TextBlock Text="🎨 挿絵枠がまだありません" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,6" />
-                        <TextBlock Text="「✨ AIで挿絵案を提案」または「＋ 手動枠を追加」から始めましょう。" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                        <TextBlock Text="{infra:Loc Illustrations.EmptyTitle}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                        <TextBlock Text="{infra:Loc Illustrations.EmptyHint}" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto"
@@ -98,10 +98,10 @@
                             <StackPanel Grid.Column="0">
                                 <DockPanel Margin="0,0,0,10">
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                        <Button Content="マーカーを本文へ挿入" Style="{StaticResource SecondaryButtonStyle}"
+                                        <Button Content="{infra:Loc Illustrations.InsertMarkerButton}" Style="{StaticResource SecondaryButtonStyle}"
                                                 Command="{Binding DataContext.InsertIllustrationMarkerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 Margin="0,0,6,0" />
-                                        <Button Content="🗑 削除" Style="{StaticResource DangerButtonStyle}"
+                                        <Button Content="{infra:Loc Illustrations.DeleteButton}" Style="{StaticResource DangerButtonStyle}"
                                                 Command="{Binding DataContext.DeleteIllustrationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                                     </StackPanel>
                                     <Border Background="{Binding Status, Converter={StaticResource IllStatusToBrush}}" CornerRadius="99" Padding="10,3" VerticalAlignment="Center">
@@ -116,11 +116,11 @@
                                         <ColumnDefinition Width="110" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="挿絵タイトル" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBlock Text="{infra:Loc Illustrations.TitleLabel}" Style="{StaticResource FieldLabelStyle}" />
                                         <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="アスペクト比" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBlock Text="{infra:Loc Illustrations.AspectLabel}" Style="{StaticResource FieldLabelStyle}" />
                                         <ComboBox ItemsSource="{Binding DataContext.AspectRatioPresets, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                   SelectedItem="{Binding AspectRatio, Mode=TwoWay}" />
                                     </StackPanel>
@@ -132,19 +132,19 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                        <TextBlock Text="挿入位置メモ" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBlock Text="{infra:Loc Illustrations.PlacementLabel}" Style="{StaticResource FieldLabelStyle}" />
                                         <TextBox Text="{Binding PlacementDescription, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
-                                    <CheckBox Grid.Column="1" Content="扉絵・冒頭挿絵扱い" IsChecked="{Binding IsCoverOrFrontispiece}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+                                    <CheckBox Grid.Column="1" Content="{infra:Loc Illustrations.FrontispieceCheck}" IsChecked="{Binding IsCoverOrFrontispiece}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
                                 </Grid>
 
-                                <TextBlock Text="演出上の狙い（AI提案メモ）" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{infra:Loc Illustrations.PurposeLabel}" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBox Text="{Binding Purpose, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
 
-                                <TextBlock Text="キャプション（プレビュー・青空文庫キャプション注記に使用・任意）" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{infra:Loc Illustrations.CaptionLabel}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
                                 <TextBox Text="{Binding Caption, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
 
-                                <TextBlock Text="作画指示プロンプト（確認・修正してから承認してください）" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{infra:Loc Illustrations.PromptLabel}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
                                 <TextBox Text="{Binding Prompt, UpdateSourceTrigger=PropertyChanged}"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
@@ -155,10 +155,10 @@
 
                                 <!-- Reference Images Multi-Select -->
                                 <DockPanel Margin="0,0,0,6">
-                                    <Button DockPanel.Dock="Right" Content="🖼 参考画像を登録・管理" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11.5"
+                                    <Button DockPanel.Dock="Right" Content="{infra:Loc Main.Nav.Assets}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11.5"
                                             Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="Assets" />
-                                    <TextBlock Text="作画に渡す参考画像・キャラクターシート（複数選択可）" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0" />
+                                            CommandParameter="Assets" Margin="8,0,0,0" />
+                                    <TextBlock Text="{infra:Loc Illustrations.RefsLabel}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0" TextWrapping="Wrap" />
                                 </DockPanel>
 
                                 <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Background="{DynamicResource SurfaceSubtleBrush}" Margin="0,0,0,14" MaxHeight="165">
@@ -192,18 +192,18 @@
                                 <!-- Approval & Generation Gate -->
                                 <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
                                     <StackPanel>
-                                        <TextBlock Text="ステップ: 作画指示を確認・修正 → 承認 → Nano Banana で生成" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,8" />
+                                        <TextBlock Text="{infra:Loc Illustrations.WorkflowStepHint}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
                                         <WrapPanel>
                                             <Button Content="{Binding ApproveButtonLabel}"
                                                     Style="{StaticResource SecondaryButtonStyle}"
                                                     Command="{Binding DataContext.ToggleApproveIllustrationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     Margin="0,0,8,4" />
-                                            <Button Content="🍌 Nano Banana で挿絵を生成 / 再生成"
+                                            <Button Content="{infra:Loc Illustrations.GenerateButton}"
                                                     Style="{StaticResource PrimaryButtonStyle}"
                                                     Command="{Binding DataContext.GenerateIllustrationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     IsEnabled="{Binding IsApproved}"
                                                     Margin="0,0,8,4" />
-                                            <Button Content="📁 ローカル画像に差し替え"
+                                            <Button Content="{infra:Loc Illustrations.ReplaceButton}"
                                                     Style="{StaticResource SecondaryButtonStyle}"
                                                     Command="{Binding DataContext.ReplaceIllustrationImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     Margin="0,0,0,4" />
@@ -219,26 +219,26 @@
 
                             <!-- Right: Image Preview & Version History -->
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="生成挿絵プレビュー" Style="{StaticResource SectionTitleStyle}" />
+                                <TextBlock Text="{infra:Loc Illustrations.PreviewHeader}" Style="{StaticResource SectionTitleStyle}" />
                                 <Border Background="{DynamicResource SurfaceMutedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Height="240" ClipToBounds="True" Margin="0,0,0,10">
                                     <Grid>
-                                        <TextBlock Text="まだ挿絵が生成されていません" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        <TextBlock Text="{infra:Loc Illustrations.NotGeneratedYet}" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="12"
                                                    Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
                                         <Image Source="{Binding SelectedImageAbsolutePath, Converter={StaticResource FilePathToImage}}" Stretch="Uniform" />
                                     </Grid>
                                 </Border>
 
                                 <WrapPanel Margin="0,0,0,12">
-                                    <Button Content="📋 画像をコピー" Style="{StaticResource SecondaryButtonStyle}"
+                                    <Button Content="{infra:Loc Illustrations.CopyButton}" Style="{StaticResource SecondaryButtonStyle}"
                                             Command="{Binding DataContext.CopyIllustrationImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
                                             Margin="0,0,6,4" />
-                                    <Button Content="🔍 外部ビューアで開く" Style="{StaticResource SecondaryButtonStyle}"
+                                    <Button Content="{infra:Loc Illustrations.OpenExternalButton}" Style="{StaticResource SecondaryButtonStyle}"
                                             Command="{Binding DataContext.OpenIllustrationExternalCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             Margin="0,0,0,4" />
                                 </WrapPanel>
 
-                                <TextBlock Text="生成・差し替え履歴（クリックで切替）" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{infra:Loc Illustrations.HistoryHeader}" Style="{StaticResource FieldLabelStyle}" />
                                 <ItemsControl ItemsSource="{Binding Versions}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -262,10 +262,9 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <TextBlock Text="{Binding MarkerToken, StringFormat='本文挿入マーカー: {0}'}"
-                                           FontSize="11"
-                                           Foreground="{DynamicResource TextSecondaryBrush}"
-                                           Margin="0,8,0,0" />
+                                <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,8,0,0" TextWrapping="Wrap">
+                                    <Run Text="{infra:Loc Illustrations.MarkerPrefix}" /><Run Text="{Binding MarkerToken, Mode=OneWay}" />
+                                </TextBlock>
                             </StackPanel>
                         </infra:SplitPanelGrid>
                     </ScrollViewer>

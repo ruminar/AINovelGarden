@@ -83,7 +83,7 @@ public sealed class GitHubUpdates : IDisposable
             size <= 0 ||
             size > maxSize)
         {
-            throw new InvalidDataException($"リリース添付ファイルを検証できませんでした: {name}");
+            throw new InvalidDataException(UpdateLocalization.Format("GitHub.AssetValidationFailed", name));
         }
 
         return new UpdateAsset(name, size, item.TryGetProperty("digest", out var digest) ? digest.GetString() : null);
@@ -93,7 +93,7 @@ public sealed class GitHubUpdates : IDisposable
     {
         if (UpdateLayout.Exists(layout.AttemptPath))
         {
-            throw new IOException("前回の更新の後処理が完了していません。アプリを再起動してからお試しください。");
+            throw new IOException(UpdateLocalization.Get("GitHub.PreviousCleanupIncomplete"));
         }
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -108,7 +108,7 @@ public sealed class GitHubUpdates : IDisposable
 
             if (candidate.Zip.Size != manifest.Size || !MatchesDigest(candidate.Zip.Digest, manifest.Sha256))
             {
-                throw new InvalidDataException("GitHub ReleaseのZIP情報が署名済みマニフェストと一致しません。");
+                throw new InvalidDataException(UpdateLocalization.Get("GitHub.ZipMismatch"));
             }
 
             using (var response = await GetAssetAsync(candidate.Tag, candidate.Zip.Name, deadline.Token))
@@ -146,7 +146,7 @@ public sealed class GitHubUpdates : IDisposable
         output.Position = 0;
         if (!MatchesDigest(asset.Digest, UpdatePackage.Hash(output)))
         {
-            throw new InvalidDataException($"ダウンロードしたファイルのハッシュが一致しません: {asset.Name}");
+            throw new InvalidDataException(UpdateLocalization.Format("GitHub.DownloadHashMismatch", asset.Name));
         }
         return output.ToArray();
     }
@@ -164,7 +164,7 @@ public sealed class GitHubUpdates : IDisposable
                 uri.UserInfo.Length != 0 ||
                 uri.Host is not ("github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
             {
-                throw new InvalidDataException("許可されていないダウンロード先へリダイレクトされました。");
+                throw new InvalidDataException(UpdateLocalization.Get("GitHub.DisallowedRedirect"));
             }
 
             var response = await _client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token);
@@ -184,13 +184,13 @@ public sealed class GitHubUpdates : IDisposable
                     uri = new Uri(uri, location);
                     if (uri.Host == "github.com")
                     {
-                        throw new InvalidDataException("別のGitHubリリース先へリダイレクトされました。");
+                        throw new InvalidDataException(UpdateLocalization.Get("GitHub.CrossReleaseRedirect"));
                     }
                 }
             }
         }
 
-        throw new InvalidDataException("ダウンロードのリダイレクト回数上限を超えました。");
+        throw new InvalidDataException(UpdateLocalization.Get("GitHub.TooManyRedirects"));
     }
 
     private static async Task<byte[]> ReadSmallAsync(HttpResponseMessage response, int maxBytes, CancellationToken token)
@@ -218,7 +218,7 @@ public sealed class GitHubUpdates : IDisposable
             expected > maximum ||
             (response.Content.Headers.ContentLength is { } length && length != expected))
         {
-            throw new InvalidDataException("ダウンロードファイルのサイズが不正です。");
+            throw new InvalidDataException(UpdateLocalization.Get("GitHub.InvalidDownloadSize"));
         }
 
         using var input = await response.Content.ReadAsStreamAsync(token);
@@ -230,14 +230,14 @@ public sealed class GitHubUpdates : IDisposable
             copied += count;
             if (copied > expected)
             {
-                throw new InvalidDataException("ダウンロードサイズが上限を超過しました。");
+                throw new InvalidDataException(UpdateLocalization.Get("GitHub.DownloadSizeExceeded"));
             }
             await output.WriteAsync(buffer.AsMemory(0, count), token);
         }
 
         if (exact && copied != expected)
         {
-            throw new InvalidDataException("ダウンロードが途中で終了しました。");
+            throw new InvalidDataException(UpdateLocalization.Get("GitHub.DownloadIncomplete"));
         }
     }
 

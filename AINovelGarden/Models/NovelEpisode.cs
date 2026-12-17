@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AINovelGarden.Services;
 
 namespace AINovelGarden.Models;
 
@@ -41,12 +42,12 @@ public sealed class SettingCandidate
     [JsonIgnore]
     public string KindDisplayName => Kind switch
     {
-        SettingCandidateKind.Character => "登場人物",
-        SettingCandidateKind.Relationship => "人物関係",
-        SettingCandidateKind.Lore => "固有設定",
-        SettingCandidateKind.Foreshadowing => "伏線",
-        SettingCandidateKind.TimelineEvent => "重要な出来事・変化",
-        _ => "設定"
+        SettingCandidateKind.Character => LocalizationService.Instance.Get("Enum.CandidateKind.Character"),
+        SettingCandidateKind.Relationship => LocalizationService.Instance.Get("Enum.CandidateKind.Relationship"),
+        SettingCandidateKind.Lore => LocalizationService.Instance.Get("Enum.CandidateKind.Lore"),
+        SettingCandidateKind.Foreshadowing => LocalizationService.Instance.Get("Enum.CandidateKind.Foreshadowing"),
+        SettingCandidateKind.TimelineEvent => LocalizationService.Instance.Get("Enum.CandidateKind.TimelineEvent"),
+        _ => LocalizationService.Instance.Get("Enum.CandidateKind.Default")
     };
 }
 
@@ -122,18 +123,20 @@ public sealed class NovelEpisode
     public bool IsUncategorized => !IsStandalone && string.IsNullOrWhiteSpace(ChapterId);
 
     [JsonIgnore]
-    public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? $"第{EpisodeNumber}話（無題）" : Title;
+    public string DisplayTitle => string.IsNullOrWhiteSpace(Title)
+        ? LocalizationService.Instance.Format("Common.EpisodeUntitled", EpisodeNumber)
+        : Title;
 
     [JsonIgnore]
-    public string EpisodeLabel => $"第{EpisodeNumber}話";
+    public string EpisodeLabel => LocalizationService.Instance.Format("Common.EpisodeNumberLabel", EpisodeNumber);
 
     [JsonIgnore]
     public string StatusDisplayName => Status switch
     {
-        EpisodeStatus.Idea => "構想中",
-        EpisodeStatus.Drafting => "執筆中",
-        EpisodeStatus.Revising => "推敲中",
-        EpisodeStatus.Completed => "完成",
-        _ => "執筆中"
+        EpisodeStatus.Idea => LocalizationService.Instance.Get("Enum.EpisodeStatus.Idea"),
+        EpisodeStatus.Drafting => LocalizationService.Instance.Get("Enum.EpisodeStatus.Drafting"),
+        EpisodeStatus.Revising => LocalizationService.Instance.Get("Enum.EpisodeStatus.Revising"),
+        EpisodeStatus.Completed => LocalizationService.Instance.Get("Enum.EpisodeStatus.Completed"),
+        _ => LocalizationService.Instance.Get("Enum.EpisodeStatus.Drafting")
     };
 }
