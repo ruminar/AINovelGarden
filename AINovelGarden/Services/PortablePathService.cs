@@ -16,6 +16,8 @@ public sealed partial class PortablePathService
     public string AssetsDirectory { get; }
     public string AssetImagesDirectory { get; }
     public string NovelsDirectory { get; }
+    public string StandaloneEpisodesDirectory { get; }
+    public string StandaloneExportsDirectory { get; }
     public string WebView2UserDataDirectory { get; }
     public string LogsDirectory { get; }
     public string TempDirectory { get; }
@@ -37,6 +39,8 @@ public sealed partial class PortablePathService
         AssetsDirectory = Path.Combine(DataDirectory, "assets");
         AssetImagesDirectory = Path.Combine(AssetsDirectory, "images");
         NovelsDirectory = Path.Combine(DataDirectory, "novels");
+        StandaloneEpisodesDirectory = Path.Combine(DataDirectory, "standalone-episodes");
+        StandaloneExportsDirectory = Path.Combine(StandaloneEpisodesDirectory, "_exports");
         WebView2UserDataDirectory = Path.Combine(DataDirectory, "webview2");
         LogsDirectory = Path.Combine(DataDirectory, "logs");
         TempDirectory = Path.Combine(DataDirectory, "temp");
@@ -55,6 +59,7 @@ public sealed partial class PortablePathService
         Directory.CreateDirectory(AssetsDirectory);
         Directory.CreateDirectory(AssetImagesDirectory);
         Directory.CreateDirectory(NovelsDirectory);
+        Directory.CreateDirectory(StandaloneEpisodesDirectory);
         Directory.CreateDirectory(WebView2UserDataDirectory);
         Directory.CreateDirectory(LogsDirectory);
         Directory.CreateDirectory(TempDirectory);
@@ -88,16 +93,28 @@ public sealed partial class PortablePathService
     public string GetNovelExportsDirectory(string novelFolderName) =>
         Path.Combine(GetNovelDirectory(novelFolderName), "exports");
 
-    public string GetEpisodeDirectory(string novelFolderName, string episodeFolderName)
+    public string GetExportsDirectory(string? novelFolderName) =>
+        string.IsNullOrWhiteSpace(novelFolderName)
+            ? StandaloneExportsDirectory
+            : GetNovelExportsDirectory(novelFolderName);
+
+    public string GetEpisodeDirectory(string? novelFolderName, string episodeFolderName)
     {
-        var episodesRoot = GetNovelEpisodesDirectory(novelFolderName);
+        var episodesRoot = string.IsNullOrWhiteSpace(novelFolderName)
+            ? StandaloneEpisodesDirectory
+            : GetNovelEpisodesDirectory(novelFolderName);
         var safeEpisode = SanitizePathSegment(episodeFolderName, "episode");
+        if (string.IsNullOrWhiteSpace(novelFolderName) &&
+            string.Equals(safeEpisode, "_exports", StringComparison.OrdinalIgnoreCase))
+        {
+            safeEpisode = "episode_exports";
+        }
         var dir = Path.GetFullPath(Path.Combine(episodesRoot, safeEpisode));
         EnsureUnderDirectory(episodesRoot, dir);
         return dir;
     }
 
-    public string GetEpisodeImagesDirectory(string novelFolderName, string episodeFolderName) =>
+    public string GetEpisodeImagesDirectory(string? novelFolderName, string episodeFolderName) =>
         Path.Combine(GetEpisodeDirectory(novelFolderName, episodeFolderName), "images");
 
     public string ResolveDataRelativePath(string relativePath)
@@ -113,7 +130,7 @@ public sealed partial class PortablePathService
         return fullPath;
     }
 
-    public string ResolveEpisodeRelativePath(string novelFolderName, string episodeFolderName, string relativePath)
+    public string ResolveEpisodeRelativePath(string? novelFolderName, string episodeFolderName, string relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath))
         {

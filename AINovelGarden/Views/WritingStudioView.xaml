@@ -38,11 +38,22 @@
                                 <ColumnDefinition Width="105" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="所属章" Style="{StaticResource FieldLabelStyle}" />
-                                <ComboBox ItemsSource="{Binding CurrentChapters}"
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right"
+                                            Content="変更"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Padding="5,1"
+                                            FontSize="10"
+                                            Command="{Binding AssignEpisodeCommand}"
+                                            ToolTip="作品・章・未分類・未所属の所属を変更" />
+                                    <TextBlock Text="所属章" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ComboBox ItemsSource="{Binding EpisodeChapterChoices}"
                                           DisplayMemberPath="DisplayTitle"
                                           SelectedValuePath="Id"
-                                          SelectedValue="{Binding EpisodeChapterId, Mode=TwoWay}" />
+                                          SelectedValue="{Binding EpisodeChapterId, Mode=TwoWay}"
+                                          IsEnabled="{Binding CanChangeEpisodeChapter}"
+                                          ToolTip="{Binding EpisodeAssignmentBadgeText}" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="話数" Style="{StaticResource FieldLabelStyle}" />

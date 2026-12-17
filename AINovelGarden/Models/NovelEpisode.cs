@@ -109,6 +109,12 @@ public sealed class NovelEpisode
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
 
     [JsonIgnore]
+    public bool IsStandalone => string.IsNullOrWhiteSpace(NovelId);
+
+    [JsonIgnore]
+    public bool IsUncategorized => !IsStandalone && string.IsNullOrWhiteSpace(ChapterId);
+
+    [JsonIgnore]
     public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? $"第{EpisodeNumber}話（無題）" : Title;
 
     [JsonIgnore]

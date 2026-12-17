@@ -157,7 +157,7 @@ public sealed partial class NovelExportService
             : PortablePathService.SanitizePathSegment($"{ordered[0].EpisodeLabel}_{ordered[0].DisplayTitle}", $"ep{ordered[0].EpisodeNumber:D3}");
 
         var outDir = string.IsNullOrWhiteSpace(customOutputDirectory)
-            ? Path.Combine(_paths.GetNovelExportsDirectory(novel.FolderName), formatFolder, baseName)
+            ? Path.Combine(_paths.GetExportsDirectory(novel.FolderName), formatFolder, baseName)
             : customOutputDirectory;
 
         Directory.CreateDirectory(outDir);

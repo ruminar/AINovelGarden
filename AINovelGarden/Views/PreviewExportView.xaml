@@ -110,7 +110,7 @@
                         <TextBlock Text="出力対象" Style="{StaticResource FieldLabelStyle}" />
                         <StackPanel Margin="0,0,0,10">
                             <RadioButton Content="現在のエピソードのみ" IsChecked="{Binding ExportFullNovel, Converter={StaticResource InverseBool}}" Margin="0,0,0,4" />
-                            <RadioButton Content="作品全体（全章・全エピソードを1つに結合）" IsChecked="{Binding ExportFullNovel, Mode=TwoWay}" FontWeight="SemiBold" />
+                            <RadioButton Content="作品全体（全章・全エピソードを1つに結合）" IsChecked="{Binding ExportFullNovel, Mode=TwoWay}" IsEnabled="{Binding CanExportFullNovel}" FontWeight="SemiBold" />
                         </StackPanel>
 
                         <TextBlock Text="青空文庫・プレーンテキスト出力時の字下げ反映" Style="{StaticResource FieldLabelStyle}" />

@@ -1,0 +1,1107 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Input;
+using AINovelGarden.Infrastructure;
+using AINovelGarden.Models;
+using AINovelGarden.Services;
+
+namespace AINovelGarden.ViewModels;
+
+public sealed partial class MainViewModel
+{
+    private readonly Dictionary<string, List<NovelEpisode>> _episodesByNovelId = new(StringComparer.Ordinal);
+    private readonly List<NovelEpisode> _standaloneEpisodes = [];
+    private readonly Dictionary<string, ExplorerTreeNodeViewModel> _treeNodeByKey = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _expandedNodeKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _hiddenNovelIds = new(StringComparer.Ordinal);
+    private readonly List<ConsultationMessage> _standaloneConsultationHistory = [];
+
+    private bool _suppressTreeEvents;
+    private NovelEpisode? _pendingEpisodeToSelectOnNovelSwitch;
+    private ExplorerTreeNodeViewModel? _selectedTreeNode;
+
+    public ObservableCollection<ExplorerTreeNodeViewModel> ExplorerTreeRoots { get; } = [];
+    public ObservableCollection<ChapterChoiceOption> EpisodeChapterChoices { get; } = [];
+
+    // Dialog hooks supplied by MainWindow (null-safe for headless unit tests)
+    public Func<IReadOnlyList<NovelVisibilityItemViewModel>, bool>? ShowNovelVisibilityDialogHandler { get; set; }
+    public Func<EpisodeItemViewModel, NovelItemViewModel?, (bool Confirmed, NovelItemViewModel? TargetNovel, string? TargetChapterId)>? ShowEpisodeAssignmentDialogHandler { get; set; }
+
+    // Tree & assignment commands
+    public ICommand OpenNovelVisibilityManagerCommand { get; private set; } = null!;
+    public ICommand HideNovelFromTreeCommand { get; private set; } = null!;
+    public ICommand AssignEpisodeCommand { get; private set; } = null!;
+    public ICommand UnassignEpisodeChapterCommand { get; private set; } = null!;
+    public ICommand UnassignEpisodeNovelCommand { get; private set; } = null!;
+    public ICommand NewStandaloneEpisodeCommand { get; private set; } = null!;
+    public ICommand AddEpisodeToNodeCommand { get; private set; } = null!;
+    public ICommand AddChapterToNovelNodeCommand { get; private set; } = null!;
+    public ICommand DeleteChapterNodeCommand { get; private set; } = null!;
+    public ICommand OpenStandaloneFolderCommand { get; private set; } = null!;
+    public ICommand OpenTreeNodeFolderCommand { get; private set; } = null!;
+    public ICommand OpenNovelBibleNodeCommand { get; private set; } = null!;
+    public ICommand DeleteNovelNodeCommand { get; private set; } = null!;
+    public ICommand DuplicateEpisodeNodeCommand { get; private set; } = null!;
+    public ICommand DeleteEpisodeNodeCommand { get; private set; } = null!;
+
+    public ExplorerTreeNodeViewModel? SelectedTreeNode
+    {
+        get => _selectedTreeNode;
+        set
+        {
+            if (_selectedTreeNode == value) return;
+            _selectedTreeNode = value;
+            OnPropertyChanged();
+            if (!_suppressTreeEvents && value is not null)
+            {
+                ActivateTreeNode(value);
+            }
+        }
+    }
+
+    public bool IsSelectedEpisodeStandalone => SelectedEpisode?.Model.IsStandalone == true;
+    public bool CanChangeEpisodeChapter => SelectedEpisode is not null && !IsSelectedEpisodeStandalone;
+    public bool CanExportFullNovel => SelectedNovel is not null && !IsSelectedEpisodeStandalone;
+    public int HiddenNovelsCount => _hiddenNovelIds.Count(id => Novels.Any(n => n.Id == id));
+    public string VisibilityButtonTooltip => HiddenNovelsCount > 0
+        ? $"作品表示管理（現在 {HiddenNovelsCount} 件の作品を非表示中）"
+        : "ツリービューに表示する作品を管理";
+
+    public string EpisodeAssignmentBadgeText
+    {
+        get
+        {
+            if (SelectedEpisode is null) return string.Empty;
+            if (SelectedEpisode.Model.IsStandalone) return "未所属（独立エピソード）";
+            var novelTitle = SelectedNovel?.DisplayTitle ?? "(作品)";
+            var chTitle = string.IsNullOrWhiteSpace(SelectedEpisode.Model.ChapterId)
+                ? "未分類"
+                : SelectedNovel?.Model.Chapters.FirstOrDefault(c => c.Id == SelectedEpisode.Model.ChapterId)?.DisplayTitle ?? "未分類";
+            return $"{novelTitle} / {chTitle}";
+        }
+    }
+
+    private void InitializeExplorerCommands()
+    {
+        OpenNovelVisibilityManagerCommand = new RelayCommand(OpenNovelVisibilityManager);
+        HideNovelFromTreeCommand = new RelayCommand(p => HideNovelFromTree(ResolveNovelFromParam(p)), p => ResolveNovelFromParam(p) is not null);
+        AssignEpisodeCommand = new RelayCommand(p => OpenEpisodeAssignmentDialog(ResolveEpisodeFromParam(p)), p => ResolveEpisodeFromParam(p) is not null);
+        UnassignEpisodeChapterCommand = new RelayCommand(p => UnassignEpisodeChapter(ResolveEpisodeFromParam(p)), p =>
+        {
+            var ep = ResolveEpisodeFromParam(p);
+            return ep is not null && !ep.Model.IsStandalone && !string.IsNullOrWhiteSpace(ep.Model.ChapterId);
+        });
+        UnassignEpisodeNovelCommand = new RelayCommand(p => UnassignEpisodeNovel(ResolveEpisodeFromParam(p)), p =>
+        {
+            var ep = ResolveEpisodeFromParam(p);
+            return ep is not null && !ep.Model.IsStandalone;
+        });
+        NewStandaloneEpisodeCommand = new RelayCommand(CreateStandaloneEpisode);
+        AddEpisodeToNodeCommand = new RelayCommand(p => CreateEpisodeForTreeNode(p as ExplorerTreeNodeViewModel));
+        AddChapterToNovelNodeCommand = new RelayCommand(p =>
+        {
+            if (p is ExplorerTreeNodeViewModel { Novel: not null } node)
+            {
+                if (SelectedNovel != node.Novel) SelectedNovel = node.Novel;
+                AddChapter();
+            }
+        });
+        DeleteChapterNodeCommand = new RelayCommand(p =>
+        {
+            if (p is ExplorerTreeNodeViewModel { Novel: not null, Chapter: not null } node)
+            {
+                if (SelectedNovel != node.Novel) SelectedNovel = node.Novel;
+                SelectedChapterForManagement = CurrentChapters.FirstOrDefault(c => c.Id == node.Chapter.Id);
+                DeleteSelectedChapter();
+            }
+        });
+        OpenStandaloneFolderCommand = new RelayCommand(() => OpenFolderInExplorer(Paths.StandaloneEpisodesDirectory));
+        OpenTreeNodeFolderCommand = new RelayCommand(p => OpenFolderForTreeNode(p as ExplorerTreeNodeViewModel));
+        OpenNovelBibleNodeCommand = new RelayCommand(p =>
+        {
+            var novel = ResolveNovelFromParam(p);
+            if (novel is not null)
+            {
+                if (SelectedNovel != novel) SelectedNovel = novel;
+                ActiveTab = "Bible";
+            }
+        });
+        DeleteNovelNodeCommand = new RelayCommand(p =>
+        {
+            var novel = ResolveNovelFromParam(p);
+            if (novel is not null)
+            {
+                if (SelectedNovel != novel) SelectedNovel = novel;
+                DeleteCurrentNovel();
+            }
+        });
+        DuplicateEpisodeNodeCommand = new RelayCommand(p =>
+        {
+            var ep = ResolveEpisodeFromParam(p);
+            if (ep is not null)
+            {
+                SelectEpisodeItem(ep);
+                DuplicateCurrentEpisode();
+            }
+        });
+        DeleteEpisodeNodeCommand = new RelayCommand(p =>
+        {
+            var ep = ResolveEpisodeFromParam(p);
+            if (ep is not null)
+            {
+                SelectEpisodeItem(ep);
+                DeleteCurrentEpisode();
+            }
+        });
+    }
+
+    private NovelItemViewModel? ResolveNovelFromParam(object? param) => param switch
+    {
+        ExplorerTreeNodeViewModel node => node.Novel,
+        NovelItemViewModel novel => novel,
+        _ => SelectedNovel
+    };
+
+    private EpisodeItemViewModel? ResolveEpisodeFromParam(object? param) => param switch
+    {
+        ExplorerTreeNodeViewModel node => node.Episode,
+        EpisodeItemViewModel ep => ep,
+        _ => SelectedEpisode
+    };
+
+    private void LoadTreeNavigationSettingsIntoMemory()
+    {
+        _hiddenNovelIds.Clear();
+        _expandedNodeKeys.Clear();
+        var nav = Settings.TreeNavigation;
+        if (nav is null) return;
+
+        foreach (var id in nav.HiddenNovelIds)
+        {
+            if (!string.IsNullOrWhiteSpace(id)) _hiddenNovelIds.Add(id);
+        }
+        foreach (var key in nav.ExpandedNodeKeys)
+        {
+            if (!string.IsNullOrWhiteSpace(key)) _expandedNodeKeys.Add(key);
+        }
+    }
+
+    public void SyncTreeStateToSettings()
+    {
+        var nav = Settings.TreeNavigation;
+        nav.HasSavedState = true;
+        nav.HiddenNovelIds = _hiddenNovelIds.OrderBy(x => x, StringComparer.Ordinal).ToList();
+        nav.ExpandedNodeKeys = _expandedNodeKeys.OrderBy(x => x, StringComparer.Ordinal).ToList();
+        nav.SelectedNodeKey = SelectedTreeNode?.Key
+            ?? (SelectedEpisode is not null
+                ? ExplorerTreeNodeViewModel.BuildEpisodeKey(SelectedEpisode.Model)
+                : SelectedNovel is not null
+                    ? ExplorerTreeNodeViewModel.BuildNovelKey(SelectedNovel.Id)
+                    : null);
+    }
+
+    private void OnTreeNodeExpandedChanged(ExplorerTreeNodeViewModel node, bool isExpanded)
+    {
+        if (_suppressTreeEvents) return;
+        if (isExpanded)
+        {
+            _expandedNodeKeys.Add(node.Key);
+        }
+        else
+        {
+            _expandedNodeKeys.Remove(node.Key);
+        }
+        Settings.TreeNavigation.HasSavedState = true;
+    }
+
+    private List<NovelEpisode> GetOrLoadCachedEpisodes(NovelProject novel)
+    {
+        if (!_episodesByNovelId.TryGetValue(novel.Id, out var episodes))
+        {
+            episodes = Repository.LoadEpisodesForNovel(novel, readOnly: _readOnlyProbe, loadBodies: false);
+            _episodesByNovelId[novel.Id] = episodes;
+        }
+        return episodes;
+    }
+
+    private void RebuildExplorerTree(string? preferredSelectKey = null)
+    {
+        var previousSuppress = _suppressTreeEvents;
+        _suppressTreeEvents = true;
+        try
+        {
+            var selectKey = preferredSelectKey
+                ?? SelectedTreeNode?.Key
+                ?? (SelectedEpisode is not null ? ExplorerTreeNodeViewModel.BuildEpisodeKey(SelectedEpisode.Model) : null)
+                ?? (SelectedNovel is not null ? ExplorerTreeNodeViewModel.BuildNovelKey(SelectedNovel.Id) : null);
+
+            ExplorerTreeRoots.Clear();
+            _treeNodeByKey.Clear();
+
+            var isFirstDefaultExpand = !Settings.TreeNavigation.HasSavedState && _expandedNodeKeys.Count == 0;
+            var firstVisibleNovelExpanded = false;
+
+            foreach (var novelVm in Novels)
+            {
+                if (_hiddenNovelIds.Contains(novelVm.Id))
+                {
+                    continue;
+                }
+
+                var novel = novelVm.Model;
+                var novelKey = ExplorerTreeNodeViewModel.BuildNovelKey(novel.Id);
+                var novelNode = new ExplorerTreeNodeViewModel(
+                    novelKey,
+                    ExplorerNodeKind.Novel,
+                    novel: novelVm,
+                    onExpandedChanged: OnTreeNodeExpandedChanged);
+
+                var episodes = GetOrLoadCachedEpisodes(novel);
+                var chapterMap = novel.Chapters.ToDictionary(c => c.Id, c => c, StringComparer.Ordinal);
+                var episodesByChapter = new Dictionary<string, List<NovelEpisode>>(StringComparer.Ordinal);
+                var uncategorizedEpisodes = new List<NovelEpisode>();
+
+                foreach (var ep in episodes.OrderBy(e => e.EpisodeNumber).ThenBy(e => e.CreatedAt))
+                {
+                    if (!string.IsNullOrWhiteSpace(ep.ChapterId) && chapterMap.ContainsKey(ep.ChapterId))
+                    {
+                        if (!episodesByChapter.TryGetValue(ep.ChapterId, out var list))
+                        {
+                            list = [];
+                            episodesByChapter[ep.ChapterId] = list;
+                        }
+                        list.Add(ep);
+                    }
+                    else
+                    {
+                        uncategorizedEpisodes.Add(ep);
+                    }
+                }
+
+                var firstChapterInFirstNovel = false;
+                foreach (var ch in novel.Chapters.OrderBy(c => c.Order))
+                {
+                    var chVm = new ChapterItemViewModel(ch);
+                    var chKey = ExplorerTreeNodeViewModel.BuildChapterKey(novel.Id, ch.Id);
+                    var chNode = new ExplorerTreeNodeViewModel(
+                        chKey,
+                        ExplorerNodeKind.Chapter,
+                        novel: novelVm,
+                        chapter: chVm,
+                        onExpandedChanged: OnTreeNodeExpandedChanged)
+                    {
+                        Parent = novelNode
+                    };
+
+                    if (episodesByChapter.TryGetValue(ch.Id, out var chEpisodes))
+                    {
+                        foreach (var ep in chEpisodes)
+                        {
+                            var epVm = FindOrCreateEpisodeVmForTree(ep, ch.DisplayTitle);
+                            var epKey = ExplorerTreeNodeViewModel.BuildEpisodeKey(ep);
+                            var epNode = new ExplorerTreeNodeViewModel(
+                                epKey,
+                                ExplorerNodeKind.Episode,
+                                novel: novelVm,
+                                chapter: chVm,
+                                episode: epVm)
+                            {
+                                Parent = chNode
+                            };
+                            chNode.Children.Add(epNode);
+                            _treeNodeByKey[epKey] = epNode;
+                        }
+                    }
+
+                    bool expandChapter = _expandedNodeKeys.Contains(chKey)
+                        || (isFirstDefaultExpand && !firstVisibleNovelExpanded && !firstChapterInFirstNovel);
+                    if (expandChapter)
+                    {
+                        chNode.SetExpandedSilent(true);
+                        _expandedNodeKeys.Add(chKey);
+                        firstChapterInFirstNovel = true;
+                    }
+
+                    novelNode.Children.Add(chNode);
+                    _treeNodeByKey[chKey] = chNode;
+                }
+
+                // Show 未分類 node whenever this novel has episodes without a valid chapter
+                if (uncategorizedEpisodes.Count > 0)
+                {
+                    var uncatKey = ExplorerTreeNodeViewModel.BuildUncategorizedKey(novel.Id);
+                    var uncatNode = new ExplorerTreeNodeViewModel(
+                        uncatKey,
+                        ExplorerNodeKind.UncategorizedGroup,
+                        novel: novelVm,
+                        onExpandedChanged: OnTreeNodeExpandedChanged)
+                    {
+                        Parent = novelNode
+                    };
+
+                    foreach (var ep in uncategorizedEpisodes)
+                    {
+                        var epVm = FindOrCreateEpisodeVmForTree(ep, "未分類");
+                        var epKey = ExplorerTreeNodeViewModel.BuildEpisodeKey(ep);
+                        var epNode = new ExplorerTreeNodeViewModel(
+                            epKey,
+                            ExplorerNodeKind.Episode,
+                            novel: novelVm,
+                            episode: epVm)
+                        {
+                            Parent = uncatNode
+                        };
+                        uncatNode.Children.Add(epNode);
+                        _treeNodeByKey[epKey] = epNode;
+                    }
+
+                    if (_expandedNodeKeys.Contains(uncatKey) || isFirstDefaultExpand)
+                    {
+                        uncatNode.SetExpandedSilent(true);
+                        _expandedNodeKeys.Add(uncatKey);
+                    }
+
+                    novelNode.Children.Add(uncatNode);
+                    _treeNodeByKey[uncatKey] = uncatNode;
+                }
+
+                bool expandNovel = _expandedNodeKeys.Contains(novelKey)
+                    || (isFirstDefaultExpand && !firstVisibleNovelExpanded);
+                if (expandNovel)
+                {
+                    novelNode.SetExpandedSilent(true);
+                    _expandedNodeKeys.Add(novelKey);
+                    firstVisibleNovelExpanded = true;
+                }
+
+                ExplorerTreeRoots.Add(novelNode);
+                _treeNodeByKey[novelKey] = novelNode;
+            }
+
+            // Always include 未所属エピソード root node so standalone episodes are easy to view & create
+            var standaloneRoot = new ExplorerTreeNodeViewModel(
+                ExplorerTreeNodeViewModel.StandaloneRootKey,
+                ExplorerNodeKind.StandaloneRoot,
+                onExpandedChanged: OnTreeNodeExpandedChanged);
+
+            foreach (var ep in _standaloneEpisodes.OrderByDescending(e => e.UpdatedAt).ThenBy(e => e.EpisodeNumber))
+            {
+                var epVm = FindOrCreateEpisodeVmForTree(ep, "未所属");
+                var epKey = ExplorerTreeNodeViewModel.BuildEpisodeKey(ep);
+                var epNode = new ExplorerTreeNodeViewModel(
+                    epKey,
+                    ExplorerNodeKind.Episode,
+                    episode: epVm)
+                {
+                    Parent = standaloneRoot
+                };
+                standaloneRoot.Children.Add(epNode);
+                _treeNodeByKey[epKey] = epNode;
+            }
+
+            if (_expandedNodeKeys.Contains(ExplorerTreeNodeViewModel.StandaloneRootKey) || _standaloneEpisodes.Count > 0 && isFirstDefaultExpand)
+            {
+                standaloneRoot.SetExpandedSilent(true);
+                _expandedNodeKeys.Add(ExplorerTreeNodeViewModel.StandaloneRootKey);
+            }
+
+            ExplorerTreeRoots.Add(standaloneRoot);
+            _treeNodeByKey[ExplorerTreeNodeViewModel.StandaloneRootKey] = standaloneRoot;
+
+            if (!string.IsNullOrWhiteSpace(selectKey) && _treeNodeByKey.TryGetValue(selectKey, out var selectedNode))
+            {
+                ExpandAncestorsSilent(selectedNode);
+                selectedNode.SetSelectedSilent(true);
+                _selectedTreeNode = selectedNode;
+                OnPropertyChanged(nameof(SelectedTreeNode));
+            }
+            else
+            {
+                _selectedTreeNode = null;
+                OnPropertyChanged(nameof(SelectedTreeNode));
+            }
+
+            OnPropertyChanged(nameof(HiddenNovelsCount));
+            OnPropertyChanged(nameof(VisibilityButtonTooltip));
+        }
+        finally
+        {
+            _suppressTreeEvents = previousSuppress;
+        }
+    }
+
+    private EpisodeItemViewModel FindOrCreateEpisodeVmForTree(NovelEpisode ep, string chapterDisplayName)
+    {
+        if (SelectedEpisode is not null && ReferenceEquals(SelectedEpisode.Model, ep))
+        {
+            return SelectedEpisode;
+        }
+
+        var existing = CurrentEpisodes.FirstOrDefault(e => ReferenceEquals(e.Model, ep));
+        return existing ?? new EpisodeItemViewModel(ep, chapterDisplayName);
+    }
+
+    private void ExpandAncestorsSilent(ExplorerTreeNodeViewModel node)
+    {
+        var cur = node.Parent;
+        while (cur is not null)
+        {
+            cur.SetExpandedSilent(true);
+            _expandedNodeKeys.Add(cur.Key);
+            cur = cur.Parent;
+        }
+    }
+
+    private void SyncSelectedTreeNodeFromCurrentSelection()
+    {
+        var key = SelectedEpisode is not null
+            ? ExplorerTreeNodeViewModel.BuildEpisodeKey(SelectedEpisode.Model)
+            : SelectedNovel is not null
+                ? ExplorerTreeNodeViewModel.BuildNovelKey(SelectedNovel.Id)
+                : null;
+
+        var previousSuppress = _suppressTreeEvents;
+        _suppressTreeEvents = true;
+        try
+        {
+            if (_selectedTreeNode is not null)
+            {
+                _selectedTreeNode.SetSelectedSilent(false);
+            }
+
+            if (key is not null && _treeNodeByKey.TryGetValue(key, out var target))
+            {
+                ExpandAncestorsSilent(target);
+                target.SetSelectedSilent(true);
+                _selectedTreeNode = target;
+            }
+            else
+            {
+                _selectedTreeNode = null;
+            }
+            OnPropertyChanged(nameof(SelectedTreeNode));
+        }
+        finally
+        {
+            _suppressTreeEvents = previousSuppress;
+        }
+    }
+
+    public void ActivateTreeNode(ExplorerTreeNodeViewModel node)
+    {
+        if (node is null) return;
+
+        switch (node.Kind)
+        {
+            case ExplorerNodeKind.Episode when node.Episode is not null:
+                SelectEpisodeItem(node.Episode);
+                break;
+
+            case ExplorerNodeKind.Novel when node.Novel is not null:
+                if (SelectedNovel != node.Novel)
+                {
+                    SelectedNovel = node.Novel;
+                }
+                else if (SelectedEpisode is null && CurrentEpisodes.Count > 0)
+                {
+                    SelectedEpisode = CurrentEpisodes[0];
+                }
+                break;
+
+            case ExplorerNodeKind.Chapter when node.Novel is not null && node.Chapter is not null:
+                var firstInChapter = node.Children.FirstOrDefault(c => c.Kind == ExplorerNodeKind.Episode)?.Episode;
+                if (SelectedNovel != node.Novel)
+                {
+                    _pendingEpisodeToSelectOnNovelSwitch = firstInChapter?.Model;
+                    try
+                    {
+                        SelectedNovel = node.Novel;
+                    }
+                    finally
+                    {
+                        _pendingEpisodeToSelectOnNovelSwitch = null;
+                    }
+                }
+                else if (firstInChapter is not null && SelectedEpisode?.Id != firstInChapter.Id)
+                {
+                    SelectEpisodeItem(firstInChapter);
+                }
+                SelectedChapterForManagement = CurrentChapters.FirstOrDefault(c => c.Id == node.Chapter.Id);
+                break;
+
+            case ExplorerNodeKind.UncategorizedGroup when node.Novel is not null:
+                var firstUncat = node.Children.FirstOrDefault(c => c.Kind == ExplorerNodeKind.Episode)?.Episode;
+                if (SelectedNovel != node.Novel)
+                {
+                    _pendingEpisodeToSelectOnNovelSwitch = firstUncat?.Model;
+                    try
+                    {
+                        SelectedNovel = node.Novel;
+                    }
+                    finally
+                    {
+                        _pendingEpisodeToSelectOnNovelSwitch = null;
+                    }
+                }
+                else if (firstUncat is not null && SelectedEpisode?.Id != firstUncat.Id)
+                {
+                    SelectEpisodeItem(firstUncat);
+                }
+                break;
+
+            case ExplorerNodeKind.StandaloneRoot:
+                var firstStandalone = node.Children.FirstOrDefault(c => c.Kind == ExplorerNodeKind.Episode)?.Episode;
+                if (firstStandalone is not null && SelectedEpisode?.Id != firstStandalone.Id)
+                {
+                    SelectEpisodeItem(firstStandalone);
+                }
+                break;
+        }
+
+        Settings.TreeNavigation.HasSavedState = true;
+        Settings.TreeNavigation.SelectedNodeKey = node.Key;
+    }
+
+    public void SelectEpisodeItem(EpisodeItemViewModel episodeVm)
+    {
+        if (episodeVm is null) return;
+
+        if (episodeVm.Model.IsStandalone)
+        {
+            if (SelectedNovel is not null)
+            {
+                SaveCurrentEpisodeIfDirty();
+                SaveCurrentNovelIfDirty();
+                _suppressAutoSave = true;
+                try
+                {
+                    SelectedNovel = null;
+                }
+                finally
+                {
+                    _suppressAutoSave = false;
+                }
+            }
+            SelectedEpisode = episodeVm;
+            SyncSelectedTreeNodeFromCurrentSelection();
+            return;
+        }
+
+        var ownerNovelVm = Novels.FirstOrDefault(n => string.Equals(n.Id, episodeVm.Model.NovelId, StringComparison.Ordinal));
+        if (ownerNovelVm is not null && SelectedNovel != ownerNovelVm)
+        {
+            _pendingEpisodeToSelectOnNovelSwitch = episodeVm.Model;
+            try
+            {
+                SelectedNovel = ownerNovelVm;
+            }
+            finally
+            {
+                _pendingEpisodeToSelectOnNovelSwitch = null;
+            }
+        }
+        else
+        {
+            var match = CurrentEpisodes.FirstOrDefault(e => e.Id == episodeVm.Id) ?? episodeVm;
+            SelectedEpisode = match;
+        }
+
+        SyncSelectedTreeNodeFromCurrentSelection();
+    }
+
+    private void RestoreInitialSelectionFromTreeState()
+    {
+        var savedKey = Settings.TreeNavigation.HasSavedState ? Settings.TreeNavigation.SelectedNodeKey : null;
+        if (!string.IsNullOrWhiteSpace(savedKey) && _treeNodeByKey.TryGetValue(savedKey, out var savedNode))
+        {
+            _suppressAutoSave = true;
+            try
+            {
+                ActivateTreeNode(savedNode);
+                var prevSuppressTree = _suppressTreeEvents;
+                _suppressTreeEvents = true;
+                try
+                {
+                    ExpandAncestorsSilent(savedNode);
+                    savedNode.SetSelectedSilent(true);
+                    _selectedTreeNode = savedNode;
+                    OnPropertyChanged(nameof(SelectedTreeNode));
+                }
+                finally
+                {
+                    _suppressTreeEvents = prevSuppressTree;
+                }
+            }
+            finally
+            {
+                _suppressAutoSave = false;
+            }
+            return;
+        }
+
+        // Default selection: first visible novel's first episode, or first standalone episode
+        var firstVisibleNovel = Novels.FirstOrDefault(n => !_hiddenNovelIds.Contains(n.Id));
+        if (firstVisibleNovel is not null)
+        {
+            SelectedNovel = firstVisibleNovel;
+            SyncSelectedTreeNodeFromCurrentSelection();
+            return;
+        }
+
+        if (_standaloneEpisodes.Count > 0)
+        {
+            var firstStandaloneVm = FindOrCreateEpisodeVmForTree(_standaloneEpisodes[0], "未所属");
+            SelectedEpisode = firstStandaloneVm;
+            SyncSelectedTreeNodeFromCurrentSelection();
+        }
+    }
+
+    // --- Novel Visibility Management ---
+
+    public List<NovelVisibilityItemViewModel> GetNovelVisibilityItems()
+    {
+        return Novels.Select(n =>
+        {
+            int? count = _episodesByNovelId.TryGetValue(n.Id, out var eps) ? eps.Count : null;
+            return new NovelVisibilityItemViewModel(n, !_hiddenNovelIds.Contains(n.Id), count);
+        }).ToList();
+    }
+
+    private void OpenNovelVisibilityManager()
+    {
+        if (ShowNovelVisibilityDialogHandler is null) return;
+        var items = GetNovelVisibilityItems();
+        if (ShowNovelVisibilityDialogHandler(items))
+        {
+            ApplyNovelVisibility(items.Where(i => !i.IsVisible).Select(i => i.NovelId));
+        }
+    }
+
+    public void HideNovelFromTree(NovelItemViewModel? novel)
+    {
+        if (novel is null) return;
+        var updated = new HashSet<string>(_hiddenNovelIds, StringComparer.Ordinal) { novel.Id };
+        ApplyNovelVisibility(updated);
+        StatusMessage = $"作品「{novel.DisplayTitle}」をツリーから非表示にしました（データは保持されています。「表示管理」から再表示できます）。";
+    }
+
+    public void ApplyNovelVisibility(IEnumerable<string> hiddenNovelIds)
+    {
+        _hiddenNovelIds.Clear();
+        foreach (var id in hiddenNovelIds)
+        {
+            if (!string.IsNullOrWhiteSpace(id))
+            {
+                _hiddenNovelIds.Add(id);
+            }
+        }
+
+        // Ensure newly unhidden novels have their episode metadata cached
+        foreach (var novelVm in Novels)
+        {
+            if (!_hiddenNovelIds.Contains(novelVm.Id) && !_episodesByNovelId.ContainsKey(novelVm.Id))
+            {
+                _episodesByNovelId[novelVm.Id] = Repository.LoadEpisodesForNovel(novelVm.Model, readOnly: _readOnlyProbe, loadBodies: false);
+            }
+        }
+
+        // If currently selected novel was hidden, save if dirty and switch to another visible novel or clear
+        if (SelectedNovel is not null && _hiddenNovelIds.Contains(SelectedNovel.Id))
+        {
+            SaveCurrentEpisodeIfDirty();
+            SaveCurrentNovelIfDirty();
+
+            var nextVisible = Novels.FirstOrDefault(n => !_hiddenNovelIds.Contains(n.Id));
+            _suppressAutoSave = true;
+            try
+            {
+                SelectedNovel = nextVisible;
+                if (nextVisible is null)
+                {
+                    SelectedEpisode = _standaloneEpisodes.Count > 0
+                        ? FindOrCreateEpisodeVmForTree(_standaloneEpisodes[0], "未所属")
+                        : null;
+                }
+            }
+            finally
+            {
+                _suppressAutoSave = false;
+            }
+        }
+
+        RebuildExplorerTree();
+        SyncTreeStateToSettings();
+        PersistAppearanceSettings();
+        StatusMessage = HiddenNovelsCount > 0
+            ? $"作品の表示設定を更新しました（非表示: {HiddenNovelsCount} 件・データはすべて保持）。"
+            : "すべての作品をツリーに表示しました。";
+    }
+
+    // --- Episode Assignment / Unassignment ---
+
+    private void OpenEpisodeAssignmentDialog(EpisodeItemViewModel? epVm)
+    {
+        if (epVm is null || ShowEpisodeAssignmentDialogHandler is null) return;
+        var currentOwner = epVm.Model.IsStandalone
+            ? null
+            : Novels.FirstOrDefault(n => string.Equals(n.Id, epVm.Model.NovelId, StringComparison.Ordinal));
+        var (confirmed, targetNovel, targetChapterId) = ShowEpisodeAssignmentDialogHandler(epVm, currentOwner);
+        if (!confirmed) return;
+
+        AssignEpisode(epVm, targetNovel, targetChapterId);
+    }
+
+    public void UnassignEpisodeChapter(EpisodeItemViewModel? epVm)
+    {
+        if (epVm is null || epVm.Model.IsStandalone) return;
+        var owner = Novels.FirstOrDefault(n => string.Equals(n.Id, epVm.Model.NovelId, StringComparison.Ordinal));
+        if (owner is null) return;
+        AssignEpisode(epVm, owner, targetChapterId: string.Empty);
+    }
+
+    public void UnassignEpisodeNovel(EpisodeItemViewModel? epVm)
+    {
+        if (epVm is null || epVm.Model.IsStandalone) return;
+        AssignEpisode(epVm, targetNovelVm: null, targetChapterId: null);
+    }
+
+    public void AssignEpisode(EpisodeItemViewModel epVm, NovelItemViewModel? targetNovelVm, string? targetChapterId)
+    {
+        if (epVm is null) return;
+
+        var episode = epVm.Model;
+        var wasSelected = SelectedEpisode is not null && ReferenceEquals(SelectedEpisode.Model, episode);
+
+        // Save any unsaved edits on this episode BEFORE moving its folder
+        if (wasSelected && _isCurrentEpisodeDirty)
+        {
+            SaveCurrentEpisode(showStatus: false);
+        }
+
+        var sourceNovelVm = episode.IsStandalone
+            ? null
+            : Novels.FirstOrDefault(n => string.Equals(n.Id, episode.NovelId, StringComparison.Ordinal));
+
+        var normalizedChapterId = string.Empty;
+        if (targetNovelVm is not null && !string.IsNullOrWhiteSpace(targetChapterId) &&
+            targetNovelVm.Model.Chapters.Any(c => string.Equals(c.Id, targetChapterId, StringComparison.Ordinal)))
+        {
+            normalizedChapterId = targetChapterId;
+        }
+
+        var sameNovel = string.Equals(sourceNovelVm?.Id ?? string.Empty, targetNovelVm?.Id ?? string.Empty, StringComparison.Ordinal);
+        var sameChapter = string.Equals(episode.ChapterId ?? string.Empty, normalizedChapterId, StringComparison.Ordinal);
+        if (sameNovel && sameChapter)
+        {
+            return;
+        }
+
+        // Perform safe repository move (atomic rename or verified copy, preserving body.txt + images/)
+        Repository.MoveEpisode(episode, sourceNovelVm?.Model, targetNovelVm?.Model, normalizedChapterId);
+
+        // Update in-memory caches
+        if (!sameNovel)
+        {
+            if (sourceNovelVm is null)
+            {
+                _standaloneEpisodes.RemoveAll(e => ReferenceEquals(e, episode) || e.Id == episode.Id);
+            }
+            else if (_episodesByNovelId.TryGetValue(sourceNovelVm.Id, out var srcList))
+            {
+                srcList.RemoveAll(e => ReferenceEquals(e, episode) || e.Id == episode.Id);
+                Repository.SaveNovel(sourceNovelVm.Model, srcList);
+            }
+
+            if (targetNovelVm is null)
+            {
+                if (!_standaloneEpisodes.Any(e => ReferenceEquals(e, episode)))
+                {
+                    _standaloneEpisodes.Insert(0, episode);
+                }
+            }
+            else
+            {
+                var dstList = GetOrLoadCachedEpisodes(targetNovelVm.Model);
+                if (!dstList.Any(e => ReferenceEquals(e, episode)))
+                {
+                    dstList.Add(episode);
+                }
+                Repository.SaveNovel(targetNovelVm.Model, dstList);
+
+                // If the destination novel was hidden, unhide it so the user doesn't lose sight of the moved episode
+                if (_hiddenNovelIds.Remove(targetNovelVm.Id))
+                {
+                    SyncTreeStateToSettings();
+                    PersistAppearanceSettings();
+                }
+            }
+        }
+
+        var newChapterTitle = targetNovelVm is null
+            ? "未所属"
+            : string.IsNullOrWhiteSpace(normalizedChapterId)
+                ? "未分類"
+                : targetNovelVm.Model.Chapters.FirstOrDefault(c => c.Id == normalizedChapterId)?.DisplayTitle ?? "未分類";
+        epVm.NotifyChanged(newChapterTitle);
+
+        // Synchronize active selection cleanly
+        if (wasSelected)
+        {
+            _suppressAutoSave = true;
+            try
+            {
+                if (targetNovelVm is null)
+                {
+                    SelectedNovel = null;
+                    SelectedEpisode = epVm;
+                }
+                else if (SelectedNovel != targetNovelVm)
+                {
+                    _pendingEpisodeToSelectOnNovelSwitch = episode;
+                    try
+                    {
+                        SelectedNovel = targetNovelVm;
+                    }
+                    finally
+                    {
+                        _pendingEpisodeToSelectOnNovelSwitch = null;
+                    }
+                }
+                else
+                {
+                    // Same novel, chapter changed
+                    OnPropertyChanged(nameof(EpisodeChapterId));
+                    OnPropertyChanged(nameof(EpisodeAssignmentBadgeText));
+                    OnPropertyChanged(nameof(IsSelectedEpisodeStandalone));
+                    OnPropertyChanged(nameof(CanChangeEpisodeChapter));
+                    OnPropertyChanged(nameof(CanExportFullNovel));
+                }
+            }
+            finally
+            {
+                _suppressAutoSave = false;
+            }
+        }
+        else if (!sameNovel && (SelectedNovel == sourceNovelVm || SelectedNovel == targetNovelVm))
+        {
+            // Keep CurrentEpisodes list in sync if the currently open novel gained/lost an episode
+            RefreshCurrentEpisodesCollectionFromCache();
+        }
+
+        var targetKey = ExplorerTreeNodeViewModel.BuildEpisodeKey(episode);
+        RebuildExplorerTree(wasSelected ? targetKey : null);
+        if (wasSelected)
+        {
+            // Refresh illustration absolute paths since the episode directory moved
+            RefreshCurrentIllustrationsPaths();
+        }
+
+        var destDesc = targetNovelVm is null
+            ? "未所属エピソード"
+            : string.IsNullOrWhiteSpace(normalizedChapterId)
+                ? $"「{targetNovelVm.DisplayTitle}」の未分類"
+                : $"「{targetNovelVm.DisplayTitle}」の「{newChapterTitle}」";
+        StatusMessage = $"エピソード「{episode.DisplayTitle}」を {destDesc} へ移動しました（本文・挿絵を保持）。";
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void RefreshCurrentEpisodesCollectionFromCache()
+    {
+        if (SelectedNovel is null) return;
+        var novel = SelectedNovel.Model;
+        var cached = GetOrLoadCachedEpisodes(novel);
+        var prevSelectedId = SelectedEpisode?.Id;
+        CurrentEpisodes.Clear();
+        foreach (var ep in cached)
+        {
+            var chName = string.IsNullOrWhiteSpace(ep.ChapterId)
+                ? "未分類"
+                : novel.Chapters.FirstOrDefault(c => c.Id == ep.ChapterId)?.DisplayTitle ?? "未分類";
+            CurrentEpisodes.Add(new EpisodeItemViewModel(ep, chName));
+        }
+        if (prevSelectedId is not null)
+        {
+            var match = CurrentEpisodes.FirstOrDefault(e => e.Id == prevSelectedId);
+            if (match is not null)
+            {
+                _suppressAutoSave = true;
+                try { _selectedEpisode = match; OnPropertyChanged(nameof(SelectedEpisode)); }
+                finally { _suppressAutoSave = false; }
+            }
+        }
+    }
+
+    private void RefreshCurrentIllustrationsPaths()
+    {
+        foreach (var slot in CurrentIllustrations)
+        {
+            slot.RefreshVersions();
+        }
+    }
+
+    public void CreateStandaloneEpisode()
+    {
+        SaveCurrentEpisodeIfDirty();
+        SaveCurrentNovelIfDirty();
+
+        var nextNum = _standaloneEpisodes.Count == 0 ? 1 : _standaloneEpisodes.Max(e => e.EpisodeNumber) + 1;
+        var ep = new NovelEpisode
+        {
+            NovelId = string.Empty,
+            ChapterId = string.Empty,
+            EpisodeNumber = nextNum,
+            Title = $"独立エピソード {nextNum}",
+            TargetWordCount = Settings.DefaultEpisodeWordCount
+        };
+        Repository.SaveEpisode(null, ep);
+        _standaloneEpisodes.Insert(0, ep);
+
+        var vm = new EpisodeItemViewModel(ep, "未所属");
+        _suppressAutoSave = true;
+        try
+        {
+            SelectedNovel = null;
+        }
+        finally
+        {
+            _suppressAutoSave = false;
+        }
+
+        SelectedEpisode = vm;
+        RebuildExplorerTree(ExplorerTreeNodeViewModel.BuildEpisodeKey(ep));
+        ActiveTab = "Writing";
+        StatusMessage = $"新しい未所属エピソード「{ep.DisplayTitle}」を作成しました。";
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void CreateEpisodeForTreeNode(ExplorerTreeNodeViewModel? node)
+    {
+        if (node is null)
+        {
+            if (SelectedNovel is not null) CreateNewEpisode();
+            else CreateStandaloneEpisode();
+            return;
+        }
+
+        switch (node.Kind)
+        {
+            case ExplorerNodeKind.StandaloneRoot:
+                CreateStandaloneEpisode();
+                break;
+
+            case ExplorerNodeKind.UncategorizedGroup when node.Novel is not null:
+                if (SelectedNovel != node.Novel) SelectedNovel = node.Novel;
+                CreateNewEpisodeInChapter(string.Empty);
+                break;
+
+            case ExplorerNodeKind.Chapter when node.Novel is not null && node.Chapter is not null:
+                if (SelectedNovel != node.Novel) SelectedNovel = node.Novel;
+                CreateNewEpisodeInChapter(node.Chapter.Id);
+                break;
+
+            case ExplorerNodeKind.Novel when node.Novel is not null:
+                if (SelectedNovel != node.Novel) SelectedNovel = node.Novel;
+                CreateNewEpisode();
+                break;
+
+            default:
+                if (SelectedNovel is not null) CreateNewEpisode();
+                else CreateStandaloneEpisode();
+                break;
+        }
+    }
+
+    private void OpenFolderForTreeNode(ExplorerTreeNodeViewModel? node)
+    {
+        if (node is null) return;
+        switch (node.Kind)
+        {
+            case ExplorerNodeKind.Novel when node.Novel is not null:
+                OpenFolderInExplorer(Paths.GetNovelDirectory(node.Novel.Model.FolderName));
+                break;
+            case ExplorerNodeKind.StandaloneRoot:
+                OpenFolderInExplorer(Paths.StandaloneEpisodesDirectory);
+                break;
+            case ExplorerNodeKind.Episode when node.Episode is not null:
+                var ownerFolder = node.Episode.Model.IsStandalone ? null : node.Novel?.Model.FolderName;
+                if (!string.IsNullOrWhiteSpace(node.Episode.Model.FolderName))
+                {
+                    OpenFolderInExplorer(Paths.GetEpisodeDirectory(ownerFolder, node.Episode.Model.FolderName));
+                }
+                break;
+        }
+    }
+
+    public List<ChapterChoiceOption> BuildChapterChoicesForNovel(NovelProject? novel)
+    {
+        var list = new List<ChapterChoiceOption>();
+        if (novel is null)
+        {
+            list.Add(new ChapterChoiceOption { Id = string.Empty, DisplayTitle = "（未所属）" });
+            return list;
+        }
+
+        list.Add(new ChapterChoiceOption { Id = string.Empty, DisplayTitle = "（未分類）" });
+        foreach (var ch in novel.Chapters.OrderBy(c => c.Order))
+        {
+            list.Add(new ChapterChoiceOption { Id = ch.Id, DisplayTitle = ch.DisplayTitle });
+        }
+        return list;
+    }
+
+    private void RebuildEpisodeChapterChoices()
+    {
+        EpisodeChapterChoices.Clear();
+        var novel = IsSelectedEpisodeStandalone ? null : SelectedNovel?.Model;
+        foreach (var opt in BuildChapterChoicesForNovel(novel))
+        {
+            EpisodeChapterChoices.Add(opt);
+        }
+    }
+
+    private void NotifyTreeNodeUpdatedForEpisode(NovelEpisode ep)
+    {
+        var key = ExplorerTreeNodeViewModel.BuildEpisodeKey(ep);
+        if (_treeNodeByKey.TryGetValue(key, out var node))
+        {
+            node.NotifyDisplayChanged();
+        }
+    }
+
+    private void NotifyTreeNodeUpdatedForNovel(NovelProject novel)
+    {
+        var key = ExplorerTreeNodeViewModel.BuildNovelKey(novel.Id);
+        if (_treeNodeByKey.TryGetValue(key, out var node))
+        {
+            node.NotifyDisplayChanged();
+        }
+    }
+
+    private NovelProject? GetRealOwnerNovel(NovelEpisode? episode)
+    {
+        if (episode is null || episode.IsStandalone)
+        {
+            return null;
+        }
+        if (SelectedNovel is not null && string.Equals(SelectedNovel.Id, episode.NovelId, StringComparison.Ordinal))
+        {
+            return SelectedNovel.Model;
+        }
+        return Novels.FirstOrDefault(n => string.Equals(n.Id, episode.NovelId, StringComparison.Ordinal))?.Model;
+    }
+
+    private NovelProject GetEffectiveNovelContext(NovelEpisode? episode)
+    {
+        var real = GetRealOwnerNovel(episode);
+        if (real is not null)
+        {
+            return real;
+        }
+        if (SelectedNovel is not null && (episode is null || !episode.IsStandalone))
+        {
+            return SelectedNovel.Model;
+        }
+        return NovelProject.CreateStandaloneContext(episode ?? new NovelEpisode { Title = "独立エピソード" }, Settings);
+    }
+}

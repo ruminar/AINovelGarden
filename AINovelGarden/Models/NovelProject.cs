@@ -163,4 +163,22 @@ public sealed class NovelProject
 
     [JsonIgnore]
     public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? "(無題の作品)" : Title;
+
+    /// <summary>
+    /// Creates an in-memory virtual NovelProject context for standalone (unassigned) episodes
+    /// so AI writing, illustration generation, preview, and export work cleanly without creating a novel on disk.
+    /// </summary>
+    public static NovelProject CreateStandaloneContext(NovelEpisode episode, AppSettings? settings = null) =>
+        new()
+        {
+            Id = string.Empty,
+            FolderName = string.Empty,
+            Title = episode.DisplayTitle,
+            Chapters = [],
+            Bible = new StoryBible
+            {
+                StyleGuide = settings?.DefaultNovelStyle ?? string.Empty,
+                ArtStyleHint = settings?.DefaultArtStyleHint ?? string.Empty
+            }
+        };
 }

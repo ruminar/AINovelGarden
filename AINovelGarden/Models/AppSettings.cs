@@ -65,10 +65,19 @@ public sealed class PanelWidths
     public double? ReferenceAssetDetails { get; set; }
 }
 
+public sealed class TreeNavigationState
+{
+    public bool HasSavedState { get; set; }
+    public List<string> HiddenNovelIds { get; set; } = [];
+    public List<string> ExpandedNodeKeys { get; set; } = [];
+    public string? SelectedNodeKey { get; set; }
+}
+
 public sealed class AppSettings
 {
     private PanelWidths _panelWidths = new();
     private ParagraphIndentSettings _paragraphIndent = new();
+    private TreeNavigationState _treeNavigation = new();
 
     public PanelWidths PanelWidths
     {
@@ -80,6 +89,12 @@ public sealed class AppSettings
     {
         get => _paragraphIndent;
         set => _paragraphIndent = value ?? new();
+    }
+
+    public TreeNavigationState TreeNavigation
+    {
+        get => _treeNavigation;
+        set => _treeNavigation = value ?? new();
     }
 
     [JsonConverter(typeof(JsonStringEnumConverter<ExportIndentMode>))]

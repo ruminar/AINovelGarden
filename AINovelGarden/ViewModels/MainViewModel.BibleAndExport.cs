@@ -18,8 +18,11 @@ public sealed partial class MainViewModel
         {
             if (SelectedNovel is null || SelectedNovel.Model.Title == value) return;
             SelectedNovel.Model.Title = value;
+            MarkNovelDirty();
             OnPropertyChanged();
             SelectedNovel.NotifyChanged();
+            NotifyTreeNodeUpdatedForNovel(SelectedNovel.Model);
+            OnPropertyChanged(nameof(EpisodeAssignmentBadgeText));
         }
     }
 
@@ -30,6 +33,7 @@ public sealed partial class MainViewModel
         {
             if (SelectedNovel is null || SelectedNovel.Model.Author == value) return;
             SelectedNovel.Model.Author = value;
+            MarkNovelDirty();
             OnPropertyChanged();
             SelectedNovel.NotifyChanged();
         }
@@ -42,6 +46,7 @@ public sealed partial class MainViewModel
         {
             if (SelectedNovel is null || SelectedNovel.Model.Genre == value) return;
             SelectedNovel.Model.Genre = value;
+            MarkNovelDirty();
             OnPropertyChanged();
             SelectedNovel.NotifyChanged();
         }
@@ -54,6 +59,7 @@ public sealed partial class MainViewModel
         {
             if (SelectedNovel is null || SelectedNovel.Model.Synopsis == value) return;
             SelectedNovel.Model.Synopsis = value;
+            MarkNovelDirty();
             OnPropertyChanged();
         }
     }
@@ -66,6 +72,7 @@ public sealed partial class MainViewModel
             if (SelectedNovel is null || SelectedNovel.Model.Bible.WorldSetting == value) return;
             SelectedNovel.Model.Bible.WorldSetting = value;
             SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+            MarkNovelDirty();
             OnPropertyChanged();
         }
     }
@@ -78,6 +85,7 @@ public sealed partial class MainViewModel
             if (SelectedNovel is null || SelectedNovel.Model.Bible.StyleGuide == value) return;
             SelectedNovel.Model.Bible.StyleGuide = value;
             SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+            MarkNovelDirty();
             OnPropertyChanged();
         }
     }
@@ -90,6 +98,7 @@ public sealed partial class MainViewModel
             if (SelectedNovel is null || SelectedNovel.Model.Bible.ArtStyleHint == value) return;
             SelectedNovel.Model.Bible.ArtStyleHint = value;
             SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+            MarkNovelDirty();
             OnPropertyChanged();
         }
     }
@@ -141,8 +150,94 @@ public sealed partial class MainViewModel
 
     public bool HasSelectedForeshadowing => SelectedForeshadowing is not null;
 
-    public int PendingCandidatesCount => PendingSettingCandidates.Count;
-    public bool HasPendingCandidates => PendingSettingCandidates.Count > 0;
+    private int _pendingCandidatesCount;
+    public int PendingCandidatesCount => _pendingCandidatesCount;
+    public bool HasPendingCandidates => _pendingCandidatesCount > 0;
+
+    internal void UpdatePendingCandidatesCountFast()
+    {
+        var count = 0;
+        foreach (var epVm in CurrentEpisodes)
+        {
+            foreach (var c in epVm.Model.ExtractedCandidates)
+            {
+                if (!c.IsAdopted && !c.IsDismissed) count++;
+            }
+        }
+        if (_pendingCandidatesCount != count)
+        {
+            _pendingCandidatesCount = count;
+            OnPropertyChanged(nameof(PendingCandidatesCount));
+            OnPropertyChanged(nameof(HasPendingCandidates));
+        }
+    }
+
+    internal void EnsureBibleCollectionsLoaded()
+    {
+        if (SelectedNovel is null)
+        {
+            _bibleSyncedNovelId = null;
+            return;
+        }
+
+        if (string.Equals(_bibleSyncedNovelId, SelectedNovel.Id, StringComparison.Ordinal))
+        {
+            RefreshPendingCandidates();
+            return;
+        }
+
+        var novel = SelectedNovel.Model;
+        BibleCharacters.Clear();
+        BibleRelationships.Clear();
+        BibleLoreEntries.Clear();
+        BibleForeshadowings.Clear();
+        BibleTimelineEvents.Clear();
+
+        foreach (var c in novel.Bible.Characters)
+        {
+            var vm = new CharacterItemViewModel(c);
+            vm.PropertyChanged += (_, _) => MarkNovelDirty();
+            BibleCharacters.Add(vm);
+        }
+        foreach (var r in novel.Bible.Relationships)
+        {
+            var vm = new RelationshipItemViewModel(r);
+            vm.PropertyChanged += (_, _) => MarkNovelDirty();
+            BibleRelationships.Add(vm);
+        }
+        foreach (var l in novel.Bible.LoreEntries)
+        {
+            var vm = new LoreItemViewModel(l);
+            vm.PropertyChanged += (_, _) => MarkNovelDirty();
+            BibleLoreEntries.Add(vm);
+        }
+        foreach (var f in novel.Bible.Foreshadowings)
+        {
+            var vm = new ForeshadowingItemViewModel(f);
+            vm.PropertyChanged += (_, _) => MarkNovelDirty();
+            BibleForeshadowings.Add(vm);
+        }
+        foreach (var ev in novel.Bible.TimelineEvents)
+        {
+            var vm = new TimelineEventItemViewModel(ev);
+            vm.PropertyChanged += (_, _) => MarkNovelDirty();
+            BibleTimelineEvents.Add(vm);
+        }
+
+        SelectedCharacter = BibleCharacters.FirstOrDefault();
+        SelectedLore = BibleLoreEntries.FirstOrDefault();
+        SelectedForeshadowing = BibleForeshadowings.FirstOrDefault();
+        RefreshPendingCandidates();
+        _bibleSyncedNovelId = SelectedNovel.Id;
+    }
+
+    internal void EnsureAssetsCollectionsLoaded()
+    {
+        if (!_assetsCollectionsDirty) return;
+        RebuildNovelScopeOptions();
+        RefreshFilteredReferenceAssets();
+        _assetsCollectionsDirty = false;
+    }
 
     // --- Reference Assets ---
     private ReferenceAssetViewModel? _selectedReferenceAsset;
@@ -491,6 +586,7 @@ public sealed partial class MainViewModel
         var profile = new CharacterProfile { Name = $"新キャラクター {BibleCharacters.Count + 1}" };
         SelectedNovel.Model.Bible.Characters.Add(profile);
         var vm = new CharacterItemViewModel(profile);
+        vm.PropertyChanged += (_, _) => MarkNovelDirty();
         BibleCharacters.Add(vm);
         SelectedCharacter = vm;
         RebuildNovelScopeOptions();
@@ -588,7 +684,9 @@ public sealed partial class MainViewModel
             RelationType = "仲間・協力関係"
         };
         SelectedNovel.Model.Bible.Relationships.Add(rel);
-        BibleRelationships.Add(new RelationshipItemViewModel(rel));
+        var vm = new RelationshipItemViewModel(rel);
+        vm.PropertyChanged += (_, _) => MarkNovelDirty();
+        BibleRelationships.Add(vm);
         SaveCurrentNovel(showStatus: false);
         StatusMessage = "登場人物の関係を追加しました。";
     }
@@ -607,6 +705,7 @@ public sealed partial class MainViewModel
         var lore = new LoreEntry { Name = $"固有設定 {BibleLoreEntries.Count + 1}", Category = LoreCategory.Location };
         SelectedNovel.Model.Bible.LoreEntries.Add(lore);
         var vm = new LoreItemViewModel(lore);
+        vm.PropertyChanged += (_, _) => MarkNovelDirty();
         BibleLoreEntries.Add(vm);
         SelectedLore = vm;
         SaveCurrentNovel(showStatus: false);
@@ -635,6 +734,7 @@ public sealed partial class MainViewModel
         };
         SelectedNovel.Model.Bible.Foreshadowings.Add(fsh);
         var vm = new ForeshadowingItemViewModel(fsh);
+        vm.PropertyChanged += (_, _) => MarkNovelDirty();
         BibleForeshadowings.Add(vm);
         SelectedForeshadowing = vm;
         SaveCurrentNovel(showStatus: false);
@@ -661,7 +761,9 @@ public sealed partial class MainViewModel
             Title = "重要な出来事"
         };
         SelectedNovel.Model.Bible.TimelineEvents.Add(ev);
-        BibleTimelineEvents.Add(new TimelineEventItemViewModel(ev));
+        var vm = new TimelineEventItemViewModel(ev);
+        vm.PropertyChanged += (_, _) => MarkNovelDirty();
+        BibleTimelineEvents.Add(vm);
         SaveCurrentNovel(showStatus: false);
     }
 
@@ -683,6 +785,7 @@ public sealed partial class MainViewModel
                 PendingSettingCandidates.Add(new CandidateItemViewModel(c, epVm.Model));
             }
         }
+        _pendingCandidatesCount = PendingSettingCandidates.Count;
         OnPropertyChanged(nameof(PendingCandidatesCount));
         OnPropertyChanged(nameof(HasPendingCandidates));
     }
@@ -695,19 +798,10 @@ public sealed partial class MainViewModel
         SaveCurrentNovel(showStatus: false);
 
         // Reload Story Bible collections cleanly
-        BibleCharacters.Clear();
-        foreach (var c in SelectedNovel.Model.Bible.Characters) BibleCharacters.Add(new CharacterItemViewModel(c));
-        BibleRelationships.Clear();
-        foreach (var r in SelectedNovel.Model.Bible.Relationships) BibleRelationships.Add(new RelationshipItemViewModel(r));
-        BibleLoreEntries.Clear();
-        foreach (var l in SelectedNovel.Model.Bible.LoreEntries) BibleLoreEntries.Add(new LoreItemViewModel(l));
-        BibleForeshadowings.Clear();
-        foreach (var f in SelectedNovel.Model.Bible.Foreshadowings) BibleForeshadowings.Add(new ForeshadowingItemViewModel(f));
-        BibleTimelineEvents.Clear();
-        foreach (var ev in SelectedNovel.Model.Bible.TimelineEvents) BibleTimelineEvents.Add(new TimelineEventItemViewModel(ev));
-
-        RefreshPendingCandidates();
-        RebuildNovelScopeOptions();
+        _bibleSyncedNovelId = null;
+        EnsureBibleCollectionsLoaded();
+        _assetsCollectionsDirty = true;
+        if (IsAssetsActive) EnsureAssetsCollectionsLoaded();
         StatusMessage = msg;
     }
 
@@ -724,12 +818,14 @@ public sealed partial class MainViewModel
 
     public void RefreshPreview()
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
-        Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, SelectedEpisode.Model);
-        SaveCurrentEpisode(showStatus: false);
-        var epDir = Paths.GetEpisodeDirectory(SelectedNovel.Model.FolderName, SelectedEpisode.Model.FolderName);
+        if (SelectedEpisode is null) return;
+        var ownerNovel = GetRealOwnerNovel(SelectedEpisode.Model);
+        var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
+        Repository.EnsureEpisodeBodyLoaded(ownerNovel, SelectedEpisode.Model);
+        SaveCurrentEpisodeIfDirty();
+        var epDir = Paths.GetEpisodeDirectory(ownerNovel?.FolderName, SelectedEpisode.Model.FolderName);
         var previewPath = ExportService.WriteEpisodePreviewHtml(
-            SelectedNovel.Model,
+            effectiveNovel,
             SelectedEpisode.Model,
             Settings.PreviewVerticalWriting,
             Settings.BodyFontFamily,
@@ -746,25 +842,27 @@ public sealed partial class MainViewModel
 
     private void RefreshAozoraPreviewText()
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
-        Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, SelectedEpisode.Model);
+        if (SelectedEpisode is null) return;
+        var ownerNovel = GetRealOwnerNovel(SelectedEpisode.Model);
+        var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
+        Repository.EnsureEpisodeBodyLoaded(ownerNovel, SelectedEpisode.Model);
         var imageMap = new Dictionary<string, (string RelativePath, string AbsolutePath)>(StringComparer.OrdinalIgnoreCase);
         foreach (var slot in SelectedEpisode.Model.Illustrations)
         {
             if (!string.IsNullOrWhiteSpace(slot.SelectedImageRelativePath))
             {
-                var abs = Paths.ResolveEpisodeRelativePath(SelectedNovel.Model.FolderName, SelectedEpisode.Model.FolderName, slot.SelectedImageRelativePath);
+                var abs = Paths.ResolveEpisodeRelativePath(ownerNovel?.FolderName, SelectedEpisode.Model.FolderName, slot.SelectedImageRelativePath);
                 if (File.Exists(abs))
                     imageMap[slot.Id] = (slot.SelectedImageRelativePath.Replace('\\', '/'), abs);
             }
         }
-        var ch = SelectedNovel.Model.Chapters.FirstOrDefault(c => c.Id == SelectedEpisode.ChapterId);
+        var ch = effectiveNovel.Chapters.FirstOrDefault(c => c.Id == SelectedEpisode.ChapterId);
         var (indentFirst, indentDialogue) = NovelExportService.ResolveTextExportIndent(
             Settings.ParagraphIndent,
             Settings.ExportIndentMode,
             ExportFormatKind.AozoraBunkoWithImages);
         AozoraPreviewText = NovelExportService.BuildAozoraBunkoText(
-            SelectedNovel.Model,
+            effectiveNovel,
             [(ch, SelectedEpisode.Model, imageMap)],
             isFullNovel: false,
             indentFirstChar: indentFirst,
@@ -773,9 +871,9 @@ public sealed partial class MainViewModel
 
     private void ExportCurrent(ExportFormatKind format)
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
-        SaveCurrentEpisode(showStatus: false);
-        SaveCurrentNovel(showStatus: false);
+        if (SelectedEpisode is null) return;
+        SaveCurrentEpisodeIfDirty();
+        SaveCurrentNovelIfDirty();
 
         string? customDir = null;
         if (ChooseCustomExportFolder)
@@ -788,16 +886,21 @@ public sealed partial class MainViewModel
             customDir = dlg.FolderName;
         }
 
-        var episodes = ExportFullNovel
+        var isStandalone = SelectedEpisode.Model.IsStandalone || SelectedNovel is null;
+        var isFullNovelExport = ExportFullNovel && !isStandalone;
+        var ownerNovel = isStandalone ? null : SelectedNovel!.Model;
+        var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
+
+        var episodes = isFullNovelExport
             ? CurrentEpisodes.Select(e => e.Model).ToList()
             : [SelectedEpisode.Model];
-        Repository.EnsureEpisodeBodiesLoaded(SelectedNovel.Model, episodes);
+        Repository.EnsureEpisodeBodiesLoaded(ownerNovel, episodes);
 
         var res = ExportService.Export(
-            SelectedNovel.Model,
+            effectiveNovel,
             episodes,
             format,
-            ExportFullNovel,
+            isFullNovelExport,
             customDir,
             Settings.ParagraphIndent,
             Settings.ExportIndentMode);
@@ -810,7 +913,11 @@ public sealed partial class MainViewModel
             ExportFormatKind.HtmlWithImages => "HTML ＋ 画像",
             _ => format.ToString()
         };
-        var scopeLabel = ExportFullNovel ? $"作品全体（{episodes.Count}話）" : SelectedEpisode.DisplayTitle;
+        var scopeLabel = isFullNovelExport
+            ? $"作品全体（{episodes.Count}話）"
+            : isStandalone
+                ? $"未所属エピソード「{SelectedEpisode.DisplayTitle}」"
+                : SelectedEpisode.DisplayTitle;
         LastExportSummary = $"出力完了: {formatLabel}\n対象: {scopeLabel}\nファイル: {res.MainFilePath}\n同梱画像: {res.CopiedImageCount} 枚";
         StatusMessage = $"{formatLabel} で出力しました: {Path.GetFileName(res.MainFilePath)}";
         RelayCommand.RaiseCanExecuteChanged();
@@ -837,9 +944,12 @@ public sealed partial class MainViewModel
 
         AssetCharacterScopeOptions.Clear();
         AssetCharacterScopeOptions.Add(new ScopeOption { Id = null, DisplayName = "指定なし（作品全体）" });
-        foreach (var c in BibleCharacters)
+        if (SelectedNovel is not null)
         {
-            AssetCharacterScopeOptions.Add(new ScopeOption { Id = c.Id, DisplayName = c.DisplayName });
+            foreach (var c in SelectedNovel.Model.Bible.Characters)
+            {
+                AssetCharacterScopeOptions.Add(new ScopeOption { Id = c.Id, DisplayName = c.DisplayName });
+            }
         }
     }
 

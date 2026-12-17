@@ -497,7 +497,7 @@ public sealed class IllustrationVersionViewModel : ObservableObject
 public sealed class IllustrationSlotViewModel : ObservableObject
 {
     private readonly PortablePathService _paths;
-    private readonly Func<string> _novelFolderProvider;
+    private readonly Func<string?> _novelFolderProvider;
     private readonly Func<string> _episodeFolderProvider;
 
     public IllustrationSlot Model { get; }
@@ -506,7 +506,7 @@ public sealed class IllustrationSlotViewModel : ObservableObject
     public IllustrationSlotViewModel(
         IllustrationSlot model,
         PortablePathService paths,
-        Func<string> novelFolderProvider,
+        Func<string?> novelFolderProvider,
         Func<string> episodeFolderProvider)
     {
         Model = model;
@@ -576,7 +576,7 @@ public sealed class IllustrationSlotViewModel : ObservableObject
 
             var novelFolder = _novelFolderProvider();
             var epFolder = _episodeFolderProvider();
-            if (string.IsNullOrWhiteSpace(novelFolder) || string.IsNullOrWhiteSpace(epFolder))
+            if (string.IsNullOrWhiteSpace(epFolder))
                 return string.Empty;
 
             return _paths.ResolveEpisodeRelativePath(novelFolder, epFolder, Model.SelectedImageRelativePath);
@@ -593,7 +593,7 @@ public sealed class IllustrationSlotViewModel : ObservableObject
         for (var i = 0; i < Model.Versions.Count; i++)
         {
             var v = Model.Versions[i];
-            var abs = string.IsNullOrWhiteSpace(novelFolder) || string.IsNullOrWhiteSpace(epFolder)
+            var abs = string.IsNullOrWhiteSpace(epFolder)
                 ? string.Empty
                 : _paths.ResolveEpisodeRelativePath(novelFolder, epFolder, v.RelativeImagePath);
             var isCurrent = string.Equals(v.RelativeImagePath, Model.SelectedImageRelativePath, StringComparison.OrdinalIgnoreCase);
