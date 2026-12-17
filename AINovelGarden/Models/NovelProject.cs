@@ -24,11 +24,18 @@ public sealed class NovelChapter
 {
     public string Id { get; set; } = $"ch-{Guid.NewGuid().ToString("N")[..8]}";
     public int Order { get; set; }
+    public int? ChapterNumber { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Summary { get; set; } = string.Empty;
 
     [JsonIgnore]
-    public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? $"第{Order + 1}章" : Title;
+    public int EffectiveChapterNumber => ChapterNumber ?? (Order + 1);
+
+    [JsonIgnore]
+    public string ChapterLabel => $"第{EffectiveChapterNumber}章";
+
+    [JsonIgnore]
+    public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? ChapterLabel : Title;
 }
 
 public sealed class CharacterProfile

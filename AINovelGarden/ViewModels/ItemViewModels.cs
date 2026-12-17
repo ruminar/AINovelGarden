@@ -54,6 +54,24 @@ public sealed class ChapterItemViewModel : ObservableObject
         }
     }
 
+    public int ChapterNumber
+    {
+        get => Model.EffectiveChapterNumber;
+        set
+        {
+            var clamped = Math.Max(1, value);
+            if (Model.ChapterNumber != clamped)
+            {
+                Model.ChapterNumber = clamped;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(ChapterLabel));
+                OnPropertyChanged(nameof(DisplayTitle));
+            }
+        }
+    }
+
+    public string ChapterLabel => Model.ChapterLabel;
+
     public string Title
     {
         get => Model.Title;
@@ -66,6 +84,16 @@ public sealed class ChapterItemViewModel : ObservableObject
                 OnPropertyChanged(nameof(DisplayTitle));
             }
         }
+    }
+
+    public void NotifyChanged()
+    {
+        OnPropertyChanged(nameof(Order));
+        OnPropertyChanged(nameof(ChapterNumber));
+        OnPropertyChanged(nameof(ChapterLabel));
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(DisplayTitle));
     }
 
     public string Summary

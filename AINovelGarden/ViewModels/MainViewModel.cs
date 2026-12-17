@@ -561,10 +561,9 @@ public sealed partial class MainViewModel : ObservableObject
                 return string.Empty;
             }
 
-            var otherEpisodes = CurrentEpisodes
-                .Select(e => e.Model)
-                .Where(e => e.Id != SelectedEpisode?.Id)
-                .ToList();
+            var otherEpisodes = NovelStructureOrder.OrderEpisodes(
+                SelectedNovel.Model,
+                CurrentEpisodes.Select(e => e.Model).Where(e => e.Id != SelectedEpisode?.Id));
             foreach (var ep in otherEpisodes)
             {
                 if (string.IsNullOrWhiteSpace(ep.Summary))
@@ -1233,12 +1232,16 @@ public sealed partial class MainViewModel : ObservableObject
 
         var cached = GetOrLoadCachedEpisodes(SelectedNovel.Model);
         var nextNum = cached.Count == 0 ? 1 : cached.Max(e => e.EpisodeNumber) + 1;
+        var normalizedChapterId = targetChapterId ?? string.Empty;
+        var sameGroup = cached.Where(e => string.Equals(e.ChapterId ?? string.Empty, normalizedChapterId, StringComparison.Ordinal)).ToList();
+        var nextSortOrder = sameGroup.Count == 0 ? 0 : sameGroup.Max(e => e.SortOrder ?? (sameGroup.Count - 1)) + 1;
 
         var ep = new NovelEpisode
         {
             NovelId = SelectedNovel.Id,
-            ChapterId = targetChapterId ?? string.Empty,
+            ChapterId = normalizedChapterId,
             EpisodeNumber = nextNum,
+            SortOrder = nextSortOrder,
             Title = $"第{nextNum}話",
             TargetWordCount = Settings.DefaultEpisodeWordCount
         };
@@ -1305,8 +1308,10 @@ public sealed partial class MainViewModel : ObservableObject
     private void AddChapter()
     {
         if (SelectedNovel is null) return;
+        NovelStructureOrder.EnsureChapterNumbersInitialized(SelectedNovel.Model);
         var nextOrder = SelectedNovel.Model.Chapters.Count;
-        var ch = new NovelChapter { Order = nextOrder, Title = $"第{nextOrder + 1}章" };
+        var nextChapterNum = SelectedNovel.Model.Chapters.Count == 0 ? 1 : SelectedNovel.Model.Chapters.Max(c => c.EffectiveChapterNumber) + 1;
+        var ch = new NovelChapter { Order = nextOrder, ChapterNumber = nextChapterNum, Title = $"第{nextChapterNum}章" };
         SelectedNovel.Model.Chapters.Add(ch);
         var vm = new ChapterItemViewModel(ch);
         vm.PropertyChanged += (_, _) =>

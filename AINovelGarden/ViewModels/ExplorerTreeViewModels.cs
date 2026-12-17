@@ -13,6 +13,14 @@ public enum ExplorerNodeKind
     Episode
 }
 
+public enum ExplorerDropPosition
+{
+    None,
+    InsertBefore,
+    InsertAfter,
+    DropInto
+}
+
 public sealed class ExplorerTreeNodeViewModel : ObservableObject
 {
     private readonly Action<ExplorerTreeNodeViewModel, bool>? _onExpandedChanged;
@@ -20,6 +28,7 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
     private bool _isSelected;
     private bool _isEditingCurrent;
     private bool _isContextTarget;
+    private ExplorerDropPosition _dropIndicator = ExplorerDropPosition.None;
 
     public string Key { get; }
     public ExplorerNodeKind Kind { get; }
@@ -76,6 +85,24 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
         set => SetProperty(ref _isContextTarget, value);
     }
 
+    public ExplorerDropPosition DropIndicator
+    {
+        get => _dropIndicator;
+        set
+        {
+            if (SetProperty(ref _dropIndicator, value))
+            {
+                OnPropertyChanged(nameof(IsDropInsertBefore));
+                OnPropertyChanged(nameof(IsDropInsertAfter));
+                OnPropertyChanged(nameof(IsDropInto));
+            }
+        }
+    }
+
+    public bool IsDropInsertBefore => _dropIndicator == ExplorerDropPosition.InsertBefore;
+    public bool IsDropInsertAfter => _dropIndicator == ExplorerDropPosition.InsertAfter;
+    public bool IsDropInto => _dropIndicator == ExplorerDropPosition.DropInto;
+
     public void SetExpandedSilent(bool expanded)
     {
         if (_isExpanded != expanded)
@@ -121,6 +148,7 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
     public string BadgeText => Kind switch
     {
         ExplorerNodeKind.Novel => $"{CountEpisodesRecursive()}話",
+        ExplorerNodeKind.Chapter when Chapter is not null => $"{Chapter.ChapterLabel}・{Children.Count}話",
         ExplorerNodeKind.Chapter => $"{Children.Count}話",
         ExplorerNodeKind.UncategorizedGroup => $"{Children.Count}話",
         ExplorerNodeKind.StandaloneRoot => $"{Children.Count}話",
@@ -150,6 +178,7 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
     public string ToolTipText => Kind switch
     {
         ExplorerNodeKind.Novel => $"{DisplayTitle}（右クリックで操作）",
+        ExplorerNodeKind.Chapter when Chapter is not null => $"{Chapter.ChapterLabel} {DisplayTitle}（ドラッグで並べ替え・右クリックで管理）",
         ExplorerNodeKind.Chapter => $"{DisplayTitle}（右クリックで話の追加・管理）",
         ExplorerNodeKind.UncategorizedGroup => "作品には所属するが、どの章にも所属していない話",
         ExplorerNodeKind.StandaloneRoot => "どの作品にも所属しない独立した話（執筆・AI・挿絵・プレビュー・出力に対応）",

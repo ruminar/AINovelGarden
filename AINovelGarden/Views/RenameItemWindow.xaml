@@ -1,0 +1,46 @@
+<Window x:Class="AINovelGarden.Views.RenameItemWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="名称変更"
+        Width="420"
+        Height="195"
+        MinWidth="360"
+        MinHeight="185"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource CanvasBgBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="PromptLabel"
+                   Grid.Row="0"
+                   FontSize="14"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource AccentBrush}"
+                   Margin="0,0,0,10" />
+
+        <TextBox x:Name="NameTextBox"
+                 Grid.Row="1"
+                 FontSize="13.5"
+                 Padding="8,6" />
+
+        <TextBlock Grid.Row="2"
+                   Text="※ 名称変更によって内部ID・本文・挿絵との関連付けは変更されません。"
+                   FontSize="11"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   VerticalAlignment="Bottom"
+                   Margin="0,8,0,12" />
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="キャンセル" Style="{StaticResource SecondaryButtonStyle}" Padding="15,6" IsCancel="True" Margin="0,0,8,0" />
+            <Button Content="変更する" Style="{StaticResource PrimaryButtonStyle}" Padding="16,6" IsDefault="True" Click="Confirm_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

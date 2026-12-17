@@ -149,6 +149,8 @@ public sealed partial class MainViewModel
                 DeleteEpisode(ep);
             }
         });
+
+        InitializeStructureCommands();
     }
 
     private NovelItemViewModel? ResolveNovelFromParam(object? param) => param switch
@@ -257,7 +259,7 @@ public sealed partial class MainViewModel
                 var episodesByChapter = new Dictionary<string, List<NovelEpisode>>(StringComparer.Ordinal);
                 var uncategorizedEpisodes = new List<NovelEpisode>();
 
-                foreach (var ep in episodes.OrderBy(e => e.EpisodeNumber).ThenBy(e => e.CreatedAt))
+                foreach (var ep in NovelStructureOrder.OrderEpisodesInGroup(episodes))
                 {
                     if (!string.IsNullOrWhiteSpace(ep.ChapterId) && chapterMap.ContainsKey(ep.ChapterId))
                     {
@@ -275,7 +277,7 @@ public sealed partial class MainViewModel
                 }
 
                 var firstChapterInFirstNovel = false;
-                foreach (var ch in novel.Chapters.OrderBy(c => c.Order))
+                foreach (var ch in NovelStructureOrder.OrderChapters(novel))
                 {
                     var chVm = new ChapterItemViewModel(ch);
                     var chKey = ExplorerTreeNodeViewModel.BuildChapterKey(novel.Id, ch.Id);
@@ -380,7 +382,7 @@ public sealed partial class MainViewModel
                 ExplorerNodeKind.StandaloneRoot,
                 onExpandedChanged: OnTreeNodeExpandedChanged);
 
-            foreach (var ep in _standaloneEpisodes.OrderByDescending(e => e.UpdatedAt).ThenBy(e => e.EpisodeNumber))
+            foreach (var ep in NovelStructureOrder.OrderEpisodesInGroup(_standaloneEpisodes))
             {
                 var epVm = FindOrCreateEpisodeVmForTree(ep, "未所属");
                 var epKey = ExplorerTreeNodeViewModel.BuildEpisodeKey(ep);
@@ -960,16 +962,18 @@ public sealed partial class MainViewModel
         SaveCurrentNovelIfDirty();
 
         var nextNum = _standaloneEpisodes.Count == 0 ? 1 : _standaloneEpisodes.Max(e => e.EpisodeNumber) + 1;
+        var nextSortOrder = _standaloneEpisodes.Count == 0 ? 0 : _standaloneEpisodes.Max(e => e.SortOrder ?? (_standaloneEpisodes.Count - 1)) + 1;
         var ep = new NovelEpisode
         {
             NovelId = string.Empty,
             ChapterId = string.Empty,
             EpisodeNumber = nextNum,
+            SortOrder = nextSortOrder,
             Title = $"未所属の話 {nextNum}",
             TargetWordCount = Settings.DefaultEpisodeWordCount
         };
         Repository.SaveEpisode(null, ep);
-        _standaloneEpisodes.Insert(0, ep);
+        _standaloneEpisodes.Add(ep);
 
         var vm = new EpisodeItemViewModel(ep, "未所属");
         _suppressAutoSave = true;
@@ -1193,8 +1197,10 @@ public sealed partial class MainViewModel
         }
 
         var novel = novelVm.Model;
+        NovelStructureOrder.EnsureChapterNumbersInitialized(novel);
         var nextOrder = novel.Chapters.Count;
-        var ch = new NovelChapter { Order = nextOrder, Title = $"第{nextOrder + 1}章" };
+        var nextChapterNum = novel.Chapters.Count == 0 ? 1 : novel.Chapters.Max(c => c.EffectiveChapterNumber) + 1;
+        var ch = new NovelChapter { Order = nextOrder, ChapterNumber = nextChapterNum, Title = $"第{nextChapterNum}章" };
         novel.Chapters.Add(ch);
         var episodes = GetOrLoadCachedEpisodes(novel);
         Repository.SaveNovel(novel, episodes);
@@ -1310,7 +1316,7 @@ public sealed partial class MainViewModel
         }
 
         list.Add(new ChapterChoiceOption { Id = string.Empty, DisplayTitle = "（未分類）" });
-        foreach (var ch in novel.Chapters.OrderBy(c => c.Order))
+        foreach (var ch in NovelStructureOrder.OrderChapters(novel))
         {
             list.Add(new ChapterChoiceOption { Id = ch.Id, DisplayTitle = ch.DisplayTitle });
         }

@@ -544,7 +544,7 @@ public sealed partial class NovelAiService : INovelAiService
         sb.AppendLine(StoryBibleService.BuildPromptContext(novel, includeResolvedForeshadowing: true));
         sb.AppendLine();
         sb.AppendLine("## 検査対象のエピソード本文");
-        foreach (var ep in targetEpisodes.OrderBy(e => e.EpisodeNumber))
+        foreach (var ep in NovelStructureOrder.OrderEpisodes(novel, targetEpisodes))
         {
             sb.AppendLine($"### [episodeId={ep.Id}] {ep.EpisodeLabel}『{ep.DisplayTitle}』");
             sb.AppendLine(ep.BodyText);

@@ -173,8 +173,9 @@ public sealed class WorkspaceRepository
                     novel.Chapters ??= [];
                     if (novel.Chapters.Count == 0)
                     {
-                        novel.Chapters.Add(new NovelChapter { Order = 0, Title = "第一章" });
+                        novel.Chapters.Add(new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" });
                     }
+                    NovelStructureOrder.EnsureChapterNumbersInitialized(novel);
                     result.Add(novel);
                 }
             }
@@ -198,8 +199,9 @@ public sealed class WorkspaceRepository
 
         if (novel.Chapters.Count == 0)
         {
-            novel.Chapters.Add(new NovelChapter { Order = 0, Title = "第一章" });
+            novel.Chapters.Add(new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" });
         }
+        NovelStructureOrder.EnsureChapterNumbersInitialized(novel);
 
         novel.UpdatedAt = DateTimeOffset.Now;
         var novelDir = _paths.GetNovelDirectory(novel.FolderName);
@@ -285,15 +287,7 @@ public sealed class WorkspaceRepository
             }
         }
 
-        var chapterOrderMap = novel.Chapters
-            .Select((ch, idx) => (ch.Id, Order: idx))
-            .ToDictionary(x => x.Id, x => x.Order, StringComparer.Ordinal);
-
-        return result
-            .OrderBy(e => chapterOrderMap.TryGetValue(e.ChapterId, out var chOrder) ? chOrder : int.MaxValue)
-            .ThenBy(e => e.EpisodeNumber)
-            .ThenBy(e => e.CreatedAt)
-            .ToList();
+        return NovelStructureOrder.OrderEpisodes(novel, result);
     }
 
     public List<NovelEpisode> LoadStandaloneEpisodes(bool readOnly = false, bool loadBodies = false)
@@ -358,7 +352,8 @@ public sealed class WorkspaceRepository
         }
 
         return result
-            .OrderByDescending(e => e.UpdatedAt)
+            .OrderBy(e => e.SortOrder ?? int.MaxValue)
+            .ThenByDescending(e => e.UpdatedAt)
             .ThenBy(e => e.EpisodeNumber)
             .ToList();
     }

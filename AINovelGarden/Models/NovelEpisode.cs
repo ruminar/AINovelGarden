@@ -57,6 +57,13 @@ public sealed class NovelEpisode
     public string ChapterId { get; set; } = string.Empty;
     public string FolderName { get; set; } = string.Empty;
     public int EpisodeNumber { get; set; } = 1;
+
+    /// <summary>
+    /// Structural display order within the chapter (or uncategorized/standalone group),
+    /// managed independently from EpisodeNumber so drag-and-drop reordering does not alter episode numbers.
+    /// </summary>
+    public int? SortOrder { get; set; }
+
     public string Title { get; set; } = string.Empty;
 
     /// <summary>

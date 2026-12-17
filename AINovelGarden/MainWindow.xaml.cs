@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using AINovelGarden.Models;
@@ -16,6 +17,10 @@ public partial class MainWindow : Window
     private readonly CancellationTokenSource _windowLifetime = new();
     private bool _postRenderStarted;
     private ExplorerTreeNodeViewModel? _contextMenuTargetNode;
+    private Point _dragStartPoint;
+    private ExplorerTreeNodeViewModel? _dragCandidateNode;
+    private ExplorerTreeNodeViewModel? _activeDropTargetNode;
+    private ExplorerDropPosition _activeDropPosition = ExplorerDropPosition.None;
 
     internal bool ProbeSucceeded { get; private set; }
 
@@ -51,6 +56,11 @@ public partial class MainWindow : Window
             return dlg.ShowDialog() == true
                 ? (true, dlg.SelectedTargetNovel, dlg.SelectedTargetChapterId)
                 : (false, null, null);
+        };
+        _viewModel.ShowRenameDialogHandler = (title, currentName) =>
+        {
+            var dlg = new RenameItemWindow(title, currentName) { Owner = this };
+            return dlg.ShowDialog() == true ? dlg.NewName : null;
         };
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         DataContext = _viewModel;
@@ -215,6 +225,7 @@ public partial class MainWindow : Window
         switch (node.Kind)
         {
             case ExplorerNodeKind.Episode:
+                AddContextMenuItem("✏ 名称変更...", _viewModel.RenameTreeNodeCommand, node);
                 AddContextMenuItem("📂 所属を変更...", _viewModel.AssignEpisodeCommand, node);
                 AddContextMenuItem("📑 章の所属を解除（未分類へ）", _viewModel.UnassignEpisodeChapterCommand, node, enabled: node.CanUnassignChapter);
                 AddContextMenuItem("📄 作品の所属を解除（未所属へ）", _viewModel.UnassignEpisodeNovelCommand, node, enabled: node.CanUnassignNovel);
@@ -226,6 +237,10 @@ public partial class MainWindow : Window
 
             case ExplorerNodeKind.Chapter:
                 AddContextMenuItem("＋ この章に新規話を追加", _viewModel.AddEpisodeToNodeCommand, node);
+                AddContextMenuItem("✏ 名称変更...", _viewModel.RenameTreeNodeCommand, node);
+                ExplorerNodeContextMenu.Items.Add(new Separator());
+                AddContextMenuItem("🔢 話番号の振り直し", _viewModel.RenumberEpisodesInChapterCommand, node);
+                AddContextMenuItem("↩ 現在の話番号順に戻す", _viewModel.RestoreEpisodesByNumberInChapterCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem("🗑 この章を削除", _viewModel.DeleteChapterNodeCommand, node);
                 break;
@@ -237,6 +252,12 @@ public partial class MainWindow : Window
             case ExplorerNodeKind.Novel:
                 AddContextMenuItem("＋ 新規話を追加", _viewModel.AddEpisodeToNodeCommand, node);
                 AddContextMenuItem("＋ 新しい章を追加", _viewModel.AddChapterToNovelNodeCommand, node);
+                AddContextMenuItem("✏ 名称変更...", _viewModel.RenameTreeNodeCommand, node);
+                ExplorerNodeContextMenu.Items.Add(new Separator());
+                AddContextMenuItem("🔢 章番号の振り直し", _viewModel.RenumberChaptersCommand, node);
+                AddContextMenuItem("🔢 話番号の振り直し", _viewModel.RenumberEpisodesInNovelCommand, node);
+                AddContextMenuItem("↩ 現在の章番号順に戻す", _viewModel.RestoreChaptersByNumberCommand, node);
+                AddContextMenuItem("↩ 現在の話番号順に戻す", _viewModel.RestoreEpisodesByNumberInNovelCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem("📚 設定資料を開く", _viewModel.OpenNovelBibleNodeCommand, node);
                 AddContextMenuItem("📁 エクスプローラーで開く", _viewModel.OpenTreeNodeFolderCommand, node);
@@ -259,6 +280,154 @@ public partial class MainWindow : Window
             _contextMenuTargetNode.IsContextTarget = false;
             _contextMenuTargetNode = null;
         }
+    }
+
+    private void ExplorerTreeView_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _dragCandidateNode = null;
+        if (FindAncestor<ToggleButton>(e.OriginalSource as DependencyObject) is not null)
+        {
+            return;
+        }
+
+        var item = FindAncestor<TreeViewItem>(e.OriginalSource as DependencyObject);
+        if (item?.DataContext is ExplorerTreeNodeViewModel { Kind: ExplorerNodeKind.Chapter or ExplorerNodeKind.Episode } node)
+        {
+            _dragStartPoint = e.GetPosition(ExplorerTreeView);
+            _dragCandidateNode = node;
+        }
+    }
+
+    private void ExplorerTreeView_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _dragCandidateNode is null)
+        {
+            _dragCandidateNode = null;
+            return;
+        }
+
+        var currentPos = e.GetPosition(ExplorerTreeView);
+        var diff = currentPos - _dragStartPoint;
+        if (Math.Abs(diff.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(diff.Y) < SystemParameters.MinimumVerticalDragDistance)
+        {
+            return;
+        }
+
+        var sourceNode = _dragCandidateNode;
+        _dragCandidateNode = null;
+        try
+        {
+            var data = new DataObject(typeof(ExplorerTreeNodeViewModel), sourceNode);
+            DragDrop.DoDragDrop(ExplorerTreeView, data, DragDropEffects.Move);
+        }
+        finally
+        {
+            ClearDropIndicator();
+        }
+    }
+
+    private void ExplorerTreeView_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(typeof(ExplorerTreeNodeViewModel)) ||
+            e.Data.GetData(typeof(ExplorerTreeNodeViewModel)) is not ExplorerTreeNodeViewModel sourceNode)
+        {
+            ClearDropIndicator();
+            e.Effects = DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+
+        var targetItem = FindAncestor<TreeViewItem>(e.OriginalSource as DependencyObject);
+        var targetNode = targetItem?.DataContext as ExplorerTreeNodeViewModel;
+        if (targetItem is null || targetNode is null)
+        {
+            ClearDropIndicator();
+            e.Effects = DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+
+        var position = ComputeDropPosition(sourceNode, targetNode, targetItem, e);
+        if (_viewModel.CanDropTreeNode(sourceNode, targetNode, position))
+        {
+            SetDropIndicator(targetNode, position);
+            e.Effects = DragDropEffects.Move;
+        }
+        else
+        {
+            ClearDropIndicator();
+            e.Effects = DragDropEffects.None;
+        }
+
+        e.Handled = true;
+    }
+
+    private void ExplorerTreeView_DragLeave(object sender, DragEventArgs e)
+    {
+        ClearDropIndicator();
+    }
+
+    private void ExplorerTreeView_Drop(object sender, DragEventArgs e)
+    {
+        try
+        {
+            if (e.Data.GetDataPresent(typeof(ExplorerTreeNodeViewModel)) &&
+                e.Data.GetData(typeof(ExplorerTreeNodeViewModel)) is ExplorerTreeNodeViewModel sourceNode &&
+                _activeDropTargetNode is not null &&
+                _activeDropPosition != ExplorerDropPosition.None &&
+                _viewModel.CanDropTreeNode(sourceNode, _activeDropTargetNode, _activeDropPosition))
+            {
+                _viewModel.DropTreeNode(sourceNode, _activeDropTargetNode, _activeDropPosition);
+                e.Handled = true;
+            }
+        }
+        finally
+        {
+            ClearDropIndicator();
+        }
+    }
+
+    private static ExplorerDropPosition ComputeDropPosition(
+        ExplorerTreeNodeViewModel source,
+        ExplorerTreeNodeViewModel target,
+        TreeViewItem targetItem,
+        DragEventArgs e)
+    {
+        if (source.Kind == ExplorerNodeKind.Episode &&
+            target.Kind is ExplorerNodeKind.Chapter or ExplorerNodeKind.UncategorizedGroup or ExplorerNodeKind.StandaloneRoot)
+        {
+            return ExplorerDropPosition.DropInto;
+        }
+
+        // Measure cursor Y inside the row header (excluding expanded children height)
+        var rowElement = targetItem.Template?.FindName("RowBorder", targetItem) as FrameworkElement ?? targetItem;
+        var pos = e.GetPosition(rowElement);
+        var rowHeight = rowElement.ActualHeight > 0 ? rowElement.ActualHeight : 28.0;
+        return pos.Y < rowHeight * 0.5
+            ? ExplorerDropPosition.InsertBefore
+            : ExplorerDropPosition.InsertAfter;
+    }
+
+    private void SetDropIndicator(ExplorerTreeNodeViewModel targetNode, ExplorerDropPosition position)
+    {
+        if (_activeDropTargetNode is not null && !ReferenceEquals(_activeDropTargetNode, targetNode))
+        {
+            _activeDropTargetNode.DropIndicator = ExplorerDropPosition.None;
+        }
+        _activeDropTargetNode = targetNode;
+        _activeDropPosition = position;
+        targetNode.DropIndicator = position;
+    }
+
+    private void ClearDropIndicator()
+    {
+        if (_activeDropTargetNode is not null)
+        {
+            _activeDropTargetNode.DropIndicator = ExplorerDropPosition.None;
+            _activeDropTargetNode = null;
+        }
+        _activeDropPosition = ExplorerDropPosition.None;
     }
 
     private void AddContextMenuItem(string header, ICommand command, object? parameter, bool enabled = true)

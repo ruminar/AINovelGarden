@@ -85,7 +85,7 @@
                                     ToolTip="{Binding VisibilityButtonTooltip}" />
                             <TextBlock Text="📚 作品・章・話" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0" />
                         </DockPanel>
-                        <TextBlock Text="右クリックで新規作成・所属変更・管理ができます" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" Margin="2,0,0,6" />
+                        <TextBlock Text="右クリックで管理・ドラッグで章や話を並べ替え" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" Margin="2,0,0,6" />
                         <Border Height="1" Background="{DynamicResource BorderBrush}" />
                     </StackPanel>
 
@@ -96,7 +96,13 @@
                               BorderThickness="0"
                               Background="{DynamicResource SidebarBgBrush}"
                               Foreground="{DynamicResource TextPrimaryBrush}"
+                              AllowDrop="True"
                               SelectedItemChanged="ExplorerTreeView_SelectedItemChanged"
+                              PreviewMouseLeftButtonDown="ExplorerTreeView_PreviewMouseLeftButtonDown"
+                              PreviewMouseMove="ExplorerTreeView_PreviewMouseMove"
+                              DragOver="ExplorerTreeView_DragOver"
+                              DragLeave="ExplorerTreeView_DragLeave"
+                              Drop="ExplorerTreeView_Drop"
                               PreviewMouseRightButtonDown="ExplorerTreeView_PreviewMouseRightButtonDown"
                               ContextMenuOpening="ExplorerTreeView_ContextMenuOpening"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled">

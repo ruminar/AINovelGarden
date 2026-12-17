@@ -13,7 +13,7 @@
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="💾 設定資料を保存" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveNovelCommand}" />
                 <WrapPanel VerticalAlignment="Center">
-                    <Button Content="🌍 作品・世界観・章" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleWorldActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="World" />
+                    <Button Content="🌍 作品・世界観" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleWorldActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="World" />
                     <Button Content="👤 登場人物" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleCharactersActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="Characters" />
                     <Button Content="🔗 人物関係" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleRelationshipsActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="Relationships" />
                     <Button Content="🏛 固有設定" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsBibleLoreActive}" Command="{Binding SwitchBibleTabCommand}" CommandParameter="Lore" />
@@ -69,40 +69,11 @@
 
                             <TextBlock Text="挿絵の共通画風ヒント（Nano Banana作画時に引き継ぎ）" Style="{StaticResource FieldLabelStyle}" />
                             <TextBox Text="{Binding BibleArtStyleHint, UpdateSourceTrigger=PropertyChanged}" />
-                        </StackPanel>
-                    </Border>
 
-                    <!-- Chapter Management -->
-                    <Border Style="{StaticResource CardBorderStyle}">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,8">
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <Button Content="＋ 章を追加" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding AddChapterCommand}" Margin="0,0,6,0" />
-                                    <Button Content="↑" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding MoveChapterUpCommand}" Margin="0,0,4,0" />
-                                    <Button Content="↓" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding MoveChapterDownCommand}" Margin="0,0,6,0" />
-                                    <Button Content="🗑 章を削除" Style="{StaticResource DangerButtonStyle}" Command="{Binding DeleteChapterCommand}" />
-                                </StackPanel>
-                                <TextBlock Text="章構成の管理" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <ListBox ItemsSource="{Binding CurrentChapters}"
-                                     SelectedItem="{Binding SelectedChapterForManagement, Mode=TwoWay}"
-                                     BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch" MaxHeight="240">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="7" Padding="8" Margin="0,0,0,6" Background="{DynamicResource SurfaceSubtleBrush}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="260" />
-                                                    <ColumnDefinition Width="10" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBox Grid.Column="0" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold" />
-                                                <TextBox Grid.Column="2" Text="{Binding Summary, UpdateSourceTrigger=PropertyChanged}" ToolTip="この章の概要メモ" />
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
+                            <TextBlock Text="※ 章の追加・削除・名称変更・並べ替えは、左側のツリービュー（右クリック／ドラッグ＆ドロップ）から行えます。"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       Margin="0,12,0,0" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

@@ -517,6 +517,12 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TreeViewItem">
                     <StackPanel>
+                        <Border x:Name="TopInsertLine"
+                                Height="2"
+                                Background="{DynamicResource AccentBrush}"
+                                CornerRadius="1"
+                                Margin="4,0,4,0"
+                                Visibility="Collapsed" />
                         <Border x:Name="RowBorder"
                                 Background="Transparent"
                                 BorderBrush="Transparent"
@@ -549,6 +555,12 @@
                                                   VerticalAlignment="Center" />
                             </Grid>
                         </Border>
+                        <Border x:Name="BottomInsertLine"
+                                Height="2"
+                                Background="{DynamicResource AccentBrush}"
+                                CornerRadius="1"
+                                Margin="4,0,4,0"
+                                Visibility="Collapsed" />
                         <ItemsPresenter x:Name="ItemsHost" Margin="14,0,0,0" />
                     </StackPanel>
                     <ControlTemplate.Triggers>
@@ -576,6 +588,18 @@
                         </DataTrigger>
                         <!-- Right-clicked context menu target indicator -->
                         <DataTrigger Binding="{Binding IsContextTarget}" Value="True">
+                            <Setter TargetName="RowBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="RowBorder" Property="BorderThickness" Value="1.5" />
+                        </DataTrigger>
+                        <!-- Drag & drop visual insertion / drop-into indicators -->
+                        <DataTrigger Binding="{Binding IsDropInsertBefore}" Value="True">
+                            <Setter TargetName="TopInsertLine" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsDropInsertAfter}" Value="True">
+                            <Setter TargetName="BottomInsertLine" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsDropInto}" Value="True">
+                            <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource TreeHoverBgBrush}" />
                             <Setter TargetName="RowBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                             <Setter TargetName="RowBorder" Property="BorderThickness" Value="1.5" />
                         </DataTrigger>

@@ -56,12 +56,11 @@ public sealed partial class MainViewModel
     private List<NovelEpisode> GetPreviousEpisodesForCurrent()
     {
         if (SelectedNovel is null || SelectedEpisode is null || SelectedEpisode.Model.IsStandalone) return [];
-        var currentNum = SelectedEpisode.EpisodeNumber;
-        var previous = CurrentEpisodes
-            .Select(e => e.Model)
-            .Where(e => e.Id != SelectedEpisode.Id && e.EpisodeNumber < currentNum)
-            .OrderBy(e => e.EpisodeNumber)
-            .ToList();
+        var ordered = NovelStructureOrder.OrderEpisodes(SelectedNovel.Model, CurrentEpisodes.Select(e => e.Model));
+        var currentIndex = ordered.FindIndex(e => string.Equals(e.Id, SelectedEpisode.Id, StringComparison.Ordinal));
+        var previous = currentIndex > 0
+            ? ordered.Take(currentIndex).ToList()
+            : new List<NovelEpisode>();
         foreach (var ep in previous)
         {
             if (string.IsNullOrWhiteSpace(ep.Summary))
