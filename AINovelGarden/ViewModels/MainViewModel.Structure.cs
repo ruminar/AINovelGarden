@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Windows.Input;
 using AINovelGarden.Infrastructure;
 using AINovelGarden.Models;
@@ -173,14 +174,24 @@ public sealed partial class MainViewModel
     public void RenumberChapters(NovelItemViewModel novelVm)
     {
         var novel = novelVm.Model;
+        NovelStructureOrder.EnsureChapterNumbersInitialized(novel);
         var ordered = NovelStructureOrder.OrderChapters(novel);
         var changed = false;
         for (var i = 0; i < ordered.Count; i++)
         {
+            var ch = ordered[i];
             var newNumber = i + 1;
-            if (ordered[i].ChapterNumber != newNumber)
+            if (ch.ChapterNumber != newNumber)
             {
-                ordered[i].ChapterNumber = newNumber;
+                ch.ChapterNumber = newNumber;
+                changed = true;
+            }
+
+            // If the chapter title was only an auto-generated bare chapter number (e.g., "第2章", "第一章"),
+            // clear it so ChapterLabel ("第N章") stays accurately in sync without duplicating or contradicting the number.
+            if (IsBareChapterNumberTitle(ch.Title))
+            {
+                ch.Title = string.Empty;
                 changed = true;
             }
         }
@@ -201,6 +212,15 @@ public sealed partial class MainViewModel
 
         StatusMessage = $"作品「{novelVm.DisplayTitle}」の章番号を現在の並び順で 1〜{ordered.Count} に振り直しました。";
     }
+
+    private static bool IsBareChapterNumberTitle(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return false;
+        return BareChapterNumberRegex().IsMatch(title.Trim());
+    }
+
+    [GeneratedRegex(@"^第[0-9０-９一二三四五六七八九十百]+章$")]
+    private static partial Regex BareChapterNumberRegex();
 
     public void RestoreChaptersByNumberOrder(NovelItemViewModel novelVm)
     {
@@ -225,11 +245,23 @@ public sealed partial class MainViewModel
         var changedCount = 0;
         for (var i = 0; i < ordered.Count; i++)
         {
+            var ep = ordered[i];
+            var oldNum = ep.EpisodeNumber;
             var newNum = i + 1;
-            if (ordered[i].EpisodeNumber != newNum)
+            var epChanged = false;
+            if (oldNum != newNum)
             {
-                ordered[i].EpisodeNumber = newNum;
-                Repository.SaveEpisode(novel, ordered[i]);
+                ep.EpisodeNumber = newNum;
+                epChanged = true;
+            }
+            if (string.Equals(ep.Title?.Trim(), $"第{oldNum}話", StringComparison.Ordinal) && oldNum != newNum)
+            {
+                ep.Title = $"第{newNum}話";
+                epChanged = true;
+            }
+            if (epChanged)
+            {
+                Repository.SaveEpisode(novel, ep);
                 changedCount++;
             }
         }
@@ -293,11 +325,23 @@ public sealed partial class MainViewModel
         var changedCount = 0;
         for (var i = 0; i < chapterEpisodes.Count; i++)
         {
+            var ep = chapterEpisodes[i];
+            var oldNum = ep.EpisodeNumber;
             var newNum = i + 1;
-            if (chapterEpisodes[i].EpisodeNumber != newNum)
+            var epChanged = false;
+            if (oldNum != newNum)
             {
-                chapterEpisodes[i].EpisodeNumber = newNum;
-                Repository.SaveEpisode(novel, chapterEpisodes[i]);
+                ep.EpisodeNumber = newNum;
+                epChanged = true;
+            }
+            if (string.Equals(ep.Title?.Trim(), $"第{oldNum}話", StringComparison.Ordinal) && oldNum != newNum)
+            {
+                ep.Title = $"第{newNum}話";
+                epChanged = true;
+            }
+            if (epChanged)
+            {
+                Repository.SaveEpisode(novel, ep);
                 changedCount++;
             }
         }

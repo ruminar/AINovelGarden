@@ -134,21 +134,44 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
     public string DisplayTitle => Kind switch
     {
         ExplorerNodeKind.Novel => Novel?.DisplayTitle ?? "(無題の作品)",
-        ExplorerNodeKind.Chapter => Chapter?.DisplayTitle ?? "章",
+        ExplorerNodeKind.Chapter => FormatChapterNodeTitle(Chapter),
         ExplorerNodeKind.UncategorizedGroup => "未分類（章なし）",
         ExplorerNodeKind.StandaloneRoot => "未所属の話",
-        ExplorerNodeKind.Episode => Episode is null
-            ? "(無題)"
-            : Episode.Model.IsStandalone
-                ? Episode.DisplayTitle
-                : $"{Episode.EpisodeLabel} {Episode.DisplayTitle}",
+        ExplorerNodeKind.Episode => FormatEpisodeNodeTitle(Episode),
         _ => string.Empty
     };
+
+    private static string FormatChapterNodeTitle(ChapterItemViewModel? chapter)
+    {
+        if (chapter is null) return "章";
+        var rawTitle = chapter.Title?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(rawTitle) ||
+            string.Equals(rawTitle, chapter.ChapterLabel, StringComparison.Ordinal))
+        {
+            return chapter.ChapterLabel;
+        }
+        return $"{chapter.ChapterLabel} {rawTitle}";
+    }
+
+    private static string FormatEpisodeNodeTitle(EpisodeItemViewModel? episode)
+    {
+        if (episode is null) return "(無題)";
+        if (episode.Model.IsStandalone) return episode.DisplayTitle;
+        var rawTitle = episode.Model.Title?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(rawTitle))
+        {
+            return episode.DisplayTitle;
+        }
+        if (string.Equals(rawTitle, episode.EpisodeLabel, StringComparison.Ordinal))
+        {
+            return episode.EpisodeLabel;
+        }
+        return $"{episode.EpisodeLabel} {episode.DisplayTitle}";
+    }
 
     public string BadgeText => Kind switch
     {
         ExplorerNodeKind.Novel => $"{CountEpisodesRecursive()}話",
-        ExplorerNodeKind.Chapter when Chapter is not null => $"{Chapter.ChapterLabel}・{Children.Count}話",
         ExplorerNodeKind.Chapter => $"{Children.Count}話",
         ExplorerNodeKind.UncategorizedGroup => $"{Children.Count}話",
         ExplorerNodeKind.StandaloneRoot => $"{Children.Count}話",
@@ -178,7 +201,7 @@ public sealed class ExplorerTreeNodeViewModel : ObservableObject
     public string ToolTipText => Kind switch
     {
         ExplorerNodeKind.Novel => $"{DisplayTitle}（右クリックで操作）",
-        ExplorerNodeKind.Chapter when Chapter is not null => $"{Chapter.ChapterLabel} {DisplayTitle}（ドラッグで並べ替え・右クリックで管理）",
+        ExplorerNodeKind.Chapter when Chapter is not null => $"{DisplayTitle}（ドラッグで並べ替え・右クリックで管理）",
         ExplorerNodeKind.Chapter => $"{DisplayTitle}（右クリックで話の追加・管理）",
         ExplorerNodeKind.UncategorizedGroup => "作品には所属するが、どの章にも所属していない話",
         ExplorerNodeKind.StandaloneRoot => "どの作品にも所属しない独立した話（執筆・AI・挿絵・プレビュー・出力に対応）",

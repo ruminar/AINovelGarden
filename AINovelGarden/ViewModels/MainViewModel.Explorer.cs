@@ -1200,7 +1200,7 @@ public sealed partial class MainViewModel
         NovelStructureOrder.EnsureChapterNumbersInitialized(novel);
         var nextOrder = novel.Chapters.Count;
         var nextChapterNum = novel.Chapters.Count == 0 ? 1 : novel.Chapters.Max(c => c.EffectiveChapterNumber) + 1;
-        var ch = new NovelChapter { Order = nextOrder, ChapterNumber = nextChapterNum, Title = $"第{nextChapterNum}章" };
+        var ch = new NovelChapter { Order = nextOrder, ChapterNumber = nextChapterNum, Title = string.Empty };
         novel.Chapters.Add(ch);
         var episodes = GetOrLoadCachedEpisodes(novel);
         Repository.SaveNovel(novel, episodes);
@@ -1318,7 +1318,10 @@ public sealed partial class MainViewModel
         list.Add(new ChapterChoiceOption { Id = string.Empty, DisplayTitle = "（未分類）" });
         foreach (var ch in NovelStructureOrder.OrderChapters(novel))
         {
-            list.Add(new ChapterChoiceOption { Id = ch.Id, DisplayTitle = ch.DisplayTitle });
+            var label = string.IsNullOrWhiteSpace(ch.Title) || string.Equals(ch.Title.Trim(), ch.ChapterLabel, StringComparison.Ordinal)
+                ? ch.ChapterLabel
+                : $"{ch.ChapterLabel} {ch.Title.Trim()}";
+            list.Add(new ChapterChoiceOption { Id = ch.Id, DisplayTitle = label });
         }
         return list;
     }

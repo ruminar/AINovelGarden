@@ -235,6 +235,39 @@ public sealed class ChapterStructureAndReorderingTests : IDisposable
         Assert.Equal("　本文2", reloadedEp2.BodyText);
     }
 
+    [Fact]
+    public void RenumberChapters_VisiblyUpdatesBothDefaultBareTitlesAndCustomTitlesInTree()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+
+        var ch1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" };
+        var ch2 = new NovelChapter { Order = 1, ChapterNumber = 2, Title = "第2章" };
+        var ch3 = new NovelChapter { Order = 2, ChapterNumber = 3, Title = "迷宮編" };
+        var novel = new NovelProject { Title = "章番号表示テスト", Chapters = [ch1, ch2, ch3] };
+        repo.SaveNovel(novel, []);
+
+        var vm = new MainViewModel(paths);
+        var novelVm = vm.Novels.Single();
+
+        // Drag ch3 ("迷宮編", #3) before ch1 ("第一章", #1), and ch2 ("第2章", #2) after ch3 -> [ch3, ch2, ch1]
+        vm.ReorderChapterByDrop(novelVm, ch3.Id, ch1.Id, insertAfter: false);
+        vm.ReorderChapterByDrop(novelVm, ch2.Id, ch3.Id, insertAfter: true);
+
+        var beforeNodes = vm.ExplorerTreeRoots[0].Children.Where(c => c.Kind == ExplorerNodeKind.Chapter).ToList();
+        Assert.Equal("第3章 迷宮編", beforeNodes[0].DisplayTitle);
+        Assert.Equal("第2章", beforeNodes[1].DisplayTitle);
+
+        // Renumber chapters -> [ch3 -> #1, ch2 -> #2, ch1 -> #3]
+        vm.RenumberChapters(novelVm);
+
+        var afterNodes = vm.ExplorerTreeRoots[0].Children.Where(c => c.Kind == ExplorerNodeKind.Chapter).ToList();
+        Assert.Equal([1, 2, 3], afterNodes.Select(c => c.Chapter!.ChapterNumber).ToArray());
+        Assert.Equal("第1章 迷宮編", afterNodes[0].DisplayTitle);
+        Assert.Equal("第2章", afterNodes[1].DisplayTitle);
+        Assert.Equal("第3章", afterNodes[2].DisplayTitle);
+    }
+
     private sealed class CapturingAiService : INovelAiService
     {
         public List<string>? LastContinuePreviousIds { get; private set; }

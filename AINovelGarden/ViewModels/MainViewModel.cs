@@ -977,7 +977,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private (NovelProject Novel, NovelEpisode FirstEpisode) CreateStarterNovelData()
     {
-        var chapter1 = new NovelChapter { Order = 0, Title = "第一章　はじまりの庭" };
+        var chapter1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = "はじまりの庭" };
         var novel = new NovelProject
         {
             Title = "新しい物語",
@@ -1135,7 +1135,7 @@ public sealed partial class MainViewModel : ObservableObject
         SaveCurrentEpisodeIfDirty();
         SaveCurrentNovelIfDirty();
 
-        var ch1 = new NovelChapter { Order = 0, Title = "第一章" };
+        var ch1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = string.Empty };
         var novel = new NovelProject
         {
             Title = $"新しい小説 {Novels.Count + 1}",
@@ -1311,7 +1311,7 @@ public sealed partial class MainViewModel : ObservableObject
         NovelStructureOrder.EnsureChapterNumbersInitialized(SelectedNovel.Model);
         var nextOrder = SelectedNovel.Model.Chapters.Count;
         var nextChapterNum = SelectedNovel.Model.Chapters.Count == 0 ? 1 : SelectedNovel.Model.Chapters.Max(c => c.EffectiveChapterNumber) + 1;
-        var ch = new NovelChapter { Order = nextOrder, ChapterNumber = nextChapterNum, Title = $"第{nextChapterNum}章" };
+        var ch = new NovelChapter { Order = nextOrder, ChapterNumber = nextChapterNum, Title = string.Empty };
         SelectedNovel.Model.Chapters.Add(ch);
         var vm = new ChapterItemViewModel(ch);
         vm.PropertyChanged += (_, _) =>
