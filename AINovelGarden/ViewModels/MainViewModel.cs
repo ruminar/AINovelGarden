@@ -627,6 +627,9 @@ public sealed partial class MainViewModel : ObservableObject
     public ICommand AddRelationshipCommand { get; }
     public ICommand DeleteRelationshipCommand { get; }
     public ICommand AddLoreEntryCommand { get; }
+    public ICommand DuplicateLoreEntryCommand { get; }
+    public ICommand EnableLoreEntryCommand { get; }
+    public ICommand DisableLoreEntryCommand { get; }
     public ICommand DeleteLoreEntryCommand { get; }
     public ICommand AddForeshadowingCommand { get; }
     public ICommand DeleteForeshadowingCommand { get; }
@@ -769,7 +772,18 @@ public sealed partial class MainViewModel : ObservableObject
         AddRelationshipCommand = new RelayCommand(AddRelationship, () => SelectedNovel is not null);
         DeleteRelationshipCommand = new RelayCommand(p => DeleteRelationship(p as RelationshipItemViewModel));
         AddLoreEntryCommand = new RelayCommand(AddLoreEntry, () => SelectedNovel is not null);
-        DeleteLoreEntryCommand = new RelayCommand(DeleteSelectedLore, () => SelectedLore is not null);
+        DuplicateLoreEntryCommand = new RelayCommand(
+            p => DuplicateLoreEntry(p as LoreItemViewModel ?? SelectedLore),
+            p => SelectedNovel is not null && (p as LoreItemViewModel ?? SelectedLore) is not null);
+        EnableLoreEntryCommand = new RelayCommand(
+            p => SetLoreEntryEnabled(p as LoreItemViewModel ?? SelectedLore, true),
+            p => SelectedNovel is not null && (p as LoreItemViewModel ?? SelectedLore) is { IsEnabled: false });
+        DisableLoreEntryCommand = new RelayCommand(
+            p => SetLoreEntryEnabled(p as LoreItemViewModel ?? SelectedLore, false),
+            p => SelectedNovel is not null && (p as LoreItemViewModel ?? SelectedLore) is { IsEnabled: true });
+        DeleteLoreEntryCommand = new RelayCommand(
+            p => DeleteLoreEntry(p as LoreItemViewModel ?? SelectedLore),
+            p => SelectedNovel is not null && (p as LoreItemViewModel ?? SelectedLore) is not null);
         AddForeshadowingCommand = new RelayCommand(AddForeshadowing, () => SelectedNovel is not null);
         DeleteForeshadowingCommand = new RelayCommand(DeleteSelectedForeshadowing, () => SelectedForeshadowing is not null);
         AddTimelineEventCommand = new RelayCommand(AddTimelineEvent, () => SelectedNovel is not null);

@@ -755,5 +755,9 @@
   "Bible.Char.ManagementLabelTooltip": "같은 이름의 카드를 목록에서 구분하기 위한 선택 라벨입니다(예: 입학 초기 / 수행 후 / 마법대회 편 / 종반). 작중 인물 이름에는 영향을 주지 않습니다.",
   "Status.CharacterDuplicated": "등장인물 \"{0}\"을(를) 복제했습니다(복제 직후에는 비활성 상태입니다).",
   "Status.CharacterEnabled": "등장인물 \"{0}\"을(를) 활성화했습니다(AI 설정 자료에 포함됩니다).",
-  "Status.CharacterDisabled": "등장인물 \"{0}\"을(를) 비활성화했습니다(AI 설정 자료에서 임시 제외됩니다)."
+  "Status.CharacterDisabled": "등장인물 \"{0}\"을(를) 비활성화했습니다(AI 설정 자료에서 임시 제외됩니다).",
+  "Bible.Lore.ManagementLabelTooltip": "같은 이름의 고유 설정 카드를 목록에서 구분하기 위한 선택 라벨입니다(예: 붕괴 전 / 재건 후 / 초반 / 종반). 작중 명칭에는 영향을 주지 않습니다.",
+  "Status.LoreDuplicated": "고유 설정 \"{0}\"을(를) 복제했습니다(복제 직후에는 비활성 상태입니다).",
+  "Status.LoreEnabled": "고유 설정 \"{0}\"을(를) 활성화했습니다(AI 설정 자료에 포함됩니다).",
+  "Status.LoreDisabled": "고유 설정 \"{0}\"을(를) 비활성화했습니다(AI 설정 자료에서 임시 제외됩니다)."
 }

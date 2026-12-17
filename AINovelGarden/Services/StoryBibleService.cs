@@ -67,11 +67,12 @@ public static class StoryBibleService
             }
         }
 
-        if (bible.LoreEntries.Count > 0)
+        var activeLore = bible.LoreEntries.Where(l => l.IsEnabled).ToList();
+        if (activeLore.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine(loc.GetPrompt("Bible.Context.LoreHeading"));
-            foreach (var l in bible.LoreEntries)
+            foreach (var l in activeLore)
             {
                 sb.AppendLine($"- [{l.CategoryDisplayName}] **{l.Name}**: {l.Summary}");
                 if (!string.IsNullOrWhiteSpace(l.Details))
@@ -202,7 +203,9 @@ public static class StoryBibleService
             sb.AppendLine(loc.Get("Service.BibleMdLore"));
             foreach (var l in novel.Bible.LoreEntries)
             {
-                sb.AppendLine($"### [{l.CategoryDisplayName}] {l.Name}");
+                var mgmt = string.IsNullOrWhiteSpace(l.ManagementLabel) ? "" : $" [{l.ManagementLabel.Trim()}]";
+                var disabledTag = l.IsEnabled ? "" : $" ({loc.Get("Bible.Char.DisabledBadge")})";
+                sb.AppendLine($"### [{l.CategoryDisplayName}] {l.Name}{mgmt}{disabledTag}");
                 if (!string.IsNullOrWhiteSpace(l.Summary)) sb.AppendLine(l.Summary);
                 if (!string.IsNullOrWhiteSpace(l.Details))
                 {
@@ -378,6 +381,7 @@ public static class StoryBibleService
 
             case SettingCandidateKind.Lore:
                 var existingLore = bible.LoreEntries.FirstOrDefault(l =>
+                    l.IsEnabled &&
                     string.Equals(l.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
                 if (existingLore is not null)
                 {

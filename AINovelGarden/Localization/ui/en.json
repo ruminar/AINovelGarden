@@ -755,5 +755,9 @@
   "Bible.Char.ManagementLabelTooltip": "Optional label to distinguish cards with the same name (e.g., Early Story / After Training / Tournament Arc / Finale). Does not affect the in-story character name.",
   "Status.CharacterDuplicated": "Duplicated character \"{0}\" (starts disabled).",
   "Status.CharacterEnabled": "Enabled character \"{0}\" (included in AI Story Bible context).",
-  "Status.CharacterDisabled": "Disabled character \"{0}\" (temporarily excluded from AI Story Bible context)."
+  "Status.CharacterDisabled": "Disabled character \"{0}\" (temporarily excluded from AI Story Bible context).",
+  "Bible.Lore.ManagementLabelTooltip": "Optional label to distinguish lore cards with the same name (e.g., Before Fall / Rebuilt / Early Arc / Finale). Does not affect the in-story name.",
+  "Status.LoreDuplicated": "Duplicated lore entry \"{0}\" (starts disabled).",
+  "Status.LoreEnabled": "Enabled lore entry \"{0}\" (included in AI Story Bible context).",
+  "Status.LoreDisabled": "Disabled lore entry \"{0}\" (temporarily excluded from AI Story Bible context)."
 }

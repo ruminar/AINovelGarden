@@ -755,5 +755,9 @@
   "Bible.Char.ManagementLabelTooltip": "Libellé optionnel pour distinguer les cartes portant le même nom (ex. : Début / Après entraînement / Tournoi / Final). N'affecte pas le nom dans le récit.",
   "Status.CharacterDuplicated": "Personnage « {0} » dupliqué (désactivé par défaut).",
   "Status.CharacterEnabled": "Personnage « {0} » activé (inclus dans le contexte IA).",
-  "Status.CharacterDisabled": "Personnage « {0} » désactivé (temporairement exclu du contexte IA)."
+  "Status.CharacterDisabled": "Personnage « {0} » désactivé (temporairement exclu du contexte IA).",
+  "Bible.Lore.ManagementLabelTooltip": "Libellé optionnel pour distinguer les cartes de lore portant le même nom (ex. : Avant la chute / Reconstruit / Début / Final). N'affecte pas le nom dans le récit.",
+  "Status.LoreDuplicated": "Élément de lore « {0} » dupliqué (désactivé par défaut).",
+  "Status.LoreEnabled": "Élément de lore « {0} » activé (inclus dans le contexte IA).",
+  "Status.LoreDisabled": "Élément de lore « {0} » désactivé (temporairement exclu du contexte IA)."
 }

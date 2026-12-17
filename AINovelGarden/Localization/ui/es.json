@@ -755,5 +755,9 @@
   "Bible.Char.ManagementLabelTooltip": "Etiqueta opcional para distinguir tarjetas con el mismo nombre (p. ej.: Inicio / Tras entrenamiento / Torneo / Final). No afecta al nombre del personaje en la historia.",
   "Status.CharacterDuplicated": "Se duplicó el personaje «{0}» (desactivado inicialmente).",
   "Status.CharacterEnabled": "Se activó el personaje «{0}» (incluido en el contexto de la IA).",
-  "Status.CharacterDisabled": "Se desactivó el personaje «{0}» (excluido temporalmente del contexto de la IA)."
+  "Status.CharacterDisabled": "Se desactivó el personaje «{0}» (excluido temporalmente del contexto de la IA).",
+  "Bible.Lore.ManagementLabelTooltip": "Etiqueta opcional para distinguir tarjetas de lore con el mismo nombre (p. ej.: Antes de la caída / Reconstruido / Inicio / Final). No afecta al nombre en la historia.",
+  "Status.LoreDuplicated": "Se duplicó la entrada de lore «{0}» (desactivada inicialmente).",
+  "Status.LoreEnabled": "Se activó la entrada de lore «{0}» (incluida en el contexto de la IA).",
+  "Status.LoreDisabled": "Se desactivó la entrada de lore «{0}» (excluida temporalmente del contexto de la IA)."
 }

@@ -350,11 +350,58 @@ public sealed class LoreItemViewModel : ReorderableBibleItemViewModel
         Model = model;
     }
 
+    public string Id => Model.Id;
+
     public string Name
     {
         get => Model.Name;
-        set { if (Model.Name != value) { Model.Name = value; OnPropertyChanged(); } }
+        set
+        {
+            if (Model.Name != value)
+            {
+                Model.Name = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(ScopeDisplayName));
+            }
+        }
     }
+
+    public string ManagementLabel
+    {
+        get => Model.ManagementLabel;
+        set
+        {
+            var normalized = value ?? string.Empty;
+            if (Model.ManagementLabel != normalized)
+            {
+                Model.ManagementLabel = normalized;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasManagementLabel));
+                OnPropertyChanged(nameof(ScopeDisplayName));
+            }
+        }
+    }
+
+    public bool HasManagementLabel => !string.IsNullOrWhiteSpace(Model.ManagementLabel);
+
+    public bool IsEnabled
+    {
+        get => Model.IsEnabled;
+        set
+        {
+            if (Model.IsEnabled != value)
+            {
+                Model.IsEnabled = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsDisabled));
+                OnPropertyChanged(nameof(CardOpacity));
+            }
+        }
+    }
+
+    public bool IsDisabled => !Model.IsEnabled;
+    public double CardOpacity => Model.IsEnabled ? 1.0 : 0.52;
+    public string ScopeDisplayName => Model.ScopeDisplayName;
 
     public LoreCategory Category
     {

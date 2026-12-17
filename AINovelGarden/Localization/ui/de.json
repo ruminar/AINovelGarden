@@ -755,5 +755,9 @@
   "Bible.Char.ManagementLabelTooltip": "Optionales Label zur Unterscheidung gleichnamiger Karten (z. B. Anfang / Nach dem Training / Turnier / Finale). Beeinflusst nicht den Namen in der Geschichte.",
   "Status.CharacterDuplicated": "Figur „{0}“ wurde dupliziert (zunächst deaktiviert).",
   "Status.CharacterEnabled": "Figur „{0}“ aktiviert (wird im KI-Kontext berücksichtigt).",
-  "Status.CharacterDisabled": "Figur „{0}“ deaktiviert (vorübergehend vom KI-Kontext ausgeschlossen)."
+  "Status.CharacterDisabled": "Figur „{0}“ deaktiviert (vorübergehend vom KI-Kontext ausgeschlossen).",
+  "Bible.Lore.ManagementLabelTooltip": "Optionales Label zur Unterscheidung gleichnamiger Lore-Karten (z. B. Vor dem Fall / Wiederaufbau / Anfang / Finale). Beeinflusst nicht den Namen in der Geschichte.",
+  "Status.LoreDuplicated": "Lore-Eintrag „{0}“ wurde dupliziert (zunächst deaktiviert).",
+  "Status.LoreEnabled": "Lore-Eintrag „{0}“ aktiviert (wird im KI-Kontext berücksichtigt).",
+  "Status.LoreDisabled": "Lore-Eintrag „{0}“ deaktiviert (vorübergehend vom KI-Kontext ausgeschlossen)."
 }

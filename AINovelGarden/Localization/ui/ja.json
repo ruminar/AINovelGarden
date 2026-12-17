@@ -755,5 +755,9 @@
   "Bible.Char.ManagementLabelTooltip": "同名カードを一覧で識別するための任意ラベル（例: 入学当初 / 修行後 / 魔法大会編 / 終盤）。作中の人物名には影響しません。",
   "Status.CharacterDuplicated": "登場人物「{0}」を複製しました（複製直後は無効状態です）。",
   "Status.CharacterEnabled": "登場人物「{0}」を有効化しました（AI設定資料へ反映されます）。",
-  "Status.CharacterDisabled": "登場人物「{0}」を無効化しました（AI設定資料から一時除外されます）。"
+  "Status.CharacterDisabled": "登場人物「{0}」を無効化しました（AI設定資料から一時除外されます）。",
+  "Bible.Lore.ManagementLabelTooltip": "同名カードを一覧で識別するための任意ラベル（例: 崩壊前 / 再建後 / 初期設定 / 終盤）。作中の固有設定名には影響しません。",
+  "Status.LoreDuplicated": "固有設定「{0}」を複製しました（複製直後は無効状態です）。",
+  "Status.LoreEnabled": "固有設定「{0}」を有効化しました（AI設定資料へ反映されます）。",
+  "Status.LoreDisabled": "固有設定「{0}」を無効化しました（AI設定資料から一時除外されます）。"
 }

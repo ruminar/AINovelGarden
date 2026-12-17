@@ -363,6 +363,143 @@ public sealed class CharacterCardManagementTests : IDisposable
         Assert.Same(hero, vm.SelectedCharacter);
     }
 
+    [Fact]
+    public async Task LoreCards_DuplicateEnableDisableSameNamePersistenceAndAiFiltering_WorkIdenticallyForCliAndOllama()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+
+        var ch = new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" };
+        var novel = new NovelProject
+        {
+            Title = "固有設定カード試験",
+            Chapters = [ch],
+            Bible = new StoryBible
+            {
+                LoreEntries =
+                [
+                    new LoreEntry
+                    {
+                        Name = "白銀塔",
+                        ManagementLabel = "崩壊前",
+                        IsEnabled = true,
+                        Category = LoreCategory.Facility,
+                        Summary = "LORE_BEFORE_COLLAPSE_SUMMARY",
+                        Details = "LORE_BEFORE_COLLAPSE_DETAILS"
+                    }
+                ]
+            }
+        };
+        repo.SaveNovel(novel, []);
+        var ep = new NovelEpisode { NovelId = novel.Id, ChapterId = ch.Id, EpisodeNumber = 1, Title = "第1話", BodyText = "白銀塔を見上げた。" };
+        repo.SaveEpisode(novel, ep);
+
+        // Simulate legacy JSON without IsEnabled / ManagementLabel on first entry? We also verify explicit persistence below.
+        var vm = new MainViewModel(paths);
+        vm.ActiveTab = "Bible";
+        vm.ActiveBibleTab = "Lore";
+
+        var lore1 = Assert.Single(vm.BibleLoreEntries);
+        Assert.True(lore1.IsEnabled);
+        Assert.False(vm.EnableLoreEntryCommand.CanExecute(lore1));
+        Assert.True(vm.DisableLoreEntryCommand.CanExecute(lore1));
+
+        // 1. Duplicate -> exact name without suffix, starts disabled, selected immediately
+        vm.DuplicateLoreEntryCommand.Execute(lore1);
+        Assert.Equal(2, vm.BibleLoreEntries.Count);
+        var lore2 = vm.BibleLoreEntries[1];
+        Assert.Same(lore2, vm.SelectedLore);
+        Assert.NotEqual(lore1.Id, lore2.Id);
+        Assert.Equal("白銀塔", lore2.Name);
+        Assert.DoesNotContain("コピー", lore2.Name);
+        Assert.Equal("崩壊前", lore2.ManagementLabel);
+        Assert.Equal(LoreCategory.Facility, lore2.Category);
+        Assert.Equal("LORE_BEFORE_COLLAPSE_SUMMARY", lore2.Summary);
+        Assert.Equal("LORE_BEFORE_COLLAPSE_DETAILS", lore2.Details);
+        Assert.False(lore2.IsEnabled);
+        Assert.True(lore2.IsDisabled);
+        Assert.True(lore2.CardOpacity < 1.0);
+        Assert.True(vm.EnableLoreEntryCommand.CanExecute(lore2));
+        Assert.False(vm.DisableLoreEntryCommand.CanExecute(lore2));
+
+        // Edit duplicate independently -> original untouched
+        lore2.ManagementLabel = "再建後";
+        lore2.Summary = "LORE_REBUILT_SUMMARY";
+        lore2.Details = "LORE_REBUILT_DETAILS";
+        Assert.Equal("崩壊前", lore1.ManagementLabel);
+        Assert.Equal("LORE_BEFORE_COLLAPSE_SUMMARY", lore1.Summary);
+
+        // Duplicate lore2 into lore3 (also same name) and enable BOTH lore2 & lore3 while disabling lore1
+        var lore3 = vm.DuplicateLoreEntry(lore2)!;
+        lore3.ManagementLabel = "地下遺構";
+        lore3.Summary = "LORE_UNDERGROUND_SUMMARY";
+        lore3.Details = "LORE_UNDERGROUND_DETAILS";
+
+        Assert.True(vm.SetLoreEntryEnabled(lore2, true));
+        Assert.True(vm.SetLoreEntryEnabled(lore3, true));
+        Assert.True(vm.SetLoreEntryEnabled(lore1, false));
+
+        // Both lore2 and lore3 remain enabled simultaneously (no auto-disable/merge)
+        Assert.False(lore1.IsEnabled);
+        Assert.True(lore2.IsEnabled);
+        Assert.True(lore3.IsEnabled);
+
+        // 2. Reload in fresh MainViewModel -> states & management labels persist
+        var vmReloaded = new MainViewModel(paths);
+        vmReloaded.ActiveTab = "Bible";
+        Assert.Equal(3, vmReloaded.BibleLoreEntries.Count);
+        Assert.False(vmReloaded.BibleLoreEntries[0].IsEnabled);
+        Assert.Equal("崩壊前", vmReloaded.BibleLoreEntries[0].ManagementLabel);
+        Assert.True(vmReloaded.BibleLoreEntries[1].IsEnabled);
+        Assert.Equal("再建後", vmReloaded.BibleLoreEntries[1].ManagementLabel);
+        Assert.True(vmReloaded.BibleLoreEntries[2].IsEnabled);
+        Assert.Equal("地下遺構", vmReloaded.BibleLoreEntries[2].ManagementLabel);
+
+        // 3. AI prompt filtering (shared by Antigravity CLI & Ollama): includes lore2 & lore3, excludes lore1, never leaks ManagementLabel
+        var loadedNovel = vmReloaded.SelectedNovel!.Model;
+        var ctx = StoryBibleService.BuildPromptContext(loadedNovel);
+        Assert.DoesNotContain("LORE_BEFORE_COLLAPSE_SUMMARY", ctx);
+        Assert.Contains("LORE_REBUILT_SUMMARY", ctx);
+        Assert.Contains("LORE_UNDERGROUND_SUMMARY", ctx);
+        Assert.DoesNotContain("再建後", ctx);
+        Assert.DoesNotContain("地下遺構", ctx);
+
+        string? capturedOllamaBody = null;
+        using var http = new HttpClient(new StubHandler(async (req, ct) =>
+        {
+            if (req.RequestUri!.AbsolutePath == "/api/show")
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"model_info":{"qwen2.context_length":32768}}""", Encoding.UTF8, "application/json") };
+            capturedOllamaBody = await req.Content!.ReadAsStringAsync(ct);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"model":"qwen2.5:14b","message":{"role":"assistant","content":"{\"reply\":\"ok\",\"suggestedOutlineSnippet\":\"\"}"},"done":true,"done_reason":"stop"}""" + "\n", Encoding.UTF8, "application/x-ndjson")
+            };
+        }));
+        var ai = new NovelAiService(new AntigravityCliRunner(paths), new DpapiSecretStore(paths.SecretsFilePath), ollamaClient: new OllamaClient(http));
+        var ollamaSettings = new AppSettings { TextAiProvider = TextAiProviderKind.Ollama, OllamaModel = "qwen2.5:14b" };
+        await ai.ConsultStoryAsync(new ConsultationRequest { Novel = loadedNovel, CurrentEpisode = ep, UserMessage = "相談" }, ollamaSettings);
+        Assert.NotNull(capturedOllamaBody);
+        Assert.DoesNotContain("LORE_BEFORE_COLLAPSE_SUMMARY", capturedOllamaBody);
+        Assert.Contains("LORE_REBUILT_SUMMARY", capturedOllamaBody);
+        Assert.Contains("LORE_UNDERGROUND_SUMMARY", capturedOllamaBody);
+
+        // 4. AdoptCandidate prefers enabled lore entry over disabled historical entry
+        StoryBibleService.AdoptCandidate(loadedNovel.Bible, new SettingCandidate
+        {
+            Kind = SettingCandidateKind.Lore,
+            Name = "白銀塔",
+            Details = "最上階に星時計がある"
+        });
+        Assert.DoesNotContain("最上階に星時計がある", loadedNovel.Bible.LoreEntries[0].Details);
+        Assert.Contains("最上階に星時計がある", loadedNovel.Bible.LoreEntries[1].Details);
+
+        // 5. Deleting a non-selected lore card preserves SelectedLore
+        vmReloaded.SelectedLore = vmReloaded.BibleLoreEntries[1];
+        vmReloaded.DeleteLoreEntry(vmReloaded.BibleLoreEntries[0]);
+        Assert.Equal(2, vmReloaded.BibleLoreEntries.Count);
+        Assert.Equal("再建後", vmReloaded.SelectedLore!.ManagementLabel);
+    }
+
     private sealed class StubHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

@@ -1396,7 +1396,12 @@ public sealed partial class MainViewModel
     {
         if (SelectedNovel is null) return;
         var loc = LocalizationService.Instance;
-        var lore = new LoreEntry { Name = loc.Format("Default.NewLoreName", BibleLoreEntries.Count + 1), Category = LoreCategory.Location };
+        var lore = new LoreEntry
+        {
+            Name = loc.Format("Default.NewLoreName", BibleLoreEntries.Count + 1),
+            Category = LoreCategory.Location,
+            IsEnabled = true
+        };
         SelectedNovel.Model.Bible.LoreEntries.Add(lore);
         var vm = new LoreItemViewModel(lore);
         AttachBibleItemDirtyHandler(vm);
@@ -1406,14 +1411,76 @@ public sealed partial class MainViewModel
         StatusMessage = loc.Format("Status.LoreAdded", lore.Name);
     }
 
-    private void DeleteSelectedLore()
+    public LoreItemViewModel? DuplicateLoreEntry(LoreItemViewModel? source)
     {
-        if (SelectedNovel is null || SelectedLore is null) return;
-        var target = SelectedLore;
-        SelectedNovel.Model.Bible.LoreEntries.Remove(target.Model);
-        BibleLoreEntries.Remove(target);
-        SelectedLore = BibleLoreEntries.FirstOrDefault();
+        if (SelectedNovel is null || source is null) return null;
+        var src = source.Model;
+        var clone = new LoreEntry
+        {
+            Name = src.Name,
+            ManagementLabel = src.ManagementLabel,
+            IsEnabled = false,
+            Category = src.Category,
+            Summary = src.Summary,
+            Details = src.Details
+        };
+
+        var vmIndex = BibleLoreEntries.IndexOf(source);
+        var modelIndex = SelectedNovel.Model.Bible.LoreEntries.IndexOf(src);
+        var insertVmAt = vmIndex >= 0 ? vmIndex + 1 : BibleLoreEntries.Count;
+        var insertModelAt = modelIndex >= 0 ? modelIndex + 1 : SelectedNovel.Model.Bible.LoreEntries.Count;
+
+        SelectedNovel.Model.Bible.LoreEntries.Insert(insertModelAt, clone);
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+
+        var vm = new LoreItemViewModel(clone);
+        AttachBibleItemDirtyHandler(vm);
+        BibleLoreEntries.Insert(insertVmAt, vm);
+        SelectedLore = vm;
+
         SaveCurrentNovel(showStatus: false);
+        RelayCommand.RaiseCanExecuteChanged();
+        StatusMessage = LocalizationService.Instance.Format("Status.LoreDuplicated", clone.Name);
+        return vm;
+    }
+
+    public bool SetLoreEntryEnabled(LoreItemViewModel? target, bool isEnabled)
+    {
+        if (SelectedNovel is null || target is null) return false;
+        if (target.IsEnabled == isEnabled) return false;
+
+        target.IsEnabled = isEnabled;
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+        MarkNovelDirty();
+        SaveCurrentNovel(showStatus: false);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+        RelayCommand.RaiseCanExecuteChanged();
+        StatusMessage = LocalizationService.Instance.Format(
+            isEnabled ? "Status.LoreEnabled" : "Status.LoreDisabled",
+            target.ScopeDisplayName);
+        return true;
+    }
+
+    public void DeleteLoreEntry(LoreItemViewModel? target)
+    {
+        if (SelectedNovel is null || target is null) return;
+        var wasSelected = ReferenceEquals(SelectedLore, target);
+        SelectedNovel.Model.Bible.LoreEntries.Remove(target.Model);
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+        BibleLoreEntries.Remove(target);
+        if (wasSelected)
+        {
+            SelectedLore = BibleLoreEntries.FirstOrDefault();
+        }
+        SaveCurrentNovel(showStatus: false);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+        RelayCommand.RaiseCanExecuteChanged();
         StatusMessage = LocalizationService.Instance.Format("Status.LoreDeleted", target.Name);
     }
 

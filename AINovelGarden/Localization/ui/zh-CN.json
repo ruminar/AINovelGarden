@@ -755,5 +755,9 @@
   "Bible.Char.ManagementLabelTooltip": "用于在列表中区分同名卡片的可选标签（例如：入学初期 / 修行后 / 魔法大会篇 / 终章）。不会影响作品内的人物名称。",
   "Status.CharacterDuplicated": "已复制登场人物“{0}”（复制后默认为停用状态）。",
   "Status.CharacterEnabled": "已启用登场人物“{0}”（将提供给 AI 参考）。",
-  "Status.CharacterDisabled": "已停用登场人物“{0}”（已暂时从 AI 设定资料中排除）。"
+  "Status.CharacterDisabled": "已停用登场人物“{0}”（已暂时从 AI 设定资料中排除）。",
+  "Bible.Lore.ManagementLabelTooltip": "用于在列表中区分同名固有设定卡片的可选标签（例如：崩坏前 / 重建后 / 初期 / 终章）。不会影响作品内的名称。",
+  "Status.LoreDuplicated": "已复制固有设定“{0}”（复制后默认为停用状态）。",
+  "Status.LoreEnabled": "已启用固有设定“{0}”（将提供给 AI 参考）。",
+  "Status.LoreDisabled": "已停用固有设定“{0}”（已暂时从 AI 设定资料中排除）。"
 }

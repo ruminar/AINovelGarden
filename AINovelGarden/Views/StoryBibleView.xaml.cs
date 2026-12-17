@@ -63,6 +63,47 @@ public partial class StoryBibleView : UserControl
         menu.Items.Add(deleteItem);
     }
 
+    private void LoreCard_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not FrameworkElement container ||
+            container.DataContext is not LoreItemViewModel target ||
+            container.ContextMenu is not { } menu ||
+            DataContext is not MainViewModel vm)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        var loc = LocalizationService.Instance;
+        menu.Items.Clear();
+
+        var duplicateItem = new MenuItem { Header = loc.Get("Bible.Char.Context.Duplicate") };
+        duplicateItem.Click += (_, _) => vm.DuplicateLoreEntry(target);
+        menu.Items.Add(duplicateItem);
+
+        var enableItem = new MenuItem
+        {
+            Header = loc.Get("Bible.Char.Context.Enable"),
+            IsEnabled = !target.IsEnabled
+        };
+        enableItem.Click += (_, _) => vm.SetLoreEntryEnabled(target, true);
+        menu.Items.Add(enableItem);
+
+        var disableItem = new MenuItem
+        {
+            Header = loc.Get("Bible.Char.Context.Disable"),
+            IsEnabled = target.IsEnabled
+        };
+        disableItem.Click += (_, _) => vm.SetLoreEntryEnabled(target, false);
+        menu.Items.Add(disableItem);
+
+        menu.Items.Add(new Separator());
+
+        var deleteItem = new MenuItem { Header = loc.Get("Bible.Char.Context.Delete") };
+        deleteItem.Click += (_, _) => vm.DeleteLoreEntry(target);
+        menu.Items.Add(deleteItem);
+    }
+
     private void BibleItem_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         _dragCandidate = null;

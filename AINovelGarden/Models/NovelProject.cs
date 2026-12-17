@@ -95,11 +95,28 @@ public sealed class LoreEntry
     public string Id { get; set; } = $"lore-{Guid.NewGuid().ToString("N")[..8]}";
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Optional management label to distinguish multiple lore cards with the same in-story Name
+    /// (e.g., "崩壊前", "再建後", "初期設定", "終盤"). Does not affect the in-story Name.
+    /// </summary>
+    public string ManagementLabel { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether this lore card is active for AI Story Bible context.
+    /// Defaults to true so all existing and newly created cards remain enabled.
+    /// </summary>
+    public bool IsEnabled { get; set; } = true;
+
     [JsonConverter(typeof(JsonStringEnumConverter<LoreCategory>))]
     public LoreCategory Category { get; set; } = LoreCategory.Location;
 
     public string Summary { get; set; } = string.Empty;
     public string Details { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public string ScopeDisplayName => string.IsNullOrWhiteSpace(ManagementLabel)
+        ? Name
+        : $"{Name} [{ManagementLabel.Trim()}]";
 
     [JsonIgnore]
     public string CategoryDisplayName => Category switch
