@@ -252,7 +252,7 @@ public sealed partial class NovelAiService : INovelAiService
 
             if (!res.Success)
             {
-                throw new InvalidOperationException(res.ErrorMessage ?? "Antigravity CLI の呼び出しに失敗しました（従量課金APIへの自動切替は行いません）。");
+                throw new InvalidOperationException(res.ErrorMessage ?? LocalizationService.Instance.Get("Service.CliNoResponse"));
             }
 
             return !string.IsNullOrWhiteSpace(res.StructuredOutputJson)
@@ -265,7 +265,7 @@ public sealed partial class NovelAiService : INovelAiService
                      ?? Environment.GetEnvironmentVariable("GEMINI_API_KEY");
         if (string.IsNullOrWhiteSpace(apiKey))
         {
-            throw new InvalidOperationException("Gemini API キーが未設定です。設定画面でAPIキーを登録するか、Antigravity CLI（Google AI Pro サブスクリプション枠）に切り替えてください。");
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiGeminiNoKey"));
         }
 
         var model = string.IsNullOrWhiteSpace(settings.GeminiApiTextModel)
@@ -300,7 +300,7 @@ public sealed partial class NovelAiService : INovelAiService
         var body = await resp.Content.ReadAsStringAsync(cts.Token);
         if (!resp.IsSuccessStatusCode)
         {
-            throw new InvalidOperationException($"Gemini API エラー ({(int)resp.StatusCode}): {Truncate(body, 400)}");
+            throw new InvalidOperationException(LocalizationService.Instance.Format("Service.AiGeminiHttpError", (int)resp.StatusCode, Truncate(body, 400)));
         }
 
         using var doc = JsonDocument.Parse(body);
@@ -322,254 +322,136 @@ public sealed partial class NovelAiService : INovelAiService
 
     public static string BuildDraftPrompt(EpisodeDraftRequest request)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("あなたは日本語の小説家兼共同執筆パートナーです。ツールやファイル操作は一切使わず、指定スキーマのJSONのみを返してください。");
-        sb.AppendLine("ブログ記事風・解説文風・箇条書き風の文章は絶対に書かず、小説として自然な「地の文」「会話文」「情景描写」「心理描写」で物語を描写してください。");
-        sb.AppendLine();
-        sb.AppendLine("## 小説執筆ルール");
-        sb.AppendLine("- 本文中に `# 見出し` や `- 箇条書き` や「まとめ」のようなブログ的構造は入れないこと。");
-        sb.AppendLine("- 地の文の段落冒頭は全角スペース（　）で字下げし、会話文「……」は行頭から始める自然な日本語小説の体裁にすること。");
-        sb.AppendLine("- 場面転換には空行または `＊　＊　＊` を用いること。");
-        sb.AppendLine("- 造語や難読語にルビを振る場合は、青空文庫形式（`｜親文字《ルビ》` または `漢字《ルビ》`）を自然に用いること。");
-        sb.AppendLine($"- 目安文字数: 約{request.TargetWordCount}文字");
-        if (request.Chapter is not null)
-            sb.AppendLine($"- 所属章: {request.Chapter.DisplayTitle}");
-        sb.AppendLine($"- 話数: 第{request.EpisodeNumber}話");
-        if (!string.IsNullOrWhiteSpace(request.EpisodeTitleHint))
-            sb.AppendLine($"- 仮タイトル案: {request.EpisodeTitleHint}");
+        var loc = LocalizationService.Instance;
+        var style = !string.IsNullOrWhiteSpace(request.Novel.Bible.StyleGuide)
+            ? request.Novel.Bible.StyleGuide.Trim()
+            : loc.GetPrompt("Common.NaturalNovelStyle");
+        var bibleContext = StoryBibleService.BuildPromptContext(request.Novel, request.PreviousEpisodes);
+        var chapterLabel = request.Chapter?.DisplayTitle ?? loc.GetPrompt("Common.Unspecified");
+        var titleHint = string.IsNullOrWhiteSpace(request.EpisodeTitleHint)
+            ? loc.GetPrompt("Common.Unspecified")
+            : request.EpisodeTitleHint.Trim();
 
-        sb.AppendLine();
-        sb.AppendLine("## 今回の展開メモ・執筆指示");
-        sb.AppendLine(request.OutlineMemo);
-
-        sb.AppendLine();
-        sb.AppendLine("## 作品の設定資料（必ず一貫性を保つこと）");
-        sb.AppendLine(StoryBibleService.BuildPromptContext(request.Novel, request.PreviousEpisodes));
-
-        sb.AppendLine();
-        sb.AppendLine("## 新設定候補（newSettingCandidates）の抽出方針");
-        sb.AppendLine("今回の執筆でAIが新たに考案した人物・関係性・地名/施設/組織/魔法・伏線・重要な出来事があれば `newSettingCandidates` に含めてください。既存の設定資料に既に載っているものは重複して入れないでください。");
-        sb.AppendLine("各候補の extraField の使い方:");
-        sb.AppendLine("- Character: subCategory=役割, extraField1=容姿, extraField2=性格, extraField3=口調, extraField4=能力");
-        sb.AppendLine("- Relationship: name=人物A, extraField1=人物B, extraField2=関係種別, details=関係の詳細");
-        sb.AppendLine("- Lore: subCategory=地名/施設/組織/魔法/道具/文化/その他, summary=概要, details=詳細");
-        sb.AppendLine("- Foreshadowing: name=伏線名, summary=内容, extraField1=設置話, details=回収の方向性メモ");
-        sb.AppendLine("- TimelineEvent: name=出来事名, extraField1=話数, summary=内容, extraField2=人物の変化");
-
-        sb.AppendLine();
-        sb.AppendLine("## 出力形式（必ずJSONのみ）");
-        sb.AppendLine("""
-```json
-{
-  "title": "エピソードのタイトル",
-  "bodyText": "小説本文（改行は \\n で表現）",
-  "summary": "200文字以内の簡潔なあらすじ",
-  "keyEventsAndChanges": "今回起きた重要な出来事・人物の変化・新たに張った伏線など",
-  "newSettingCandidates": []
-}
-```
-""");
-        return sb.ToString();
+        return loc.FormatPrompt(
+            "Draft.Prompt",
+            request.TargetWordCount,
+            request.TargetWordCount,
+            style,
+            bibleContext,
+            chapterLabel,
+            request.EpisodeNumber,
+            titleHint,
+            request.OutlineMemo);
     }
 
     public static string BuildContinuePrompt(EpisodeContinueRequest request)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("あなたは日本語の小説家兼共同執筆パートナーです。ツールやファイル操作は一切使わず、指定スキーマのJSONのみを返してください。");
-        sb.AppendLine("以下の執筆中エピソードの『直後』から、文体・視点・テンポ・キャラの口調を完全に維持して自然な続きの本文のみを書いてください。");
-        sb.AppendLine("既存本文の繰り返しや、ブログ的な見出し・箇条書きは絶対に書かないでください。");
-        sb.AppendLine($"- 追加する目安文字数: 約{request.AdditionalWordCount}文字");
-        if (!string.IsNullOrWhiteSpace(request.ContinuationGuidance))
-        {
-            sb.AppendLine();
-            sb.AppendLine("## 続きの展開・演出指示");
-            sb.AppendLine(request.ContinuationGuidance);
-        }
+        var loc = LocalizationService.Instance;
+        var bibleContext = StoryBibleService.BuildPromptContext(request.Novel, request.PreviousEpisodes);
+        var guidance = string.IsNullOrWhiteSpace(request.ContinuationGuidance)
+            ? loc.GetPrompt("Continue.DefaultGuidance")
+            : request.ContinuationGuidance.Trim();
 
-        sb.AppendLine();
-        sb.AppendLine("## 作品の設定資料");
-        sb.AppendLine(StoryBibleService.BuildPromptContext(request.Novel, request.PreviousEpisodes));
-
-        sb.AppendLine();
-        sb.AppendLine($"## 執筆中のエピソード: {request.Episode.EpisodeLabel}『{request.Episode.DisplayTitle}』");
-        if (!string.IsNullOrWhiteSpace(request.Episode.OutlineMemo))
-        {
-            sb.AppendLine($"### 全体の展開メモ\n{request.Episode.OutlineMemo}");
-            sb.AppendLine();
-        }
-        sb.AppendLine("### ここまでの本文");
-        sb.AppendLine(request.Episode.BodyText);
-
-        sb.AppendLine();
-        sb.AppendLine("""
-## 出力形式（必ずJSONのみ）
-```json
-{
-  "continuationText": "ここまでの本文の直後に自然につながる続きの小説本文",
-  "notes": "執筆上の狙いや次回への引き継ぎメモ"
-}
-```
-""");
-        return sb.ToString();
+        return loc.FormatPrompt(
+            "Continue.Prompt",
+            request.AdditionalWordCount,
+            bibleContext,
+            request.Episode.EpisodeLabel,
+            request.Episode.DisplayTitle,
+            request.Episode.BodyText,
+            guidance);
     }
 
     public static string BuildRevisionPrompt(EpisodeRevisionRequest request)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("あなたは日本語の小説編集者兼共同執筆者です。ツールやファイル操作は一切使わず、指定スキーマのJSONのみを返してください。");
-        sb.AppendLine("小説として自然な地の文・会話文を保ちつつ、以下の修正指示を反映してください。");
-        sb.AppendLine("本文中に `{{ILLUSTRATION:xxxx}}` のような挿絵マーカーがある場合は、明示的な削除指示がない限り絶対に壊さず残してください。");
-        sb.AppendLine();
-        sb.AppendLine($"## 現在のタイトル\n{request.Episode.Title}");
-        sb.AppendLine();
-        sb.AppendLine($"## 修正指示\n{request.RevisionInstruction}");
-        sb.AppendLine();
-        sb.AppendLine("## 作品の設定資料（最新の設定を必ず反映すること）");
-        sb.AppendLine(StoryBibleService.BuildPromptContext(request.Novel, request.PreviousEpisodes));
-        sb.AppendLine();
+        var loc = LocalizationService.Instance;
+        var bibleContext = StoryBibleService.BuildPromptContext(request.Novel, request.PreviousEpisodes);
 
         if (!string.IsNullOrWhiteSpace(request.SelectedExcerpt))
         {
-            sb.AppendLine("## 修正対象の抜粋箇所（この抜粋と差し替える文章のみを revisedText へ出力すること）");
-            sb.AppendLine(request.SelectedExcerpt);
-            sb.AppendLine();
-            sb.AppendLine("## 参考: エピソード全文");
-            sb.AppendLine(request.Episode.BodyText);
-        }
-        else
-        {
-            sb.AppendLine("## 修正対象のエピソード本文全文");
-            sb.AppendLine(request.Episode.BodyText);
+            return loc.FormatPrompt(
+                "Revise.Partial",
+                bibleContext,
+                request.Episode.BodyText,
+                request.SelectedExcerpt,
+                request.RevisionInstruction);
         }
 
-        sb.AppendLine();
-        sb.AppendLine("""
-## 出力形式（必ずJSONのみ）
-```json
-{
-  "title": "タイトル（変更不要なら元のタイトルをそのまま）",
-  "revisedText": "修正後の小説テキスト",
-  "changeNotes": "変更点の短い説明"
-}
-```
-""");
-        return sb.ToString();
+        return loc.FormatPrompt(
+            "Revise.Whole",
+            bibleContext,
+            request.Episode.Title,
+            request.Episode.BodyText,
+            request.RevisionInstruction);
     }
 
     public static string BuildConsultationPrompt(ConsultationRequest request)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("あなたは小説執筆を一緒に楽しむ創作パートナー兼編集者です。ツールやファイル操作は一切使わず、指定スキーマのJSONのみを返してください。");
-        sb.AppendLine("作者の意図や作品の空気感を大切にしながら、今後の展開案・キャラクターの掘り下げ・伏線の回収アイデア・世界観の広がりなどを楽しく具体的に提案してください。");
-        sb.AppendLine();
-        sb.AppendLine("## 作品の設定資料とこれまでのあらすじ");
-        sb.AppendLine(StoryBibleService.BuildPromptContext(request.Novel, request.AllEpisodes, includeResolvedForeshadowing: true));
+        var loc = LocalizationService.Instance;
+        var bibleContext = StoryBibleService.BuildPromptContext(request.Novel, request.AllEpisodes, includeResolvedForeshadowing: true);
 
+        var currentEpSection = string.Empty;
         if (request.CurrentEpisode is not null)
         {
-            sb.AppendLine();
-            sb.AppendLine($"## 現在開いているエピソード: {request.CurrentEpisode.EpisodeLabel}『{request.CurrentEpisode.DisplayTitle}』");
-            if (!string.IsNullOrWhiteSpace(request.CurrentEpisode.OutlineMemo))
-                sb.AppendLine($"展開メモ:\n{request.CurrentEpisode.OutlineMemo}");
-            if (!string.IsNullOrWhiteSpace(request.CurrentEpisode.BodyText))
-                sb.AppendLine($"本文抜粋:\n{Truncate(request.CurrentEpisode.BodyText, 1200)}");
+            currentEpSection = loc.FormatPrompt(
+                "Consult.CurrentEpisodeSection",
+                request.CurrentEpisode.EpisodeLabel,
+                request.CurrentEpisode.DisplayTitle,
+                string.IsNullOrWhiteSpace(request.CurrentEpisode.OutlineMemo) ? loc.GetPrompt("Common.Unset") : request.CurrentEpisode.OutlineMemo,
+                string.IsNullOrWhiteSpace(request.CurrentEpisode.BodyText) ? loc.GetPrompt("Common.Unset") : Truncate(request.CurrentEpisode.BodyText, 1200));
         }
 
+        var historySection = string.Empty;
         if (request.Novel.ConsultationHistory.Count > 0)
         {
-            sb.AppendLine();
-            sb.AppendLine("## これまでの相談履歴（直近）");
+            var lines = new StringBuilder();
+            var userLabel = loc.GetPrompt("Consult.RoleUser");
+            var aiLabel = loc.GetPrompt("Consult.RoleAssistant");
             foreach (var msg in request.Novel.ConsultationHistory.TakeLast(10))
             {
-                sb.AppendLine($"- {msg.RoleLabel}: {Truncate(msg.Content, 500)}");
+                var role = msg.IsAssistant ? aiLabel : userLabel;
+                lines.AppendLine($"- {role}: {Truncate(msg.Content, 500)}");
             }
+            historySection = loc.FormatPrompt("Consult.HistorySection", lines.ToString().TrimEnd());
         }
 
-        sb.AppendLine();
-        sb.AppendLine("## 作者からの相談・質問");
-        sb.AppendLine(request.UserMessage);
-        sb.AppendLine();
-        sb.AppendLine("""
-## 出力形式（必ずJSONのみ）
-```json
-{
-  "reply": "作者への温かく具体的な返答・提案（複数案や掘り下げ質問も歓迎）",
-  "suggestedOutlineSnippet": "もし展開案があれば、そのままエピソードの展開メモへ追記できる箇条書きテキスト（不要なら空文字）"
-}
-```
-""");
-        return sb.ToString();
+        return loc.FormatPrompt(
+            "Consult.Prompt",
+            bibleContext,
+            currentEpSection,
+            historySection,
+            request.UserMessage);
     }
 
     public static string BuildAnalysisPrompt(NovelProject novel, NovelEpisode episode)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("あなたは長編小説の設定管理アシスタントです。ツールやファイル操作は一切使わず、指定スキーマのJSONのみを返してください。");
-        sb.AppendLine("以下のエピソード本文を読み、(1) 次回以降に引き継ぐあらすじ、(2) 重要な出来事や人物の変化、(3) 既存の設定資料にまだ登録されていない（または追記すべき）新人物・人物関係・固有設定・伏線・重要出来事の追加候補 を抽出してください。");
-        sb.AppendLine();
-        sb.AppendLine("## 現在の設定資料");
-        sb.AppendLine(StoryBibleService.BuildPromptContext(novel, includeResolvedForeshadowing: true));
-        sb.AppendLine();
-        sb.AppendLine($"## 解析対象エピソード: {episode.EpisodeLabel}『{episode.DisplayTitle}』");
-        sb.AppendLine(episode.BodyText);
-        sb.AppendLine();
-        sb.AppendLine("各候補の extraField の使い方:");
-        sb.AppendLine("- Character: subCategory=役割, extraField1=容姿, extraField2=性格, extraField3=口調, extraField4=能力");
-        sb.AppendLine("- Relationship: name=人物A, extraField1=人物B, extraField2=関係種別, details=関係の詳細");
-        sb.AppendLine("- Lore: subCategory=地名/施設/組織/魔法/道具/文化/その他, summary=概要, details=詳細");
-        sb.AppendLine("- Foreshadowing: name=伏線名, summary=内容, extraField1=設置話, details=回収の方向性メモ");
-        sb.AppendLine("- TimelineEvent: name=出来事名, extraField1=話数, summary=内容, extraField2=人物の変化");
-        sb.AppendLine();
-        sb.AppendLine("""
-## 出力形式（必ずJSONのみ）
-```json
-{
-  "summary": "200文字以内の簡潔なあらすじ",
-  "keyEventsAndChanges": "重要な出来事・人物の心理や立場の変化・判明した事実など",
-  "candidates": []
-}
-```
-""");
-        return sb.ToString();
+        var loc = LocalizationService.Instance;
+        var bibleContext = StoryBibleService.BuildPromptContext(novel, includeResolvedForeshadowing: true);
+
+        return loc.FormatPrompt(
+            "Analyze.Prompt",
+            bibleContext,
+            episode.EpisodeLabel,
+            episode.DisplayTitle,
+            episode.BodyText);
     }
 
     public static string BuildConsistencyCheckPrompt(NovelProject novel, IReadOnlyList<NovelEpisode> targetEpisodes)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("あなたは長編小説の校閲・設定整合性チェッカーです。ツールやファイル操作は一切使わず、指定スキーマのJSONのみを返してください。");
-        sb.AppendLine("現在の『最新の設定資料（Story Bible）』を正として、対象エピソード本文の中に設定との矛盾・食い違い（人物の容姿/口調/能力/名前/関係性、世界観・地名・組織・魔法ルールの逸脱、時系列の破綻、伏線との不整合など）がないか丁寧に検査してください。");
-        sb.AppendLine("矛盾がない場合は issues を空配列にし、summary に問題なかった旨を記載してください。");
-        sb.AppendLine();
-        sb.AppendLine("## 現在の最新設定資料（正とする基準）");
-        sb.AppendLine(StoryBibleService.BuildPromptContext(novel, includeResolvedForeshadowing: true));
-        sb.AppendLine();
-        sb.AppendLine("## 検査対象のエピソード本文");
+        var loc = LocalizationService.Instance;
+        var bibleContext = StoryBibleService.BuildPromptContext(novel, includeResolvedForeshadowing: true);
+        var episodesSb = new StringBuilder();
         foreach (var ep in NovelStructureOrder.OrderEpisodes(novel, targetEpisodes))
         {
-            sb.AppendLine($"### [episodeId={ep.Id}] {ep.EpisodeLabel}『{ep.DisplayTitle}』");
-            sb.AppendLine(ep.BodyText);
-            sb.AppendLine();
+            episodesSb.AppendLine(loc.FormatPrompt("Consistency.EpisodeHeader", ep.Id, ep.EpisodeLabel, ep.DisplayTitle));
+            episodesSb.AppendLine(ep.BodyText);
+            episodesSb.AppendLine();
         }
-        sb.AppendLine("""
-## 出力形式（必ずJSONのみ）
-```json
-{
-  "summary": "全体的な整合性チェックの総評",
-  "issues": [
-    {
-      "episodeId": "対象エピソードのepisodeId",
-      "episodeLabel": "第1話『タイトル』",
-      "category": "人物容姿・口調 / 関係性 / 固有設定 / 時系列 / 伏線 など",
-      "severity": "High | Medium | Low",
-      "excerpt": "本文中の該当箇所の短い引用",
-      "description": "現在の設定資料とどのように矛盾しているかの具体的な説明",
-      "suggestion": "自然な修正案"
-    }
-  ]
-}
-```
-""");
-        return sb.ToString();
+
+        return loc.FormatPrompt(
+            "Consistency.Prompt",
+            bibleContext,
+            episodesSb.ToString().TrimEnd());
     }
 
     public static string BuildIllustrationProposalPrompt(
@@ -577,59 +459,35 @@ public sealed partial class NovelAiService : INovelAiService
         NovelEpisode episode,
         IReadOnlyList<ReferenceAsset> availableAssets)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("あなたは小説の装丁・挿絵アートディレクターです。ツールやファイル操作は一切使わず、指定スキーマのJSONのみで挿絵提案を返してください。");
-        sb.AppendLine("以下の小説エピソードを読み、物語の印象的な場面を引き立てる挿絵の内容と最適な挿入位置を1〜4点提案してください。");
-        sb.AppendLine("作画指示(`prompt`)は、Nano Banana へそのまま渡して高品質な小説挿絵が得られるよう、登場人物の容姿・服装・表情・ポーズ・背景・時間帯・光・色彩・構図・画風を具体的に記述してください（画像内に文字・セリフ・透かしを入れないこと）。");
-        sb.AppendLine();
-        sb.AppendLine($"## 作品タイトル: {novel.DisplayTitle}");
-        sb.AppendLine($"## エピソード: {episode.EpisodeLabel}『{episode.DisplayTitle}』");
-        sb.AppendLine();
-        sb.AppendLine("## 小説本文");
-        sb.AppendLine(episode.BodyText);
-        sb.AppendLine();
-        sb.AppendLine("## 作品の世界観・画風・登場人物の容姿");
-        if (!string.IsNullOrWhiteSpace(novel.Bible.WorldSetting))
-            sb.AppendLine($"世界観: {novel.Bible.WorldSetting}");
-        if (!string.IsNullOrWhiteSpace(novel.Bible.ArtStyleHint))
-            sb.AppendLine($"共通画風: {novel.Bible.ArtStyleHint}");
-        foreach (var c in novel.Bible.Characters)
-        {
-            sb.AppendLine($"- {c.DisplayName}: 容姿={c.Appearance} / 役割={c.Role}");
-        }
+        var loc = LocalizationService.Instance;
+        var bibleContext = StoryBibleService.BuildPromptContext(novel, includeResolvedForeshadowing: false);
+        var artStyle = !string.IsNullOrWhiteSpace(novel.Bible.ArtStyleHint)
+            ? novel.Bible.ArtStyleHint.Trim()
+            : loc.GetPrompt("Common.DefaultArtStyle");
 
+        string assetsBlock;
         if (availableAssets.Count > 0)
         {
-            sb.AppendLine();
-            sb.AppendLine("## 利用可能な登録済み参考画像・キャラクターシート（該当する名前を suggestedReferenceAssetNames に指定可能）");
+            var sb = new StringBuilder();
             foreach (var asset in availableAssets)
             {
-                sb.AppendLine($"- 名前: {asset.Name}（種別: {asset.CategoryDisplayName}） / ヒント: {asset.PromptHint} / 説明: {asset.Description}");
+                sb.AppendLine($"- {asset.Name} ({asset.CategoryDisplayName}): {asset.PromptHint} {asset.Description}".Trim());
             }
+            assetsBlock = sb.ToString().TrimEnd();
+        }
+        else
+        {
+            assetsBlock = loc.GetPrompt("IllustrationProposal.NoAssets");
         }
 
-        sb.AppendLine();
-        sb.AppendLine("""
-## 出力形式（必ずJSONのみ）
-```json
-{
-  "proposals": [
-    {
-      "title": "挿絵の短い管理名（例: 霧の桟橋での再会）",
-      "isCoverOrFrontispiece": false,
-      "placementDescription": "挿入位置のわかりやすい説明",
-      "insertAfterLine": "挿入直前の本文の一文（本文から正確に抜粋。扉絵なら空文字）",
-      "purpose": "この場面を挿絵にする演出上の狙い",
-      "prompt": "Nano Banana向けの具体的な作画指示プロンプト",
-      "caption": "読者に表示する短いキャプション（任意）",
-      "aspectRatio": "16:9",
-      "suggestedReferenceAssetNames": ["登録済み参考画像の名前"]
-    }
-  ]
-}
-```
-""");
-        return sb.ToString();
+        return loc.FormatPrompt(
+            "IllustrationProposal.Prompt",
+            bibleContext,
+            artStyle,
+            assetsBlock,
+            episode.EpisodeLabel,
+            episode.DisplayTitle,
+            episode.BodyText);
     }
 
     public static EpisodeDraftResult ParseDraftResult(string raw, string fallbackTitle, int episodeNumber)
@@ -643,7 +501,7 @@ public sealed partial class NovelAiService : INovelAiService
                 if (parsed is not null && !string.IsNullOrWhiteSpace(parsed.BodyText))
                 {
                     if (string.IsNullOrWhiteSpace(parsed.Title))
-                        parsed.Title = string.IsNullOrWhiteSpace(fallbackTitle) ? $"第{episodeNumber}話" : fallbackTitle;
+                        parsed.Title = string.IsNullOrWhiteSpace(fallbackTitle) ? LocalizationService.Instance.Format("Common.EpisodeNumberLabel", episodeNumber) : fallbackTitle;
                     parsed.NewSettingCandidates ??= [];
                     parsed.RawResponse = raw;
                     return parsed;
@@ -657,7 +515,7 @@ public sealed partial class NovelAiService : INovelAiService
 
         return new EpisodeDraftResult
         {
-            Title = string.IsNullOrWhiteSpace(fallbackTitle) ? $"第{episodeNumber}話" : fallbackTitle,
+            Title = string.IsNullOrWhiteSpace(fallbackTitle) ? LocalizationService.Instance.Format("Common.EpisodeNumberLabel", episodeNumber) : fallbackTitle,
             BodyText = raw.Trim(),
             RawResponse = raw
         };
@@ -685,7 +543,7 @@ public sealed partial class NovelAiService : INovelAiService
         return new EpisodeContinueResult
         {
             ContinuationText = raw.Trim(),
-            Notes = "続きを本文末尾へ追記しました。"
+            Notes = string.Empty
         };
     }
 
@@ -716,7 +574,7 @@ public sealed partial class NovelAiService : INovelAiService
             Title = fallbackTitle,
             RevisedText = raw.Trim(),
             IsPartialReplacement = isPartial,
-            ChangeNotes = "AIの修正案を反映しました。"
+            ChangeNotes = string.Empty
         };
     }
 
@@ -835,7 +693,7 @@ public sealed partial class NovelAiService : INovelAiService
             }
         }
 
-        throw new InvalidOperationException("AIの挿絵提案結果をJSONとして解析できませんでした。再度お試しください。");
+        throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiNoJson"));
     }
 
     public static string? ExtractJsonBlock(string text)

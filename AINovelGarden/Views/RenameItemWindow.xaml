@@ -1,9 +1,10 @@
 <Window x:Class="AINovelGarden.Views.RenameItemWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="名称変更"
-        Width="420"
-        Height="195"
+        xmlns:infra="clr-namespace:AINovelGarden.Infrastructure"
+        Title="{infra:Loc Dialog.Rename.StoryTitle}"
+        Width="440"
+        Height="205"
         MinWidth="360"
         MinHeight="185"
         ResizeMode="NoResize"
@@ -32,7 +33,7 @@
                  Padding="8,6" />
 
         <TextBlock Grid.Row="2"
-                   Text="※ 空欄のまま「変更する」を押すと未設定にできます。内部ID・本文・挿絵との関連付けは変更されません。"
+                   Text="{infra:Loc Dialog.Rename.Hint}"
                    FontSize="11"
                    Foreground="{DynamicResource TextSecondaryBrush}"
                    TextWrapping="Wrap"
@@ -40,10 +41,10 @@
                    Margin="0,8,0,12" />
 
         <DockPanel Grid.Row="3">
-            <Button DockPanel.Dock="Left" Content="未設定にする" Style="{StaticResource SecondaryButtonStyle}" Padding="11,6" Click="Clear_Click" />
+            <Button DockPanel.Dock="Left" Content="{infra:Loc Dialog.Rename.ClearButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="11,6" Click="Clear_Click" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="キャンセル" Style="{StaticResource SecondaryButtonStyle}" Padding="15,6" IsCancel="True" Margin="0,0,8,0" />
-                <Button Content="変更する" Style="{StaticResource PrimaryButtonStyle}" Padding="16,6" IsDefault="True" Click="Confirm_Click" />
+                <Button Content="{infra:Loc Common.Cancel}" Style="{StaticResource SecondaryButtonStyle}" Padding="15,6" IsCancel="True" Margin="0,0,8,0" />
+                <Button Content="{infra:Loc Dialog.Rename.ConfirmButton}" Style="{StaticResource PrimaryButtonStyle}" Padding="16,6" IsDefault="True" Click="Confirm_Click" />
             </StackPanel>
         </DockPanel>
     </Grid>

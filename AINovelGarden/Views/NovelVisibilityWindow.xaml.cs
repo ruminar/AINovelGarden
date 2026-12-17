@@ -20,7 +20,7 @@ public partial class NovelVisibilityWindow : Window
     private void UpdateSummary()
     {
         var visibleCount = _items.Count(i => i.IsVisible);
-        SummaryText.Text = $"全 {_items.Count} 作品中 {visibleCount} 作品を表示";
+        SummaryText.Text = LocalizationService.Instance.Format("Dialog.Visibility.Summary", _items.Count, visibleCount);
     }
 
     private void ShowAll_Click(object sender, RoutedEventArgs e)

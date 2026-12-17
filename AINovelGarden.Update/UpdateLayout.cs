@@ -27,7 +27,7 @@ public sealed class UpdateLayout
     {
         if (UpdatePackage.ParseVersion(version) is null)
         {
-            throw new InvalidDataException("バージョンフォルダ名が不正です。");
+            throw new InvalidDataException(UpdateLocalization.Get("Layout.InvalidVersionFolder"));
         }
         return Path.Combine(Versions, version);
     }
@@ -58,7 +58,7 @@ public sealed class UpdateLayout
             !name.StartsWith("stage-", StringComparison.Ordinal) ||
             !Guid.TryParseExact(name[6..], "N", out _))
         {
-            throw new InvalidDataException("更新作業フォルダ名が不正です。");
+            throw new InvalidDataException(UpdateLocalization.Get("Layout.InvalidWorkFolder"));
         }
         return Path.Combine(UpdateDirectory, name);
     }
@@ -67,7 +67,7 @@ public sealed class UpdateLayout
     {
         if (!PathEquals(path, WorkDirectory(Path.GetFileName(path))))
         {
-            throw new InvalidDataException("許可された更新作業領域外のフォルダは削除できません。");
+            throw new InvalidDataException(UpdateLocalization.Get("Layout.WorkFolderOutsideAllowed"));
         }
 
         if (!Exists(path))
@@ -79,7 +79,7 @@ public sealed class UpdateLayout
         if (!Encoding.UTF8.GetString(ReadSmallFile(Path.Combine(path, ".update-work")))
             .Equals(Path.GetFileName(path), StringComparison.Ordinal))
         {
-            throw new IOException($"アップデータが作成した作業フォルダではありません: {path}");
+            throw new IOException(UpdateLocalization.Format("Layout.NotUpdaterWorkFolder", path));
         }
 
         DeleteOwnedTree(path);
@@ -91,7 +91,7 @@ public sealed class UpdateLayout
     {
         if (Exists(AttemptPath))
         {
-            throw new IOException("前回の更新の後処理が完了していません。アプリを再起動してからお試しください。");
+            throw new IOException(UpdateLocalization.Get("GitHub.PreviousCleanupIncomplete"));
         }
 
         var old = Read<PendingUpdate>(PendingPath);
@@ -120,7 +120,7 @@ public sealed class UpdateLayout
     {
         if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
         {
-            throw new IOException($"通常のフォルダが必要です（シンボリックリンク等は不可）: {path}");
+            throw new IOException(UpdateLocalization.Format("Layout.RegularDirectoryRequired", path));
         }
     }
 
@@ -128,7 +128,7 @@ public sealed class UpdateLayout
     {
         if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
         {
-            throw new IOException($"通常のファイルが必要です（シンボリックリンク等は不可）: {path}");
+            throw new IOException(UpdateLocalization.Format("Layout.RegularFileRequired", path));
         }
     }
 
@@ -145,7 +145,7 @@ public sealed class UpdateLayout
             return default;
         }
         return JsonSerializer.Deserialize<T>(ReadSmallFile(path), UpdatePackage.Json)
-               ?? throw new InvalidDataException($"更新状態ファイルを読み取れませんでした: {path}");
+               ?? throw new InvalidDataException(UpdateLocalization.Format("Layout.StateReadFailed", path));
     }
 
     public static byte[] ReadSmallFile(string path)
@@ -154,7 +154,7 @@ public sealed class UpdateLayout
         using var stream = File.OpenRead(path);
         if (stream.Length > 1024 * 1024)
         {
-            throw new InvalidDataException($"更新状態ファイルのサイズが大きすぎます: {path}");
+            throw new InvalidDataException(UpdateLocalization.Format("Layout.StateTooLarge", path));
         }
         var bytes = new byte[(int)stream.Length];
         stream.ReadExactly(bytes);
@@ -214,7 +214,7 @@ public sealed class UpdateLayout
             var attributes = File.GetAttributes(child);
             if ((attributes & FileAttributes.ReparsePoint) != 0)
             {
-                throw new IOException($"リンクを含む更新作業フォルダは削除できません: {child}");
+                throw new IOException(UpdateLocalization.Format("Layout.CannotDeleteLinkedFolder", child));
             }
 
             if ((attributes & FileAttributes.Directory) != 0)

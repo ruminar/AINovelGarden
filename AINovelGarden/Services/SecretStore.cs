@@ -114,12 +114,12 @@ public sealed class DpapiSecretStore : ISecretStore
         catch (CryptographicException)
         {
             _cache = new Dictionary<string, string>(StringComparer.Ordinal);
-            LastLoadWarning = "別のWindowsアカウントまたはPCで暗号化された認証情報ファイルのため復号できませんでした。必要に応じて設定画面から再入力してください。";
+            LastLoadWarning = LocalizationService.Instance.Get("Service.SecretDecryptWarning");
         }
         catch (Exception ex)
         {
             _cache = new Dictionary<string, string>(StringComparer.Ordinal);
-            LastLoadWarning = $"認証情報ファイルの読み込みに失敗しました: {ex.Message}";
+            LastLoadWarning = LocalizationService.Instance.Format("Service.SecretLoadFailed", ex.Message);
         }
 
         return _cache;

@@ -36,6 +36,7 @@ public partial class MainWindow : Window
         if (preloadedSettings is null)
         {
             preloadedSettings = new WorkspaceRepository(paths).LoadSettings(readOnly: App.IsProbe);
+            LocalizationService.Instance.ApplyLanguage(preloadedSettings.UiLanguage);
             ThemeService.ApplyTheme(preloadedSettings.ThemeMode);
         }
 
@@ -64,7 +65,10 @@ public partial class MainWindow : Window
             var dlg = new RenameItemWindow(title, currentName) { Owner = this };
             return dlg.ShowDialog() == true ? dlg.NewName : null;
         };
+        _viewModel.ConfirmLanguageChangeHandler = (title, body) =>
+            MessageBox.Show(this, body, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        LocalizationService.Instance.LanguageChanged += OnWindowLanguageChanged;
         DataContext = _viewModel;
 
         SourceInitialized += (_, _) => ThemeService.ApplyWindowChrome(this);
@@ -139,11 +143,17 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnWindowLanguageChanged(object? sender, string newLangCode)
+    {
+        Title = App.FormatMainWindowTitle();
+    }
+
     private void OnWindowClosing(object? sender, CancelEventArgs e)
     {
         if (App.IsProbe)
         {
-            _windowLifetime.Cancel();
+            LocalizationService.Instance.LanguageChanged -= OnWindowLanguageChanged;
+        _windowLifetime.Cancel();
             return;
         }
 
@@ -166,6 +176,7 @@ public partial class MainWindow : Window
             }
         }
 
+        LocalizationService.Instance.LanguageChanged -= OnWindowLanguageChanged;
         _windowLifetime.Cancel();
     }
 
@@ -213,64 +224,65 @@ public partial class MainWindow : Window
 
         ExplorerNodeContextMenu.Items.Clear();
 
+        var loc = LocalizationService.Instance;
         if (node is null)
         {
             // Blank space menu
-            AddContextMenuItem("＋ 新規作品を作成", _viewModel.NewNovelCommand, null);
-            AddContextMenuItem("＋ 新規話を作成（未所属）", _viewModel.NewStandaloneEpisodeCommand, null);
+            AddContextMenuItem($"＋ {loc.Get("Explorer.Context.NewNovel")}", _viewModel.NewNovelCommand, null);
+            AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStandaloneStory")}", _viewModel.NewStandaloneEpisodeCommand, null);
             ExplorerNodeContextMenu.Items.Add(new Separator());
-            AddContextMenuItem("👁 作品表示管理...", _viewModel.OpenNovelVisibilityManagerCommand, null);
-            AddContextMenuItem("📁 データフォルダをエクスプローラーで開く", _viewModel.OpenDataFolderCommand, null);
+            AddContextMenuItem($"👁 {loc.Get("Explorer.Context.VisibilityManager")}", _viewModel.OpenNovelVisibilityManagerCommand, null);
+            AddContextMenuItem($"📁 {loc.Get("Settings.Section4.OpenDataButton")}", _viewModel.OpenDataFolderCommand, null);
             return;
         }
 
         switch (node.Kind)
         {
             case ExplorerNodeKind.Episode:
-                AddContextMenuItem("✏ 話の名称変更...", _viewModel.RenameTreeNodeCommand, node);
-                AddContextMenuItem("📂 所属を変更...", _viewModel.AssignEpisodeCommand, node);
-                AddContextMenuItem("📑 章の所属を解除（未分類へ）", _viewModel.UnassignEpisodeChapterCommand, node, enabled: node.CanUnassignChapter);
-                AddContextMenuItem("📄 作品の所属を解除（未所属へ）", _viewModel.UnassignEpisodeNovelCommand, node, enabled: node.CanUnassignNovel);
+                AddContextMenuItem($"✏ {loc.Get("Explorer.Context.RenameStory")}...", _viewModel.RenameTreeNodeCommand, node);
+                AddContextMenuItem($"📂 {loc.Get("Explorer.Context.ChangeAssignment")}", _viewModel.AssignEpisodeCommand, node);
+                AddContextMenuItem($"📑 {loc.Get("Explorer.Context.UnassignChapter")}", _viewModel.UnassignEpisodeChapterCommand, node, enabled: node.CanUnassignChapter);
+                AddContextMenuItem($"📄 {loc.Get("Explorer.Context.UnassignNovel")}", _viewModel.UnassignEpisodeNovelCommand, node, enabled: node.CanUnassignNovel);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
-                AddContextMenuItem("📋 複製", _viewModel.DuplicateEpisodeNodeCommand, node);
-                AddContextMenuItem("📁 エクスプローラーで開く", _viewModel.OpenTreeNodeFolderCommand, node);
-                AddContextMenuItem("🗑 削除", _viewModel.DeleteEpisodeNodeCommand, node);
+                AddContextMenuItem($"📋 {loc.Get("Explorer.Context.DuplicateStory")}", _viewModel.DuplicateEpisodeNodeCommand, node);
+                AddContextMenuItem($"📁 {loc.Get("Explorer.Context.OpenInExplorer")}", _viewModel.OpenTreeNodeFolderCommand, node);
+                AddContextMenuItem($"🗑 {loc.Get("Explorer.Context.DeleteStory")}", _viewModel.DeleteEpisodeNodeCommand, node);
                 break;
 
             case ExplorerNodeKind.Chapter:
-                AddContextMenuItem("＋ この章に新規話を追加", _viewModel.AddEpisodeToNodeCommand, node);
-                AddContextMenuItem("✏ 章の名称変更...", _viewModel.RenameTreeNodeCommand, node);
+                AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStory")}", _viewModel.AddEpisodeToNodeCommand, node);
+                AddContextMenuItem($"✏ {loc.Get("Explorer.Context.RenameChapter")}...", _viewModel.RenameTreeNodeCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
-                AddContextMenuItem("🔢 話番号の振り直し", _viewModel.RenumberEpisodesInChapterCommand, node);
-                AddContextMenuItem("↩ 現在の話番号順に戻す", _viewModel.RestoreEpisodesByNumberInChapterCommand, node);
+                AddContextMenuItem($"🔢 {loc.Get("Explorer.Context.RenumberStories")}", _viewModel.RenumberEpisodesInChapterCommand, node);
+                AddContextMenuItem($"↩ {loc.Get("Explorer.Context.RestoreStoriesByNumber")}", _viewModel.RestoreEpisodesByNumberInChapterCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
-                AddContextMenuItem("🗑 この章を削除", _viewModel.DeleteChapterNodeCommand, node);
+                AddContextMenuItem($"🗑 {loc.Get("Explorer.Context.DeleteChapter")}", _viewModel.DeleteChapterNodeCommand, node);
                 break;
 
             case ExplorerNodeKind.UncategorizedGroup:
-                AddContextMenuItem("＋ 未分類に新規話を追加", _viewModel.AddEpisodeToNodeCommand, node);
+                AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStory")}", _viewModel.AddEpisodeToNodeCommand, node);
                 break;
 
             case ExplorerNodeKind.Novel:
-                AddContextMenuItem("＋ 新規話を追加", _viewModel.AddEpisodeToNodeCommand, node);
-                AddContextMenuItem("＋ 新しい章を追加", _viewModel.AddChapterToNovelNodeCommand, node);
-                AddContextMenuItem("✏ 作品名を変更...", _viewModel.RenameTreeNodeCommand, node);
+                AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStory")}", _viewModel.AddEpisodeToNodeCommand, node);
+                AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddChapter")}", _viewModel.AddChapterToNovelNodeCommand, node);
+                AddContextMenuItem($"✏ {loc.Get("Explorer.Context.RenameNovel")}...", _viewModel.RenameTreeNodeCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
-                AddContextMenuItem("🔢 章番号の振り直し", _viewModel.RenumberChaptersCommand, node);
-                AddContextMenuItem("🔢 話番号の振り直し", _viewModel.RenumberEpisodesInNovelCommand, node);
-                AddContextMenuItem("↩ 現在の章番号順に戻す", _viewModel.RestoreChaptersByNumberCommand, node);
-                AddContextMenuItem("↩ 現在の話番号順に戻す", _viewModel.RestoreEpisodesByNumberInNovelCommand, node);
+                AddContextMenuItem($"🔢 {loc.Get("Explorer.Context.RenumberChapters")}", _viewModel.RenumberChaptersCommand, node);
+                AddContextMenuItem($"🔢 {loc.Get("Explorer.Context.RenumberStories")}", _viewModel.RenumberEpisodesInNovelCommand, node);
+                AddContextMenuItem($"↩ {loc.Get("Explorer.Context.RestoreChaptersByNumber")}", _viewModel.RestoreChaptersByNumberCommand, node);
+                AddContextMenuItem($"↩ {loc.Get("Explorer.Context.RestoreStoriesByNumber")}", _viewModel.RestoreEpisodesByNumberInNovelCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
-                AddContextMenuItem("📚 設定資料を開く", _viewModel.OpenNovelBibleNodeCommand, node);
-                AddContextMenuItem("📁 エクスプローラーで開く", _viewModel.OpenTreeNodeFolderCommand, node);
+                AddContextMenuItem($"📚 {loc.Get("Explorer.Context.OpenBible")}", _viewModel.OpenNovelBibleNodeCommand, node);
+                AddContextMenuItem($"📁 {loc.Get("Explorer.Context.OpenInExplorer")}", _viewModel.OpenTreeNodeFolderCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
-                AddContextMenuItem("👁 ツリーから非表示（データは保持）", _viewModel.HideNovelFromTreeCommand, node);
-                AddContextMenuItem("🗑 作品を削除...", _viewModel.DeleteNovelNodeCommand, node);
+                AddContextMenuItem($"👁 {loc.Get("Explorer.Context.HideNovel")}", _viewModel.HideNovelFromTreeCommand, node);
+                AddContextMenuItem($"🗑 {loc.Get("Explorer.Context.DeleteNovel")}...", _viewModel.DeleteNovelNodeCommand, node);
                 break;
 
             case ExplorerNodeKind.StandaloneRoot:
-                AddContextMenuItem("＋ 新規話を追加（未所属）", _viewModel.NewStandaloneEpisodeCommand, null);
-                AddContextMenuItem("📁 エクスプローラーで開く", _viewModel.OpenStandaloneFolderCommand, null);
+                AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStandaloneStory")}", _viewModel.NewStandaloneEpisodeCommand, null);
+                AddContextMenuItem($"📁 {loc.Get("Explorer.Context.OpenInExplorer")}", _viewModel.OpenStandaloneFolderCommand, null);
                 break;
         }
     }

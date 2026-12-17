@@ -153,6 +153,7 @@ public sealed partial class MainViewModel
     private int _pendingCandidatesCount;
     public int PendingCandidatesCount => _pendingCandidatesCount;
     public bool HasPendingCandidates => _pendingCandidatesCount > 0;
+    public string PendingCandidatesNoticeText => LocalizationService.Instance.Format("Writing.PendingCandidatesNotice", _pendingCandidatesCount);
 
     internal void UpdatePendingCandidatesCountFast()
     {
@@ -169,6 +170,7 @@ public sealed partial class MainViewModel
             _pendingCandidatesCount = count;
             OnPropertyChanged(nameof(PendingCandidatesCount));
             OnPropertyChanged(nameof(HasPendingCandidates));
+            OnPropertyChanged(nameof(PendingCandidatesNoticeText));
         }
     }
 
@@ -255,8 +257,8 @@ public sealed partial class MainViewModel
 
     public bool HasSelectedReferenceAsset => SelectedReferenceAsset is not null;
 
-    private string _selectedAssetScopeFilter = "すべて";
-    public string SelectedAssetScopeFilter
+    private AssetScopeFilterKind _selectedAssetScopeFilter = AssetScopeFilterKind.All;
+    public AssetScopeFilterKind SelectedAssetScopeFilter
     {
         get => _selectedAssetScopeFilter;
         set
@@ -293,7 +295,8 @@ public sealed partial class MainViewModel
         set => SetProperty(ref _chooseCustomExportFolder, value);
     }
 
-    private string _lastExportSummary = "まだ出力していません。右のボタンから4形式で書き出せます。";
+    private bool _hasExportedOnce;
+    private string _lastExportSummary = string.Empty;
     public string LastExportSummary
     {
         get => _lastExportSummary;
@@ -323,12 +326,15 @@ public sealed partial class MainViewModel
     {
         get
         {
+            var loc = LocalizationService.Instance;
             if (App.ReleaseProfile is { } profile && App.Installation is not null)
             {
-                var mode = profile.Test ? "更新試験ビルド" : "署名付き正式リリース版";
-                return $"{mode}（リポジトリ: {profile.Repository} / 公開鍵: {profile.PublicKeys.Count}件）";
+                var mode = profile.Test
+                    ? loc.Get("Settings.UpdateProfileTest")
+                    : loc.Get("Settings.UpdateProfileRelease");
+                return loc.Format("Settings.UpdateProfileSummary", mode, profile.Repository, profile.PublicKeys.Count);
             }
-            return "ローカル未署名ビルドまたは直接起動（自動アップデートは署名付きポータブル版をトップフォルダの AINovelGarden.exe から起動した場合に有効）";
+            return loc.Get("Settings.UpdateProfileLocal");
         }
     }
 
@@ -346,21 +352,22 @@ public sealed partial class MainViewModel
         set => SetProperty(ref _updateStatusMessage, value);
     }
 
-    private string _cliDiagnosticMessage = "「🔍 Antigravity CLI 接続・ログイン・クォータ診断」を押すと接続状態を確認できます。";
+    private bool _hasDiagnosedCli;
+    private string _cliDiagnosticMessage = string.Empty;
     public string CliDiagnosticMessage
     {
         get => _cliDiagnosticMessage;
         set => SetProperty(ref _cliDiagnosticMessage, value);
     }
 
-    private string _geminiApiKeyStatusText = "未登録";
+    private string _geminiApiKeyStatusText = string.Empty;
     public string GeminiApiKeyStatusText
     {
         get => _geminiApiKeyStatusText;
         set => SetProperty(ref _geminiApiKeyStatusText, value);
     }
 
-    private string _nanoBananaApiKeyStatusText = "未登録";
+    private string _nanoBananaApiKeyStatusText = string.Empty;
     public string NanoBananaApiKeyStatusText
     {
         get => _nanoBananaApiKeyStatusText;
@@ -368,6 +375,260 @@ public sealed partial class MainViewModel
     }
 
     public string? SecretLoadWarning => SecretStore.LastLoadWarning;
+
+    // --- UI & Synchronized AI Generation Language ---
+    public Func<string, string, bool>? ConfirmLanguageChangeHandler { get; set; }
+    public bool CanChangeUiLanguage => !IsBusy && !IsSendingConsultation;
+
+    public string SelectedUiLanguage
+    {
+        get => string.IsNullOrWhiteSpace(Settings.UiLanguage) ? LocalizationService.SystemSettingValue : Settings.UiLanguage;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value)) return;
+            var current = SelectedUiLanguage;
+            if (string.Equals(current, value, StringComparison.OrdinalIgnoreCase)) return;
+
+            var loc = LocalizationService.Instance;
+            if (!CanChangeUiLanguage)
+            {
+                StatusMessage = loc.Get("Status.LanguageChangeBlockedBusy");
+                OnPropertyChanged();
+                return;
+            }
+
+            var resolvedCode = LocalizationService.ResolveLanguageCode(value);
+            var targetNativeName = LocalizationService.GetNativeName(resolvedCode);
+            var displayTarget = string.Equals(value, LocalizationService.SystemSettingValue, StringComparison.OrdinalIgnoreCase)
+                ? loc.Format("Settings.LanguageSystemOption", targetNativeName)
+                : targetNativeName;
+
+            if (ConfirmLanguageChangeHandler is not null)
+            {
+                var confirmed = ConfirmLanguageChangeHandler(
+                    loc.Get("Dialog.LanguageChange.Title"),
+                    loc.Format("Dialog.LanguageChange.Body", displayTarget));
+                if (!confirmed)
+                {
+                    OnPropertyChanged();
+                    return;
+                }
+            }
+
+            Settings.UiLanguage = value;
+            PersistAppearanceSettings();
+            loc.ApplyLanguage(value);
+            OnPropertyChanged();
+
+            var newDisplayTarget = string.Equals(value, LocalizationService.SystemSettingValue, StringComparison.OrdinalIgnoreCase)
+                ? loc.Format("Settings.LanguageSystemOption", targetNativeName)
+                : targetNativeName;
+            StatusMessage = loc.Format("Status.LanguageChanged", newDisplayTarget);
+        }
+    }
+
+    private static IReadOnlyList<LanguageOption> BuildInitialLanguageOptions()
+    {
+        var osResolved = LocalizationService.ResolveLanguageCode(LocalizationService.SystemSettingValue);
+        var list = new List<LanguageOption>
+        {
+            new(LocalizationService.SystemSettingValue,
+                LocalizationService.Instance.Format("Settings.LanguageSystemOption", LocalizationService.GetNativeName(osResolved)))
+        };
+        foreach (var lang in LocalizationService.SupportedLanguages)
+        {
+            list.Add(new LanguageOption(lang.Code, lang.NativeName));
+        }
+        return list;
+    }
+
+    private static IReadOnlyList<ThemeModeOption> BuildInitialThemeModeOptions()
+    {
+        var loc = LocalizationService.Instance;
+        return
+        [
+            new(AppThemeMode.System, $"🖥 {loc.Get("Enum.Theme.System")}"),
+            new(AppThemeMode.Light, $"☀ {loc.Get("Enum.Theme.Light")}"),
+            new(AppThemeMode.Dark, $"🌙 {loc.Get("Enum.Theme.Dark")}")
+        ];
+    }
+
+    private static IReadOnlyList<BodyFontOption> BuildInitialBodyFontOptions()
+    {
+        var loc = LocalizationService.Instance;
+        return
+        [
+            new(NovelFontFamilyKind.Mincho, loc.Get("Enum.Font.Mincho")),
+            new(NovelFontFamilyKind.Gothic, loc.Get("Enum.Font.Gothic"))
+        ];
+    }
+
+    private static IReadOnlyList<ExportIndentOption> BuildInitialExportIndentOptions()
+    {
+        var loc = LocalizationService.Instance;
+        return
+        [
+            new(ExportIndentMode.AutoByFormat, loc.Get("Enum.ExportIndent.Auto")),
+            new(ExportIndentMode.Vertical, loc.Get("Enum.ExportIndent.Vertical")),
+            new(ExportIndentMode.Horizontal, loc.Get("Enum.ExportIndent.Horizontal")),
+            new(ExportIndentMode.PreserveOriginal, loc.Get("Enum.ExportIndent.Preserve"))
+        ];
+    }
+
+    private static IReadOnlyList<AssetScopeFilterOption> BuildInitialAssetScopeFilterOptions()
+    {
+        var loc = LocalizationService.Instance;
+        return
+        [
+            new(AssetScopeFilterKind.All, loc.Get("Enum.AssetFilter.All")),
+            new(AssetScopeFilterKind.CurrentNovel, loc.Get("Enum.AssetFilter.CurrentNovel")),
+            new(AssetScopeFilterKind.Global, loc.Get("Enum.AssetFilter.Global"))
+        ];
+    }
+
+    private static IReadOnlyList<EnumChoiceOption<EpisodeStatus>> BuildInitialEpisodeStatusOptions()
+    {
+        var loc = LocalizationService.Instance;
+        return
+        [
+            new(EpisodeStatus.Idea, loc.Get("Enum.EpisodeStatus.Idea")),
+            new(EpisodeStatus.Drafting, loc.Get("Enum.EpisodeStatus.Drafting")),
+            new(EpisodeStatus.Revising, loc.Get("Enum.EpisodeStatus.Revising")),
+            new(EpisodeStatus.Completed, loc.Get("Enum.EpisodeStatus.Completed"))
+        ];
+    }
+
+    private static IReadOnlyList<EnumChoiceOption<ReferenceAssetCategory>> BuildInitialAssetCategoryOptions()
+    {
+        var loc = LocalizationService.Instance;
+        return
+        [
+            new(ReferenceAssetCategory.CharacterSheet, loc.Get("Enum.AssetCategory.CharacterSheet")),
+            new(ReferenceAssetCategory.Background, loc.Get("Enum.AssetCategory.Background")),
+            new(ReferenceAssetCategory.ArtStyle, loc.Get("Enum.AssetCategory.ArtStyle")),
+            new(ReferenceAssetCategory.Item, loc.Get("Enum.AssetCategory.Item")),
+            new(ReferenceAssetCategory.Other, loc.Get("Enum.AssetCategory.Other"))
+        ];
+    }
+
+    private static IReadOnlyList<EnumChoiceOption<LoreCategory>> BuildInitialLoreCategoryOptions()
+    {
+        var loc = LocalizationService.Instance;
+        return
+        [
+            new(LoreCategory.Location, loc.Get("Enum.LoreCategory.Location")),
+            new(LoreCategory.Facility, loc.Get("Enum.LoreCategory.Facility")),
+            new(LoreCategory.Organization, loc.Get("Enum.LoreCategory.Organization")),
+            new(LoreCategory.MagicOrSystem, loc.Get("Enum.LoreCategory.MagicOrSystem")),
+            new(LoreCategory.Item, loc.Get("Enum.LoreCategory.Item")),
+            new(LoreCategory.CultureOrHistory, loc.Get("Enum.LoreCategory.CultureOrHistory")),
+            new(LoreCategory.Other, loc.Get("Enum.LoreCategory.Other"))
+        ];
+    }
+
+    private static IReadOnlyList<EnumChoiceOption<ForeshadowingStatus>> BuildInitialForeshadowingStatusOptions()
+    {
+        var loc = LocalizationService.Instance;
+        return
+        [
+            new(ForeshadowingStatus.Unresolved, loc.Get("Enum.Foreshadowing.Unresolved")),
+            new(ForeshadowingStatus.Hinted, loc.Get("Enum.Foreshadowing.Hinted")),
+            new(ForeshadowingStatus.Resolved, loc.Get("Enum.Foreshadowing.Resolved"))
+        ];
+    }
+
+    private void OnLocalizationLanguageChanged(object? sender, string newLangCode)
+    {
+        var loc = LocalizationService.Instance;
+
+        // Refresh option labels IN-PLACE so WPF ComboBox SelectedValue never resets to null
+        var osResolved = LocalizationService.ResolveLanguageCode(LocalizationService.SystemSettingValue);
+        LanguageOptions[0].DisplayName = loc.Format("Settings.LanguageSystemOption", LocalizationService.GetNativeName(osResolved));
+
+        ThemeModeOptions[0].DisplayName = $"🖥 {loc.Get("Enum.Theme.System")}";
+        ThemeModeOptions[1].DisplayName = $"☀ {loc.Get("Enum.Theme.Light")}";
+        ThemeModeOptions[2].DisplayName = $"🌙 {loc.Get("Enum.Theme.Dark")}";
+
+        BodyFontOptions[0].DisplayName = loc.Get("Enum.Font.Mincho");
+        BodyFontOptions[1].DisplayName = loc.Get("Enum.Font.Gothic");
+
+        ExportIndentOptions[0].DisplayName = loc.Get("Enum.ExportIndent.Auto");
+        ExportIndentOptions[1].DisplayName = loc.Get("Enum.ExportIndent.Vertical");
+        ExportIndentOptions[2].DisplayName = loc.Get("Enum.ExportIndent.Horizontal");
+        ExportIndentOptions[3].DisplayName = loc.Get("Enum.ExportIndent.Preserve");
+
+        AssetScopeFilterOptions[0].DisplayName = loc.Get("Enum.AssetFilter.All");
+        AssetScopeFilterOptions[1].DisplayName = loc.Get("Enum.AssetFilter.CurrentNovel");
+        AssetScopeFilterOptions[2].DisplayName = loc.Get("Enum.AssetFilter.Global");
+
+        EpisodeStatusOptions[0].DisplayName = loc.Get("Enum.EpisodeStatus.Idea");
+        EpisodeStatusOptions[1].DisplayName = loc.Get("Enum.EpisodeStatus.Drafting");
+        EpisodeStatusOptions[2].DisplayName = loc.Get("Enum.EpisodeStatus.Revising");
+        EpisodeStatusOptions[3].DisplayName = loc.Get("Enum.EpisodeStatus.Completed");
+
+        AssetCategoryOptions[0].DisplayName = loc.Get("Enum.AssetCategory.CharacterSheet");
+        AssetCategoryOptions[1].DisplayName = loc.Get("Enum.AssetCategory.Background");
+        AssetCategoryOptions[2].DisplayName = loc.Get("Enum.AssetCategory.ArtStyle");
+        AssetCategoryOptions[3].DisplayName = loc.Get("Enum.AssetCategory.Item");
+        AssetCategoryOptions[4].DisplayName = loc.Get("Enum.AssetCategory.Other");
+
+        LoreCategoryOptions[0].DisplayName = loc.Get("Enum.LoreCategory.Location");
+        LoreCategoryOptions[1].DisplayName = loc.Get("Enum.LoreCategory.Facility");
+        LoreCategoryOptions[2].DisplayName = loc.Get("Enum.LoreCategory.Organization");
+        LoreCategoryOptions[3].DisplayName = loc.Get("Enum.LoreCategory.MagicOrSystem");
+        LoreCategoryOptions[4].DisplayName = loc.Get("Enum.LoreCategory.Item");
+        LoreCategoryOptions[5].DisplayName = loc.Get("Enum.LoreCategory.CultureOrHistory");
+        LoreCategoryOptions[6].DisplayName = loc.Get("Enum.LoreCategory.Other");
+
+        ForeshadowingStatusOptions[0].DisplayName = loc.Get("Enum.Foreshadowing.Unresolved");
+        ForeshadowingStatusOptions[1].DisplayName = loc.Get("Enum.Foreshadowing.Hinted");
+        ForeshadowingStatusOptions[2].DisplayName = loc.Get("Enum.Foreshadowing.Resolved");
+
+        if (AssetNovelScopeOptions.Count > 0 && AssetNovelScopeOptions[0].Id is null)
+            AssetNovelScopeOptions[0].DisplayName = loc.Get("Assets.ScopeAllNovelsOption");
+        if (AssetCharacterScopeOptions.Count > 0 && AssetCharacterScopeOptions[0].Id is null)
+            AssetCharacterScopeOptions[0].DisplayName = loc.Get("Assets.ScopeNoCharacterOption");
+
+        foreach (var n in Novels) n.NotifyChanged();
+        foreach (var c in CurrentChapters) c.NotifyChanged();
+        foreach (var e in CurrentEpisodes) e.NotifyChanged();
+        foreach (var ch in BibleCharacters) ch.NotifyLanguageChanged();
+        foreach (var l in BibleLoreEntries) l.NotifyLanguageChanged();
+        foreach (var f in BibleForeshadowings) f.NotifyLanguageChanged();
+        foreach (var cand in PendingSettingCandidates) cand.NotifyLanguageChanged();
+        foreach (var asset in ReferenceAssets) asset.NotifyLanguageChanged();
+        foreach (var slot in CurrentIllustrations) slot.RefreshVersions();
+        foreach (var node in _treeNodeByKey.Values) node.NotifyDisplayChanged();
+
+        RebuildEpisodeChapterChoices();
+        RefreshSecretStatuses();
+
+        if (!_hasExportedOnce) LastExportSummary = loc.Get("Preview.NotExportedYet");
+        if (!_hasDiagnosedCli) CliDiagnosticMessage = loc.Get("Settings.CliDiagDefault");
+
+        if (_consultationSynced)
+        {
+            _consultationSynced = false;
+            EnsureConsultationMessagesLoaded();
+        }
+
+        OnPropertyChanged(nameof(SelectedUiLanguage));
+        OnPropertyChanged(nameof(CurrentWordCountText));
+        OnPropertyChanged(nameof(EditorSelectionStatusText));
+        OnPropertyChanged(nameof(EpisodeAssignmentBadgeText));
+        OnPropertyChanged(nameof(VisibilityButtonTooltip));
+        OnPropertyChanged(nameof(UpdateProfileStatusText));
+        OnPropertyChanged(nameof(PendingCandidatesNoticeText));
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+
+        if (IsPreviewActive && SelectedEpisode is not null)
+        {
+            RefreshPreview();
+        }
+    }
 
     // --- Appearance: Theme, Body Font, Font Sizes (persisted immediately) ---
     public bool IsDarkThemeActive => ThemeService.IsDarkActive;
@@ -386,9 +647,9 @@ public sealed partial class MainViewModel
             NotifyPreviewAppearanceChanged();
             StatusMessage = value switch
             {
-                AppThemeMode.Dark => "テーマをダークモードに切り替えました。",
-                AppThemeMode.Light => "テーマをライトモードに切り替えました。",
-                _ => "テーマを「システム設定に従う」に切り替えました。"
+                AppThemeMode.Dark => LocalizationService.Instance.Get("Status.ThemeDark"),
+                AppThemeMode.Light => LocalizationService.Instance.Get("Status.ThemeLight"),
+                _ => LocalizationService.Instance.Get("Status.ThemeSystem")
             };
         }
     }
@@ -405,8 +666,8 @@ public sealed partial class MainViewModel
             OnPropertyChanged(nameof(BodyFontFamily));
             NotifyPreviewAppearanceChanged();
             StatusMessage = value == NovelFontFamilyKind.Gothic
-                ? "本文フォントをゴシック体に切り替えました。"
-                : "本文フォントを明朝体に切り替えました。";
+                ? LocalizationService.Instance.Get("Status.FontGothic")
+                : LocalizationService.Instance.Get("Status.FontMincho");
         }
     }
 
@@ -562,7 +823,7 @@ public sealed partial class MainViewModel
         EditorFontSize = AppSettings.DefaultEditorFontSize;
         PreviewFontSize = AppSettings.DefaultPreviewFontSize;
         ConsultationFontSize = AppSettings.DefaultConsultationFontSize;
-        StatusMessage = "フォントサイズを既定値に戻しました。";
+        StatusMessage = LocalizationService.Instance.Get("Status.FontSizesReset");
     }
 
     private void PersistAppearanceSettings()
@@ -583,7 +844,8 @@ public sealed partial class MainViewModel
     private void AddCharacter()
     {
         if (SelectedNovel is null) return;
-        var profile = new CharacterProfile { Name = $"新キャラクター {BibleCharacters.Count + 1}" };
+        var loc = LocalizationService.Instance;
+        var profile = new CharacterProfile { Name = loc.Format("Default.NewCharacterName", BibleCharacters.Count + 1) };
         SelectedNovel.Model.Bible.Characters.Add(profile);
         var vm = new CharacterItemViewModel(profile);
         vm.PropertyChanged += (_, _) => MarkNovelDirty();
@@ -591,7 +853,7 @@ public sealed partial class MainViewModel
         SelectedCharacter = vm;
         RebuildNovelScopeOptions();
         SaveCurrentNovel(showStatus: false);
-        StatusMessage = $"登場人物「{profile.Name}」を追加しました。";
+        StatusMessage = loc.Format("Status.CharacterAdded", profile.Name);
     }
 
     private void DeleteSelectedCharacter()
@@ -603,16 +865,17 @@ public sealed partial class MainViewModel
         SelectedCharacter = BibleCharacters.FirstOrDefault();
         RebuildNovelScopeOptions();
         SaveCurrentNovel(showStatus: false);
-        StatusMessage = $"登場人物「{target.DisplayName}」を削除しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.CharacterDeleted", target.DisplayName);
     }
 
     private void ImportCharacterReferenceAsset()
     {
         if (SelectedNovel is null || SelectedCharacter is null) return;
+        var loc = LocalizationService.Instance;
         var dlg = new OpenFileDialog
         {
-            Title = $"「{SelectedCharacter.DisplayName}」の参考画像・キャラクターシートを選択",
-            Filter = "画像ファイル|*.png;*.jpg;*.jpeg;*.webp|すべてのファイル|*.*",
+            Title = loc.Format("Dialog.SelectCharRefTitle", SelectedCharacter.DisplayName),
+            Filter = loc.Get("Common.ImageFileFilter"),
             Multiselect = true
         };
         if (dlg.ShowDialog() != true) return;
@@ -640,7 +903,7 @@ public sealed partial class MainViewModel
         SelectedCharacter.RefreshAssetCount();
         RebuildSelectedCharacterReferenceOptions();
         RefreshFilteredReferenceAssets();
-        StatusMessage = $"「{SelectedCharacter.DisplayName}」に参考画像を追加しました。";
+        StatusMessage = loc.Format("Status.CharacterRefAdded", SelectedCharacter.DisplayName);
     }
 
     private void RebuildSelectedCharacterReferenceOptions()
@@ -675,20 +938,21 @@ public sealed partial class MainViewModel
     private void AddRelationship()
     {
         if (SelectedNovel is null) return;
-        var first = BibleCharacters.ElementAtOrDefault(0)?.Name ?? "人物A";
-        var second = BibleCharacters.ElementAtOrDefault(1)?.Name ?? "人物B";
+        var loc = LocalizationService.Instance;
+        var first = BibleCharacters.ElementAtOrDefault(0)?.Name ?? loc.Get("Default.CharacterA");
+        var second = BibleCharacters.ElementAtOrDefault(1)?.Name ?? loc.Get("Default.CharacterB");
         var rel = new CharacterRelationship
         {
             FromCharacterName = first,
             ToCharacterName = second,
-            RelationType = "仲間・協力関係"
+            RelationType = loc.Get("Default.RelationType")
         };
         SelectedNovel.Model.Bible.Relationships.Add(rel);
         var vm = new RelationshipItemViewModel(rel);
         vm.PropertyChanged += (_, _) => MarkNovelDirty();
         BibleRelationships.Add(vm);
         SaveCurrentNovel(showStatus: false);
-        StatusMessage = "登場人物の関係を追加しました。";
+        StatusMessage = loc.Get("Status.RelationshipAdded");
     }
 
     private void DeleteRelationship(RelationshipItemViewModel? vm)
@@ -702,14 +966,15 @@ public sealed partial class MainViewModel
     private void AddLoreEntry()
     {
         if (SelectedNovel is null) return;
-        var lore = new LoreEntry { Name = $"固有設定 {BibleLoreEntries.Count + 1}", Category = LoreCategory.Location };
+        var loc = LocalizationService.Instance;
+        var lore = new LoreEntry { Name = loc.Format("Default.NewLoreName", BibleLoreEntries.Count + 1), Category = LoreCategory.Location };
         SelectedNovel.Model.Bible.LoreEntries.Add(lore);
         var vm = new LoreItemViewModel(lore);
         vm.PropertyChanged += (_, _) => MarkNovelDirty();
         BibleLoreEntries.Add(vm);
         SelectedLore = vm;
         SaveCurrentNovel(showStatus: false);
-        StatusMessage = $"固有設定「{lore.Name}」を追加しました。";
+        StatusMessage = loc.Format("Status.LoreAdded", lore.Name);
     }
 
     private void DeleteSelectedLore()
@@ -720,16 +985,17 @@ public sealed partial class MainViewModel
         BibleLoreEntries.Remove(target);
         SelectedLore = BibleLoreEntries.FirstOrDefault();
         SaveCurrentNovel(showStatus: false);
-        StatusMessage = $"固有設定「{target.Name}」を削除しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.LoreDeleted", target.Name);
     }
 
     private void AddForeshadowing()
     {
         if (SelectedNovel is null) return;
+        var loc = LocalizationService.Instance;
         var fsh = new ForeshadowingEntry
         {
-            Title = $"新しい伏線 {BibleForeshadowings.Count + 1}",
-            PlantedInEpisode = SelectedEpisode?.EpisodeLabel ?? "第1話",
+            Title = loc.Format("Default.NewForeshadowingTitle", BibleForeshadowings.Count + 1),
+            PlantedInEpisode = SelectedEpisode?.EpisodeLabel ?? loc.Format("Common.EpisodeNumberLabel", 1),
             Status = ForeshadowingStatus.Unresolved
         };
         SelectedNovel.Model.Bible.Foreshadowings.Add(fsh);
@@ -738,7 +1004,7 @@ public sealed partial class MainViewModel
         BibleForeshadowings.Add(vm);
         SelectedForeshadowing = vm;
         SaveCurrentNovel(showStatus: false);
-        StatusMessage = $"伏線「{fsh.Title}」を追加しました。";
+        StatusMessage = loc.Format("Status.ForeshadowingAdded", fsh.Title);
     }
 
     private void DeleteSelectedForeshadowing()
@@ -749,16 +1015,17 @@ public sealed partial class MainViewModel
         BibleForeshadowings.Remove(target);
         SelectedForeshadowing = BibleForeshadowings.FirstOrDefault();
         SaveCurrentNovel(showStatus: false);
-        StatusMessage = $"伏線「{target.Title}」を削除しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.ForeshadowingDeleted", target.Title);
     }
 
     private void AddTimelineEvent()
     {
         if (SelectedNovel is null) return;
+        var loc = LocalizationService.Instance;
         var ev = new TimelineEvent
         {
-            EpisodeLabel = SelectedEpisode?.EpisodeLabel ?? "第1話",
-            Title = "重要な出来事"
+            EpisodeLabel = SelectedEpisode?.EpisodeLabel ?? loc.Format("Common.EpisodeNumberLabel", 1),
+            Title = loc.Get("Default.NewTimelineTitle")
         };
         SelectedNovel.Model.Bible.TimelineEvents.Add(ev);
         var vm = new TimelineEventItemViewModel(ev);
@@ -788,6 +1055,7 @@ public sealed partial class MainViewModel
         _pendingCandidatesCount = PendingSettingCandidates.Count;
         OnPropertyChanged(nameof(PendingCandidatesCount));
         OnPropertyChanged(nameof(HasPendingCandidates));
+        OnPropertyChanged(nameof(PendingCandidatesNoticeText));
     }
 
     private void AdoptCandidate(CandidateItemViewModel candidateVm)
@@ -811,7 +1079,7 @@ public sealed partial class MainViewModel
         candidateVm.Model.IsDismissed = true;
         Repository.SaveEpisode(SelectedNovel.Model, candidateVm.SourceEpisode);
         RefreshPendingCandidates();
-        StatusMessage = $"候補「{candidateVm.Name}」を却下しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.CandidateDismissed", candidateVm.Name);
     }
 
     // --- Preview & Multi-Format Export ---
@@ -875,12 +1143,13 @@ public sealed partial class MainViewModel
         SaveCurrentEpisodeIfDirty();
         SaveCurrentNovelIfDirty();
 
+        var loc = LocalizationService.Instance;
         string? customDir = null;
         if (ChooseCustomExportFolder)
         {
             var dlg = new OpenFolderDialog
             {
-                Title = "出力先フォルダを選択"
+                Title = loc.Get("Dialog.SelectExportFolderTitle")
             };
             if (dlg.ShowDialog() != true) return;
             customDir = dlg.FolderName;
@@ -907,19 +1176,20 @@ public sealed partial class MainViewModel
         LastExportDirectory = res.OutputDirectory;
         var formatLabel = format switch
         {
-            ExportFormatKind.PlainTextUtf8 => "プレーンテキスト (UTF-8)",
-            ExportFormatKind.MarkdownWithImages => "Markdown ＋ 画像",
-            ExportFormatKind.AozoraBunkoWithImages => "青空文庫形式 ＋ 画像",
-            ExportFormatKind.HtmlWithImages => "HTML ＋ 画像",
+            ExportFormatKind.PlainTextUtf8 => loc.Get("Enum.ExportFormat.Plain"),
+            ExportFormatKind.MarkdownWithImages => loc.Get("Enum.ExportFormat.Markdown"),
+            ExportFormatKind.AozoraBunkoWithImages => loc.Get("Enum.ExportFormat.Aozora"),
+            ExportFormatKind.HtmlWithImages => loc.Get("Enum.ExportFormat.Html"),
             _ => format.ToString()
         };
         var scopeLabel = isFullNovelExport
-            ? $"作品全体（{episodes.Count}話）"
+            ? loc.Format("Status.ExportScopeFullNovel", episodes.Count)
             : isStandalone
-                ? $"未所属の話「{SelectedEpisode.DisplayTitle}」"
+                ? loc.Format("Status.ExportScopeStandalone", SelectedEpisode.DisplayTitle)
                 : SelectedEpisode.DisplayTitle;
-        LastExportSummary = $"出力完了: {formatLabel}\n対象: {scopeLabel}\nファイル: {res.MainFilePath}\n同梱画像: {res.CopiedImageCount} 枚";
-        StatusMessage = $"{formatLabel} で出力しました: {Path.GetFileName(res.MainFilePath)}";
+        _hasExportedOnce = true;
+        LastExportSummary = loc.Format("Status.ExportSummary", formatLabel, scopeLabel, res.MainFilePath, res.CopiedImageCount);
+        StatusMessage = loc.Format("Status.ExportDone", formatLabel, Path.GetFileName(res.MainFilePath));
         RelayCommand.RaiseCanExecuteChanged();
     }
 
@@ -935,15 +1205,16 @@ public sealed partial class MainViewModel
 
     private void RebuildNovelScopeOptions()
     {
+        var loc = LocalizationService.Instance;
         AssetNovelScopeOptions.Clear();
-        AssetNovelScopeOptions.Add(new ScopeOption { Id = null, DisplayName = "全作品共通" });
+        AssetNovelScopeOptions.Add(new ScopeOption { Id = null, DisplayName = loc.Get("Assets.ScopeAllNovelsOption") });
         foreach (var n in Novels)
         {
             AssetNovelScopeOptions.Add(new ScopeOption { Id = n.Id, DisplayName = n.DisplayTitle });
         }
 
         AssetCharacterScopeOptions.Clear();
-        AssetCharacterScopeOptions.Add(new ScopeOption { Id = null, DisplayName = "指定なし（作品全体）" });
+        AssetCharacterScopeOptions.Add(new ScopeOption { Id = null, DisplayName = loc.Get("Assets.ScopeNoCharacterOption") });
         if (SelectedNovel is not null)
         {
             foreach (var c in SelectedNovel.Model.Bible.Characters)
@@ -959,8 +1230,8 @@ public sealed partial class MainViewModel
         var novelId = SelectedNovel?.Id;
         IEnumerable<ReferenceAssetViewModel> query = SelectedAssetScopeFilter switch
         {
-            "この作品の参考画像" => ReferenceAssets.Where(a => string.Equals(a.NovelId, novelId, StringComparison.Ordinal)),
-            "全作品共通" => ReferenceAssets.Where(a => string.IsNullOrWhiteSpace(a.NovelId)),
+            AssetScopeFilterKind.CurrentNovel => ReferenceAssets.Where(a => string.Equals(a.NovelId, novelId, StringComparison.Ordinal)),
+            AssetScopeFilterKind.Global => ReferenceAssets.Where(a => string.IsNullOrWhiteSpace(a.NovelId)),
             _ => ReferenceAssets
         };
 
@@ -977,15 +1248,16 @@ public sealed partial class MainViewModel
 
     private void ImportReferenceAssets()
     {
+        var loc = LocalizationService.Instance;
         var dlg = new OpenFileDialog
         {
-            Title = "参考画像・キャラクターシートを選択（複数選択可）",
-            Filter = "画像ファイル|*.png;*.jpg;*.jpeg;*.webp|すべてのファイル|*.*",
+            Title = loc.Get("Dialog.SelectRefAssetsTitle"),
+            Filter = loc.Get("Common.ImageFileFilter"),
             Multiselect = true
         };
         if (dlg.ShowDialog() != true) return;
 
-        var scopeNovelId = SelectedAssetScopeFilter == "全作品共通" ? null : SelectedNovel?.Id;
+        var scopeNovelId = SelectedAssetScopeFilter == AssetScopeFilterKind.Global ? null : SelectedNovel?.Id;
         ReferenceAssetViewModel? lastAdded = null;
         foreach (var file in dlg.FileNames)
         {
@@ -1003,7 +1275,7 @@ public sealed partial class MainViewModel
         SelectedReferenceAsset = lastAdded ?? SelectedReferenceAsset;
         RebuildSelectedSlotReferenceOptions();
         RebuildSelectedCharacterReferenceOptions();
-        StatusMessage = $"{dlg.FileNames.Length} 件の参考画像を登録しました。";
+        StatusMessage = loc.Format("Status.AssetsImported", dlg.FileNames.Length);
     }
 
     private void SaveReferenceAssets()
@@ -1016,7 +1288,7 @@ public sealed partial class MainViewModel
         RefreshFilteredReferenceAssets();
         RebuildSelectedSlotReferenceOptions();
         RebuildSelectedCharacterReferenceOptions();
-        StatusMessage = "参考画像ライブラリを保存しました。";
+        StatusMessage = LocalizationService.Instance.Get("Status.AssetsSaved");
     }
 
     private void DeleteSelectedReferenceAsset()
@@ -1029,7 +1301,7 @@ public sealed partial class MainViewModel
         RefreshFilteredReferenceAssets();
         RebuildSelectedSlotReferenceOptions();
         RebuildSelectedCharacterReferenceOptions();
-        StatusMessage = $"参考画像「{target.Name}」を削除しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.AssetDeleted", target.Name);
     }
 
     // --- Settings, Secrets, CLI Diagnostics, Auto-Update ---
@@ -1037,35 +1309,35 @@ public sealed partial class MainViewModel
     public void SaveSettings()
     {
         Repository.SaveSettings(Settings);
-        StatusMessage = "設定を保存しました (data/config/settings.json)。";
+        StatusMessage = LocalizationService.Instance.Get("Status.SettingsSaved");
     }
 
     public void SetGeminiApiKey(string rawKey)
     {
         SecretStore.SetSecret(SecretKeys.GeminiApiKey, rawKey);
         RefreshSecretStatuses();
-        StatusMessage = "Gemini API Key を DPAPI で暗号化保存しました。";
+        StatusMessage = LocalizationService.Instance.Get("Status.GeminiKeySaved");
     }
 
     public void ClearGeminiApiKey()
     {
         SecretStore.RemoveSecret(SecretKeys.GeminiApiKey);
         RefreshSecretStatuses();
-        StatusMessage = "Gemini API Key を削除しました。";
+        StatusMessage = LocalizationService.Instance.Get("Status.GeminiKeyCleared");
     }
 
     public void SetNanoBananaApiKey(string rawKey)
     {
         SecretStore.SetSecret(SecretKeys.NanoBananaApiKey, rawKey);
         RefreshSecretStatuses();
-        StatusMessage = "Nano Banana API Key を DPAPI で暗号化保存しました。";
+        StatusMessage = LocalizationService.Instance.Get("Status.NanoKeySaved");
     }
 
     public void ClearNanoBananaApiKey()
     {
         SecretStore.RemoveSecret(SecretKeys.NanoBananaApiKey);
         RefreshSecretStatuses();
-        StatusMessage = "Nano Banana API Key を削除しました。";
+        StatusMessage = LocalizationService.Instance.Get("Status.NanoKeyCleared");
     }
 
     private void RefreshSecretStatuses()
@@ -1077,20 +1349,23 @@ public sealed partial class MainViewModel
 
     private void ApplySecretStatuses(bool hasGemini, bool hasNanoBanana)
     {
-        GeminiApiKeyStatusText = hasGemini ? "登録済み（DPAPI暗号化）" : "未登録";
-        NanoBananaApiKeyStatusText = hasNanoBanana ? "登録済み（DPAPI暗号化）" : "未登録";
+        var loc = LocalizationService.Instance;
+        GeminiApiKeyStatusText = hasGemini ? loc.Get("Settings.KeyRegistered") : loc.Get("Settings.KeyNotRegistered");
+        NanoBananaApiKeyStatusText = hasNanoBanana ? loc.Get("Settings.KeyRegistered") : loc.Get("Settings.KeyNotRegistered");
         OnPropertyChanged(nameof(SecretLoadWarning));
     }
 
     private async Task DiagnoseCliAsync()
     {
-        await RunBusyAsync("Antigravity CLI (agy) のバージョン・ログイン状態・クォータを確認しています...", async ct =>
+        var loc = LocalizationService.Instance;
+        await RunBusyAsync(loc.Get("Status.CliDiagBusy"), async ct =>
         {
             var res = await CliRunner.DiagnoseAsync(Settings, ct);
+            _hasDiagnosedCli = true;
             CliDiagnosticMessage = res.Message;
             StatusMessage = res.IsAuthenticated
-                ? "Antigravity CLI の接続とサインインを確認しました。"
-                : "Antigravity CLI の診断が完了しました（詳細を確認してください）。";
+                ? loc.Get("Status.CliDiagOk")
+                : loc.Get("Status.CliDiagCheckDetails");
         });
     }
 

@@ -52,25 +52,15 @@ public sealed partial class MainViewModel : ObservableObject
     public IReadOnlyList<string> AntigravityEffortPresets { get; } = ["", "low", "medium", "high", "xhigh", "max"];
     public IReadOnlyList<string> NanoBananaApiModelPresets { get; } =
         ["gemini-3.1-flash-image-preview", "gemini-2.5-flash-image"];
-    public IReadOnlyList<string> AssetScopeFilters { get; } = ["すべて", "この作品の参考画像", "全作品共通"];
-    public IReadOnlyList<ThemeModeOption> ThemeModeOptions { get; } =
-    [
-        new(AppThemeMode.System, "🖥 システム連動"),
-        new(AppThemeMode.Light, "☀ ライト"),
-        new(AppThemeMode.Dark, "🌙 ダーク")
-    ];
-    public IReadOnlyList<BodyFontOption> BodyFontOptions { get; } =
-    [
-        new(NovelFontFamilyKind.Mincho, "明朝体"),
-        new(NovelFontFamilyKind.Gothic, "ゴシック体")
-    ];
-    public IReadOnlyList<ExportIndentOption> ExportIndentOptions { get; } =
-    [
-        new(ExportIndentMode.AutoByFormat, "自動（青空文庫＝縦書き／テキスト＝横書き）"),
-        new(ExportIndentMode.Vertical, "縦書きの字下げ設定を適用"),
-        new(ExportIndentMode.Horizontal, "横書きの字下げ設定を適用"),
-        new(ExportIndentMode.PreserveOriginal, "原稿のまま出力（字下げ変換なし）")
-    ];
+    public IReadOnlyList<AssetScopeFilterOption> AssetScopeFilterOptions { get; }
+    public IReadOnlyList<EnumChoiceOption<EpisodeStatus>> EpisodeStatusOptions { get; }
+    public IReadOnlyList<EnumChoiceOption<ReferenceAssetCategory>> AssetCategoryOptions { get; }
+    public IReadOnlyList<EnumChoiceOption<LoreCategory>> LoreCategoryOptions { get; }
+    public IReadOnlyList<EnumChoiceOption<ForeshadowingStatus>> ForeshadowingStatusOptions { get; }
+    public IReadOnlyList<LanguageOption> LanguageOptions { get; }
+    public IReadOnlyList<ThemeModeOption> ThemeModeOptions { get; }
+    public IReadOnlyList<BodyFontOption> BodyFontOptions { get; }
+    public IReadOnlyList<ExportIndentOption> ExportIndentOptions { get; }
 
     // Events for View code-behind
     public event EventHandler<PreviewNavigationTarget>? PreviewTargetUpdated;
@@ -187,7 +177,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsBibleCandidatesActive => ActiveBibleTab == "Candidates";
     public bool IsBibleConsistencyActive => ActiveBibleTab == "Consistency";
 
-    private string _statusMessage = "準備完了 — 小説を選んで執筆を始めましょう。";
+    private string _statusMessage = LocalizationService.Instance.Get("Main.Status.ReadyInitial");
     public string StatusMessage
     {
         get => _statusMessage;
@@ -198,7 +188,14 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsBusy
     {
         get => _isBusy;
-        set => SetProperty(ref _isBusy, value);
+        set
+        {
+            if (SetProperty(ref _isBusy, value))
+            {
+                OnPropertyChanged(nameof(CanChangeUiLanguage));
+                OnPropertyChanged(nameof(CanSendConsultation));
+            }
+        }
     }
 
     private string _busyMessage = string.Empty;
@@ -404,8 +401,8 @@ public sealed partial class MainViewModel : ObservableObject
             MarkEpisodeDirty();
             OnPropertyChanged();
             var chTitle = string.IsNullOrWhiteSpace(value)
-                ? "未分類"
-                : SelectedNovel?.Model.Chapters.FirstOrDefault(c => c.Id == value)?.DisplayTitle ?? "未分類";
+                ? LocalizationService.Instance.Get("Common.Uncategorized")
+                : SelectedNovel?.Model.Chapters.FirstOrDefault(c => c.Id == value)?.DisplayTitle ?? LocalizationService.Instance.Get("Common.Uncategorized");
             SelectedEpisode.NotifyChanged(chTitle);
             OnPropertyChanged(nameof(EpisodeAssignmentBadgeText));
             RebuildExplorerTree(ExplorerTreeNodeViewModel.BuildEpisodeKey(SelectedEpisode.Model));
@@ -491,7 +488,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    public string CurrentWordCountText => $"約 {NovelExportService.CountReadableChars(EpisodeBodyText):N0} 文字";
+    public string CurrentWordCountText => LocalizationService.Instance.Format("Common.WordCountApprox", NovelExportService.CountReadableChars(EpisodeBodyText));
 
     // AI writing input fields
     private string _continuationGuidance = string.Empty;
@@ -533,8 +530,8 @@ public sealed partial class MainViewModel : ObservableObject
     public int EditorSelectionLength { get; set; }
     public bool HasEditorSelection => !string.IsNullOrWhiteSpace(EditorSelectedText);
     public string EditorSelectionStatusText => HasEditorSelection
-        ? $"選択中: {EditorSelectedText.Length}文字（部分修正できます）"
-        : "本文の一部を選択すると部分修正が使えます";
+        ? LocalizationService.Instance.Format("Writing.AiWrite.SelectionActive", EditorSelectedText.Length)
+        : LocalizationService.Instance.Get("Writing.AiWrite.SelectionNone");
 
     private string _consultationInput = string.Empty;
     public string ConsultationInput
@@ -687,6 +684,21 @@ public sealed partial class MainViewModel : ObservableObject
 
         Settings = preloadedSettings ?? Repository.LoadSettings(readOnly: readOnlyProbe);
 
+        LanguageOptions = BuildInitialLanguageOptions();
+        ThemeModeOptions = BuildInitialThemeModeOptions();
+        BodyFontOptions = BuildInitialBodyFontOptions();
+        ExportIndentOptions = BuildInitialExportIndentOptions();
+        AssetScopeFilterOptions = BuildInitialAssetScopeFilterOptions();
+        EpisodeStatusOptions = BuildInitialEpisodeStatusOptions();
+        AssetCategoryOptions = BuildInitialAssetCategoryOptions();
+        LoreCategoryOptions = BuildInitialLoreCategoryOptions();
+        ForeshadowingStatusOptions = BuildInitialForeshadowingStatusOptions();
+
+        _lastExportSummary = LocalizationService.Instance.Get("Preview.NotExportedYet");
+        _cliDiagnosticMessage = LocalizationService.Instance.Get("Settings.CliDiagDefault");
+        _geminiApiKeyStatusText = LocalizationService.Instance.Get("Settings.KeyNotRegistered");
+        _nanoBananaApiKeyStatusText = LocalizationService.Instance.Get("Settings.KeyNotRegistered");
+
         NavigateCommand = new RelayCommand(p => { if (p is string tab) ActiveTab = tab; });
         SwitchEditorSideTabCommand = new RelayCommand(p => { if (p is string tab) ActiveEditorSideTab = tab; });
         SwitchBibleTabCommand = new RelayCommand(p => { if (p is string tab) ActiveBibleTab = tab; });
@@ -772,9 +784,11 @@ public sealed partial class MainViewModel : ObservableObject
             NotifyPreviewAppearanceChanged();
         };
 
+        LocalizationService.Instance.LanguageChanged += OnLocalizationLanguageChanged;
+
         if (deferWorkspaceLoad)
         {
-            StatusMessage = "作品データを読み込んでいます...";
+            StatusMessage = LocalizationService.Instance.Get("Main.Status.LoadingWorkspace");
         }
         else
         {
@@ -872,7 +886,7 @@ public sealed partial class MainViewModel : ObservableObject
                 EnsureAssetsCollectionsLoaded();
             }
             IsWorkspaceLoaded = true;
-            StatusMessage = "準備完了 — ツリーから作品や話を選んで執筆を始めましょう。";
+            StatusMessage = LocalizationService.Instance.Get("Main.Status.Ready");
         }
         finally
         {
@@ -983,12 +997,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     private (NovelProject Novel, NovelEpisode FirstEpisode) CreateStarterNovelData()
     {
-        var chapter1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = "はじまりの庭" };
+        var loc = LocalizationService.Instance;
+        var chapter1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = loc.Get("Default.StarterChapterTitle") };
         var novel = new NovelProject
         {
-            Title = "新しい物語",
-            Genre = "ファンタジー / 現代ドラマ",
-            Synopsis = "ここに作品の構想やあらすじをメモできます。AIと相談しながら世界観や登場人物を育てていきましょう。",
+            Title = loc.Get("Default.StarterNovelTitle"),
+            Genre = loc.Get("Default.StarterNovelGenre"),
+            Synopsis = loc.Get("Default.StarterNovelSynopsis"),
             Chapters = [chapter1],
             Bible = new StoryBible
             {
@@ -1003,9 +1018,9 @@ public sealed partial class MainViewModel : ObservableObject
             NovelId = novel.Id,
             ChapterId = chapter1.Id,
             EpisodeNumber = 1,
-            Title = "プロローグ",
+            Title = loc.Get("Default.StarterEpisodeTitle"),
             TargetWordCount = Settings.DefaultEpisodeWordCount,
-            OutlineMemo = "・舞台となる街の朝の情景\n・主人公が不思議な手紙（または出来事）に出会う\n・物語が動き出す予感で締めくくる"
+            OutlineMemo = loc.Get("Default.StarterEpisodeOutline")
         };
         Repository.SaveEpisode(novel, ep1);
         return (novel, ep1);
@@ -1057,8 +1072,8 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var ep in episodes)
         {
             var chName = string.IsNullOrWhiteSpace(ep.ChapterId)
-                ? "未分類"
-                : novel.Chapters.FirstOrDefault(c => c.Id == ep.ChapterId)?.DisplayTitle ?? "未分類";
+                ? LocalizationService.Instance.Get("Common.Uncategorized")
+                : novel.Chapters.FirstOrDefault(c => c.Id == ep.ChapterId)?.DisplayTitle ?? LocalizationService.Instance.Get("Common.Uncategorized");
             CurrentEpisodes.Add(new EpisodeItemViewModel(ep, chName));
         }
 
@@ -1142,10 +1157,11 @@ public sealed partial class MainViewModel : ObservableObject
         SaveCurrentEpisodeIfDirty();
         SaveCurrentNovelIfDirty();
 
+        var loc = LocalizationService.Instance;
         var ch1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = string.Empty };
         var novel = new NovelProject
         {
-            Title = $"新しい小説 {Novels.Count + 1}",
+            Title = loc.Format("Default.NewNovelTitle", Novels.Count + 1),
             Chapters = [ch1],
             Bible = new StoryBible
             {
@@ -1160,7 +1176,7 @@ public sealed partial class MainViewModel : ObservableObject
             NovelId = novel.Id,
             ChapterId = ch1.Id,
             EpisodeNumber = 1,
-            Title = "第1話",
+            Title = loc.Format("Common.EpisodeNumberLabel", 1),
             TargetWordCount = Settings.DefaultEpisodeWordCount
         };
         Repository.SaveEpisode(novel, ep1);
@@ -1170,7 +1186,7 @@ public sealed partial class MainViewModel : ObservableObject
         Novels.Insert(0, vm);
         SelectedNovel = vm;
         RebuildExplorerTree(ExplorerTreeNodeViewModel.BuildEpisodeKey(ep1));
-        StatusMessage = $"新しい作品「{novel.DisplayTitle}」を作成しました。";
+        StatusMessage = loc.Format("Status.NovelCreated", novel.DisplayTitle);
     }
 
     public void SaveCurrentNovel(bool showStatus)
@@ -1189,7 +1205,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (showStatus)
         {
-            StatusMessage = $"作品・設定資料を保存しました（story-bible.md も更新済み）: {SelectedNovel.DisplayTitle}";
+            StatusMessage = LocalizationService.Instance.Format("Status.NovelSaved", SelectedNovel.DisplayTitle);
         }
     }
 
@@ -1243,27 +1259,28 @@ public sealed partial class MainViewModel : ObservableObject
         var sameGroup = cached.Where(e => string.Equals(e.ChapterId ?? string.Empty, normalizedChapterId, StringComparison.Ordinal)).ToList();
         var nextSortOrder = sameGroup.Count == 0 ? 0 : sameGroup.Max(e => e.SortOrder ?? (sameGroup.Count - 1)) + 1;
 
+        var loc = LocalizationService.Instance;
         var ep = new NovelEpisode
         {
             NovelId = SelectedNovel.Id,
             ChapterId = normalizedChapterId,
             EpisodeNumber = nextNum,
             SortOrder = nextSortOrder,
-            Title = $"第{nextNum}話",
+            Title = loc.Format("Common.EpisodeNumberLabel", nextNum),
             TargetWordCount = Settings.DefaultEpisodeWordCount
         };
         Repository.SaveEpisode(SelectedNovel.Model, ep);
         cached.Add(ep);
 
         var chTitle = string.IsNullOrWhiteSpace(ep.ChapterId)
-            ? "未分類"
-            : SelectedNovel.Model.Chapters.FirstOrDefault(c => c.Id == ep.ChapterId)?.DisplayTitle ?? "未分類";
+            ? loc.Get("Common.Uncategorized")
+            : SelectedNovel.Model.Chapters.FirstOrDefault(c => c.Id == ep.ChapterId)?.DisplayTitle ?? loc.Get("Common.Uncategorized");
         var vm = new EpisodeItemViewModel(ep, chTitle);
         CurrentEpisodes.Add(vm);
         SelectedEpisode = vm;
         RebuildExplorerTree(ExplorerTreeNodeViewModel.BuildEpisodeKey(ep));
         ActiveTab = "Writing";
-        StatusMessage = $"新しい話「{ep.DisplayTitle}」を作成しました。";
+        StatusMessage = loc.Format("Status.StoryCreated", ep.DisplayTitle);
     }
 
     public void SaveCurrentEpisode(bool showStatus)
@@ -1288,7 +1305,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (showStatus)
         {
-            StatusMessage = $"話「{SelectedEpisode.DisplayTitle}」を保存しました（body.txt 更新済み）。";
+            StatusMessage = LocalizationService.Instance.Format("Status.StorySaved", SelectedEpisode.DisplayTitle);
         }
     }
 
@@ -1331,7 +1348,7 @@ public sealed partial class MainViewModel : ObservableObject
         RebuildEpisodeChapterChoices();
         SaveCurrentNovel(showStatus: false);
         RebuildExplorerTree(ExplorerTreeNodeViewModel.BuildChapterKey(SelectedNovel.Id, ch.Id));
-        StatusMessage = $"章「{ch.DisplayTitle}」を追加しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.ChapterAdded", ch.DisplayTitle);
     }
 
     private void DeleteSelectedChapter()
@@ -1339,7 +1356,11 @@ public sealed partial class MainViewModel : ObservableObject
         if (SelectedNovel is null || SelectedChapterForManagement is null) return;
         if (CurrentChapters.Count <= 1)
         {
-            MessageBox.Show("最低1つの章が必要です。", "章の削除", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                LocalizationService.Instance.Get("Dialog.DeleteChapter.MinOneBody"),
+                LocalizationService.Instance.Get("Dialog.DeleteChapter.MinOneTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 
@@ -1359,7 +1380,7 @@ public sealed partial class MainViewModel : ObservableObject
         RebuildEpisodeChapterChoices();
         SaveCurrentNovel(showStatus: false);
         RebuildExplorerTree();
-        StatusMessage = $"章「{target.DisplayTitle}」を削除しました（配下の話は「{fallback.DisplayTitle}」へ移動しました）。";
+        StatusMessage = LocalizationService.Instance.Format("Status.ChapterDeleted", target.DisplayTitle, fallback.DisplayTitle);
     }
 
     private void MoveSelectedChapter(int delta)
@@ -1411,19 +1432,19 @@ public sealed partial class MainViewModel : ObservableObject
     private void CancelBusyOperation()
     {
         _busyCts?.Cancel();
-        StatusMessage = "処理をキャンセルしています...";
+        StatusMessage = LocalizationService.Instance.Get("Main.Status.Canceling");
     }
 
     private void HandleAsyncError(Exception ex)
     {
         if (ex is OperationCanceledException)
         {
-            StatusMessage = "処理をキャンセルしました。";
+            StatusMessage = LocalizationService.Instance.Get("Main.Status.Canceled");
             return;
         }
 
-        StatusMessage = $"エラー: {ex.Message}";
-        MessageBox.Show(ex.Message, "AINovelGarden", MessageBoxButton.OK, MessageBoxImage.Warning);
+        StatusMessage = LocalizationService.Instance.Format("Main.Status.ErrorPrefix", ex.Message);
+        MessageBox.Show(ex.Message, LocalizationService.Instance.Get("App.Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private static void OpenFolderInExplorer(string path)

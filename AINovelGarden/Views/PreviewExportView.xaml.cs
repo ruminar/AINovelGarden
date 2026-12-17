@@ -106,7 +106,7 @@ public partial class PreviewExportView : UserControl
 
             if (PreviewWebView.CoreWebView2 is null)
             {
-                ShowFallback("WebView2 コントロールの初期化が完了しませんでした。");
+                ShowFallback(LocalizationService.Instance.Get("Preview.WebViewInitIncomplete"));
                 return;
             }
 
@@ -125,7 +125,7 @@ public partial class PreviewExportView : UserControl
             {
                 Dispatcher.Invoke(() =>
                 {
-                    ShowFallback($"プレビュー表示プロセスが一時停止しました ({args.ProcessFailedKind})。「🔄 プレビュー更新」を押してください。");
+                    ShowFallback(LocalizationService.Instance.Format("Preview.WebViewProcessFailed", args.ProcessFailedKind));
                 });
             };
 
@@ -140,7 +140,7 @@ public partial class PreviewExportView : UserControl
         }
         catch (Exception ex)
         {
-            ShowFallback($"WebView2 プレビューの初期化に失敗しました: {ex.Message}\n右パネルから HTML 形式で出力するとブラウザで直接確認できます。");
+            ShowFallback(LocalizationService.Instance.Format("Preview.WebViewInitFailed", ex.Message));
         }
         finally
         {
@@ -201,7 +201,7 @@ public partial class PreviewExportView : UserControl
 
             if (!Directory.Exists(target.BaseDirectory) || !File.Exists(target.PreviewHtmlPath))
             {
-                ShowFallback("プレビューファイル (preview.html) が見つかりませんでした。「🔄 プレビュー更新」を押してください。");
+                ShowFallback(LocalizationService.Instance.Get("Preview.FileNotFound"));
                 return;
             }
 
@@ -224,7 +224,7 @@ public partial class PreviewExportView : UserControl
             }
             catch
             {
-                ShowFallback($"プレビューの表示中にエラーが発生しました: {ex.Message}");
+                ShowFallback(LocalizationService.Instance.Format("Preview.NavigationError", ex.Message));
             }
         }
     }

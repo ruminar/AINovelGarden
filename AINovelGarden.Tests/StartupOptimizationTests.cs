@@ -322,6 +322,10 @@ public sealed class StartupOptimizationTests : IDisposable
             {
                 threadError = ex;
             }
+            finally
+            {
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+            }
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();

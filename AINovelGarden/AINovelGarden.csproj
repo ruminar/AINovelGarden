@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>AINovelGarden</AssemblyName>
     <Product>AINovelGarden</Product>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <Description>AIと共同で長編・連載小説を執筆し世界観や挿絵を育てるポータブルデスクトップアプリ</Description>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
@@ -17,6 +17,8 @@
   <ItemGroup>
     <ProjectReference Include="..\AINovelGarden.Update\AINovelGarden.Update.csproj" />
     <EmbeddedResource Include="$(UpdateProfileFile)" LogicalName="AINovelGarden.UpdateProfile.json" Condition="'$(UpdateProfileFile)' != ''" />
+    <EmbeddedResource Include="Localization\ui\*.json" LogicalName="AINovelGarden.Localization.ui.%(Filename).json" />
+    <EmbeddedResource Include="Localization\prompts\*.json" LogicalName="AINovelGarden.Localization.prompts.%(Filename).json" />
     <InternalsVisibleTo Include="AINovelGarden.Tests" />
   </ItemGroup>
 

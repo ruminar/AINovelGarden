@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AINovelGarden.Services;
 
 namespace AINovelGarden.Models;
 
@@ -32,7 +33,7 @@ public sealed class NovelChapter
     public int EffectiveChapterNumber => ChapterNumber ?? (Order + 1);
 
     [JsonIgnore]
-    public string ChapterLabel => $"第{EffectiveChapterNumber}章";
+    public string ChapterLabel => LocalizationService.Instance.Format("Common.ChapterNumberLabel", EffectiveChapterNumber);
 
     [JsonIgnore]
     public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? ChapterLabel : Title;
@@ -56,7 +57,7 @@ public sealed class CharacterProfile
     public List<string> ReferenceAssetIds { get; set; } = [];
 
     [JsonIgnore]
-    public string DisplayName => string.IsNullOrWhiteSpace(Name) ? "(無名の人物)" : Name;
+    public string DisplayName => string.IsNullOrWhiteSpace(Name) ? LocalizationService.Instance.Get("Common.UnnamedCharacter") : Name;
 }
 
 public sealed class CharacterRelationship
@@ -85,13 +86,13 @@ public sealed class LoreEntry
     [JsonIgnore]
     public string CategoryDisplayName => Category switch
     {
-        LoreCategory.Location => "地名・地理",
-        LoreCategory.Facility => "施設・建物",
-        LoreCategory.Organization => "組織・勢力",
-        LoreCategory.MagicOrSystem => "魔法・法則・技術",
-        LoreCategory.Item => "道具・遺物",
-        LoreCategory.CultureOrHistory => "歴史・文化・風習",
-        _ => "その他"
+        LoreCategory.Location => LocalizationService.Instance.Get("Enum.LoreCategory.Location"),
+        LoreCategory.Facility => LocalizationService.Instance.Get("Enum.LoreCategory.Facility"),
+        LoreCategory.Organization => LocalizationService.Instance.Get("Enum.LoreCategory.Organization"),
+        LoreCategory.MagicOrSystem => LocalizationService.Instance.Get("Enum.LoreCategory.MagicOrSystem"),
+        LoreCategory.Item => LocalizationService.Instance.Get("Enum.LoreCategory.Item"),
+        LoreCategory.CultureOrHistory => LocalizationService.Instance.Get("Enum.LoreCategory.CultureOrHistory"),
+        _ => LocalizationService.Instance.Get("Enum.LoreCategory.Other")
     };
 }
 
@@ -110,10 +111,10 @@ public sealed class ForeshadowingEntry
     [JsonIgnore]
     public string StatusDisplayName => Status switch
     {
-        ForeshadowingStatus.Unresolved => "未回収",
-        ForeshadowingStatus.Hinted => "進展中",
-        ForeshadowingStatus.Resolved => "回収済み",
-        _ => "未回収"
+        ForeshadowingStatus.Unresolved => LocalizationService.Instance.Get("Enum.Foreshadowing.Unresolved"),
+        ForeshadowingStatus.Hinted => LocalizationService.Instance.Get("Enum.Foreshadowing.Hinted"),
+        ForeshadowingStatus.Resolved => LocalizationService.Instance.Get("Enum.Foreshadowing.Resolved"),
+        _ => LocalizationService.Instance.Get("Enum.Foreshadowing.Unresolved")
     };
 }
 
@@ -137,7 +138,9 @@ public sealed class ConsultationMessage
     public bool IsAssistant => string.Equals(Role, "assistant", StringComparison.OrdinalIgnoreCase);
 
     [JsonIgnore]
-    public string RoleLabel => IsAssistant ? "🤖 AI相談パートナー" : "✍ あなた";
+    public string RoleLabel => IsAssistant
+        ? $"🤖 {LocalizationService.Instance.Get("Writing.Consult.RoleAi")}"
+        : $"✍ {LocalizationService.Instance.Get("Writing.Consult.RoleUser")}";
 }
 
 public sealed class StoryBible
@@ -169,7 +172,7 @@ public sealed class NovelProject
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
 
     [JsonIgnore]
-    public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? "(無題の作品)" : Title;
+    public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? LocalizationService.Instance.Get("Common.UntitledNovel") : Title;
 
     /// <summary>
     /// Creates an in-memory virtual NovelProject context for standalone (unassigned) episodes

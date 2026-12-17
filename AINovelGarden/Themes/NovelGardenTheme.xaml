@@ -94,8 +94,8 @@
         <Setter Property="ResizeBehavior" Value="PreviousAndNext" />
         <Setter Property="Cursor" Value="SizeWE" />
         <Setter Property="KeyboardIncrement" Value="12" />
-        <Setter Property="ToolTip" Value="左右にドラッグして幅を変更" />
-        <Setter Property="AutomationProperties.Name" Value="左右の領域の幅を変更" />
+        <Setter Property="ToolTip" Value="{infra:Loc Main.SplitterTooltip}" />
+        <Setter Property="AutomationProperties.Name" Value="{infra:Loc Main.SplitterTooltip}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="GridSplitter">

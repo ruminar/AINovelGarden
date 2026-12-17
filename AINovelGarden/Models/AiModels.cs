@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AINovelGarden.Services;
 
 namespace AINovelGarden.Models;
 
@@ -108,9 +109,9 @@ public sealed class ConsistencyIssue
     [JsonIgnore]
     public string SeverityDisplayName => Severity switch
     {
-        ConsistencySeverity.High => "重大な矛盾",
-        ConsistencySeverity.Medium => "要注意",
-        _ => "軽微な確認"
+        ConsistencySeverity.High => LocalizationService.Instance.Get("Enum.ConsistencySeverity.High"),
+        ConsistencySeverity.Medium => LocalizationService.Instance.Get("Enum.ConsistencySeverity.Medium"),
+        _ => LocalizationService.Instance.Get("Enum.ConsistencySeverity.Low")
     };
 }
 

@@ -30,7 +30,8 @@ Google AI Pro サブスクリプション枠を利用する **Antigravity CLI（
    - 本文と設定資料をもとに AI が挿絵内容と挿入位置（`{{ILLUSTRATION:id}}`）を提案します。
    - 作画指示を確認・修正し **「✅ 作画指示を承認する」** を押してから Nano Banana（既定: Antigravity CLI サブスクリプション枠）で生成します。
    - 作品ごと・登場人物ごとの参考画像・キャラクターシートを複数枚渡して生成でき、生成履歴（`v1`, `v2`, ...）の保持・切替・個別再生成・ローカル画像差し替えに対応します。
-4. **快適な読書・執筆カスタマイズ（再起動不要・自動保存）**
+4. **多言語対応（10言語・UIとAI執筆言語の同期） & 快適なカスタマイズ（再起動不要・自動保存）**
+   - **表示言語・AI執筆言語の切替（10言語対応）**：日本語（`ja`）、英語（`en`）、中国語・簡体字（`zh-CN`）、中国語・繁体字（`zh-TW`）、韓国語（`ko`）、ドイツ語（`de`）、フランス語（`fr`）、スペイン語（`es`）、ポルトガル語・ブラジル（`pt-BR`）、ロシア語（`ru`）に対応しています。既定は「システムに従う」（未対応OS言語は英語へフォールバック）で、設定画面から再起動せずに即座に切り替えられます。変更後はAIによる本文執筆・相談・設定抽出・矛盾チェック・あらすじ・伏線・挿絵作画指示・キャプションの生成言語も同期して切り替わりますが、既存の原稿や設定資料などのユーザデータは変更・翻訳されません。青空文庫形式・縦書き・ルビ・段落の字下げなど日本語固有の機能も全言語でそのまま利用できます。
    - **本文フォント切替**：明朝体／ゴシック体を本文編集画面と完成プレビューの両方へ即座に反映します。
    - **テーマ切替**：ライトモード／ダークモード／システム設定に従う、の 3 種を再起動なしで切り替えられます。
    - **フォントサイズ調整**：本文編集・完成プレビュー・AI相談画面などの長文領域で `Ctrl＋マウスホイール` による拡大・縮小（適切な上下限付き）に対応しています。
@@ -49,9 +50,30 @@ Google AI Pro サブスクリプション枠を利用する **Antigravity CLI（
 7. **署名検証・起動確認・自動復旧付きの自動アップデート**
    - `ruminar/AINovelGarden` 専用の署名鍵（RSA-PSS / SHA-256）でマニフェストと ZIP を検証し、読み取り専用 `--probe` 起動確認に失敗した場合は自動で旧バージョンへ復旧します。**`data/` 配下の小説原稿・設定資料・挿絵・参考画像・設定・認証情報は一切消失しません。**
 
+### 多言語対応と言語設定
+
+AINovelGarden は以下の **10言語** に対応しています（設定画面では各言語自身の表記で表示されます）。
+
+| 言語コード | 表示名 |
+| --- | --- |
+| `ja` | 日本語 |
+| `en` | English |
+| `zh-CN` | 简体中文 |
+| `zh-TW` | 繁體中文 |
+| `ko` | 한국어 |
+| `de` | Deutsch |
+| `fr` | Français |
+| `es` | Español |
+| `pt-BR` | Português (Brasil) |
+| `ru` | Русский |
+
+- **既定動作**：初回起動時は OS の表示言語に従います（未対応言語の場合は英語 `en` にフォールバックします）。
+- **変更手順**：アプリ上部の **「設定」** → **「0. 言語・表示・エディタ設定」** → **「表示言語・AI執筆言語」** から「システムに従う」または任意の言語を選択します。確認ダイアログで承認すると、アプリを再起動せずに即座に反映され `data/config/settings.json` へ保存されます。
+- **AI執筆との同期と安全性**：言語変更後、AI が新たに生成する小説本文・執筆相談・新設定候補・矛盾チェック・あらすじ・挿絵作画指示・キャプションなども選択言語で生成されます。既存の原稿・登場人物・世界観・プロット・参考画像などのユーザデータは一切変更・翻訳されず、AI の生成処理中は誤変更を防ぐため言語切替が無効化されます。
+
 ### クイックスタート
 
-1. [GitHub Releases](https://github.com/ruminar/AINovelGarden/releases) から最新の `AINovelGarden-0.1.1-win-x64.zip` をダウンロードし、任意のフォルダへ展開します（インストーラー不要）。
+1. [GitHub Releases](https://github.com/ruminar/AINovelGarden/releases) から最新の `AINovelGarden-<version>-win-x64.zip` をダウンロードし、任意のフォルダへ展開します（インストーラー不要）。
 2. トップフォルダ直下の **`AINovelGarden.exe`** を実行します（`app/versions/<version>/AINovelGarden.exe` は直接起動しないでください）。
 3. Antigravity CLI（`agy`）を未導入の場合は以下でセットアップします。
    ```powershell
@@ -138,6 +160,7 @@ It uses **Antigravity CLI (`agy`)** by default on your Google AI Pro subscriptio
 - **3-Level Explorer Tree & Co-Writing**: Manage Novels → Chapters / Uncategorized → Stories plus Standalone Stories in a fast, persistent tree view with drag-and-drop reordering (independent of numbers), novel visibility filtering, renumbering & restore-by-number, and last-worked story restoration. Draft natural literary Japanese prose from outlines, continue writing, revise excerpts or full stories, and brainstorm in the AI Consultation chat (`Ctrl+Enter` to send, `Enter` for newline, Japanese IME-safe, duplicate-send guarded).
 - **Story Bible & Consistency Checking**: Manage world settings, writing style, characters (appearance, personality, speech style, abilities, linked character sheets), relationships, lore entries, episode summaries, timeline events, and foreshadowing—with AI candidate extraction and Bible-vs-manuscript consistency checks.
 - **Approval-Gated Nano Banana Illustrations**: AI illustration & placement suggestions, explicit approval gate, multi-reference image support per novel/character, version history (`v1`, `v2`, ...), local replacement, and integrated WebView2 preview.
+- **Multi-Language UI & Synchronized AI Writing (10 Languages)**: Supports Japanese (`ja`), English (`en`), Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), Korean (`ko`), German (`de`), French (`fr`), Spanish (`es`), Brazilian Portuguese (`pt-BR`), and Russian (`ru`). Defaults to your OS display language (falling back to English for unsupported locales) and switches live without restarting under **Settings → 0. Language, Display & Editor Settings → Display & AI Writing Language**. Future AI prose, consultations, setting extractions, consistency checks, and illustration prompts follow the selected language while existing user manuscripts and Story Bible data are never altered or translated; Japanese features (Aozora Bunko, vertical writing, ruby, paragraph indentation) remain available in all languages.
 - **Customizable Reading & Writing Experience**: Instant Light / Dark / System theme switching, Mincho / Gothic body font toggle, `Ctrl+MouseWheel` font zoom with safe bounds, independent horizontal/vertical paragraph indentation (non-destructive, no double-indentation, reflected in preview and exports), and saved resizable split panels.
 - **4 Standalone Export Formats**: UTF-8 Plain Text, Markdown + Images, Aozora Bunko + Images (ruby, emphasis dots, headings, page breaks, dimensioned illustrations, captions), and HTML + Images (horizontal/vertical reading toggle).
 - **Signed Auto-Updates**: RSA-PSS / SHA-256 verified GitHub Releases (`ruminar/AINovelGarden`) with read-only `--probe` validation and automatic rollback while preserving `data/`.

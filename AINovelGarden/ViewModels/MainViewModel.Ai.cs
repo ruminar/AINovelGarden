@@ -27,6 +27,7 @@ public sealed partial class MainViewModel
             if (SetProperty(ref _isSendingConsultation, value))
             {
                 OnPropertyChanged(nameof(CanSendConsultation));
+                OnPropertyChanged(nameof(CanChangeUiLanguage));
                 RelayCommand.RaiseCanExecuteChanged();
             }
         }
@@ -76,21 +77,25 @@ public sealed partial class MainViewModel
         if (SelectedEpisode is null) return;
         if (string.IsNullOrWhiteSpace(EpisodeOutlineMemo))
         {
-            MessageBox.Show("まずは「今回の展開メモ・箇条書き指示」に書きたい場面や流れを入力してください。", "AI小説執筆", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                LocalizationService.Instance.Get("Dialog.DraftNeedOutline.Body"),
+                LocalizationService.Instance.Get("Dialog.DraftNeedOutline.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 
         if (!string.IsNullOrWhiteSpace(EpisodeBodyText))
         {
             var confirm = MessageBox.Show(
-                "現在の本文を上書きして新しく執筆しますか？\n（今の本文の続きを書きたい場合は「➕ 続きを執筆」をお使いください）",
-                "本文の上書き確認",
+                LocalizationService.Instance.Get("Dialog.ConfirmOverwrite.Body"),
+                LocalizationService.Instance.Get("Dialog.ConfirmOverwrite.Title"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) return;
         }
 
-        await RunBusyAsync("Antigravity CLI (AI) が設定資料とこれまでの流れを踏まえて小説本文を執筆しています...", async ct =>
+        await RunBusyAsync(LocalizationService.Instance.Get("Status.AiDraftBusy"), async ct =>
         {
             var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             var chapter = effectiveNovel.Chapters.FirstOrDefault(c => c.Id == SelectedEpisode.ChapterId);
@@ -134,9 +139,9 @@ public sealed partial class MainViewModel
             }
 
             var candNote = res.NewSettingCandidates.Count > 0
-                ? $"（新設定候補 {res.NewSettingCandidates.Count} 件を抽出しました）"
+                ? LocalizationService.Instance.Format("Status.AiDraftCandidatesNote", res.NewSettingCandidates.Count)
                 : string.Empty;
-            StatusMessage = $"AIが小説本文を執筆しました（{CurrentWordCountText}）{candNote}";
+            StatusMessage = LocalizationService.Instance.Format("Status.AiDraftDone", CurrentWordCountText, candNote);
         });
     }
 
@@ -145,11 +150,15 @@ public sealed partial class MainViewModel
         if (SelectedEpisode is null) return;
         if (string.IsNullOrWhiteSpace(EpisodeBodyText))
         {
-            MessageBox.Show("本文がまだ空です。「✨ メモから本文を執筆」を使うか、書き出しを入力してからお試しください。", "続きの執筆", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                LocalizationService.Instance.Get("Dialog.ContinueNeedBody.Body"),
+                LocalizationService.Instance.Get("Dialog.ContinueNeedBody.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 
-        await RunBusyAsync("現在の本文の続きをAIが執筆しています...", async ct =>
+        await RunBusyAsync(LocalizationService.Instance.Get("Status.AiContinueBusy"), async ct =>
         {
             var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             var chapter = effectiveNovel.Chapters.FirstOrDefault(c => c.Id == SelectedEpisode.ChapterId);
@@ -171,7 +180,7 @@ public sealed partial class MainViewModel
             ContinuationGuidance = string.Empty;
             SaveCurrentEpisode(showStatus: false);
 
-            StatusMessage = $"続きを追記しました（現在 {CurrentWordCountText}）。{res.Notes}";
+            StatusMessage = LocalizationService.Instance.Format("Status.AiContinueDone", CurrentWordCountText, res.Notes);
         });
     }
 
@@ -180,7 +189,11 @@ public sealed partial class MainViewModel
         if (SelectedEpisode is null || !HasEditorSelection) return;
         if (string.IsNullOrWhiteSpace(RevisionInstruction))
         {
-            MessageBox.Show("修正指示を入力してください（例: 緊張感を高める / キャラの口調を丁寧にする）。", "部分修正", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                LocalizationService.Instance.Get("Dialog.ReviseNeedInstruction.Body"),
+                LocalizationService.Instance.Get("Dialog.ReviseNeedInstruction.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 
@@ -188,7 +201,7 @@ public sealed partial class MainViewModel
         var selStart = EditorSelectionStart;
         var selLen = EditorSelectionLength;
 
-        await RunBusyAsync("選択箇所をAIがリライトしています...", async ct =>
+        await RunBusyAsync(LocalizationService.Instance.Get("Status.AiReviseSelectedBusy"), async ct =>
         {
             var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             var req = new EpisodeRevisionRequest
@@ -221,7 +234,7 @@ public sealed partial class MainViewModel
             }
 
             SaveCurrentEpisode(showStatus: false);
-            StatusMessage = $"選択箇所を部分修正しました: {res.ChangeNotes}";
+            StatusMessage = LocalizationService.Instance.Format("Status.AiReviseSelectedDone", res.ChangeNotes);
         });
     }
 
@@ -230,16 +243,24 @@ public sealed partial class MainViewModel
         if (SelectedEpisode is null) return;
         if (string.IsNullOrWhiteSpace(EpisodeBodyText))
         {
-            MessageBox.Show("修正対象の本文が空です。", "全体修正", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                LocalizationService.Instance.Get("Dialog.ReviseEmptyBody.Body"),
+                LocalizationService.Instance.Get("Dialog.ReviseNeedInstruction.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
         if (string.IsNullOrWhiteSpace(RevisionInstruction))
         {
-            MessageBox.Show("修正指示を入力してください。", "全体修正", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                LocalizationService.Instance.Get("Dialog.ReviseNeedInstruction.Body"),
+                LocalizationService.Instance.Get("Dialog.ReviseNeedInstruction.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 
-        await RunBusyAsync("話の本文全体をAIが推敲・修正しています...", async ct =>
+        await RunBusyAsync(LocalizationService.Instance.Get("Status.AiReviseWholeBusy"), async ct =>
         {
             var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             var req = new EpisodeRevisionRequest
@@ -256,7 +277,7 @@ public sealed partial class MainViewModel
                 EpisodeTitle = res.Title;
             EpisodeBodyText = res.RevisedText;
             SaveCurrentEpisode(showStatus: false);
-            StatusMessage = $"本文全体を修正しました: {res.ChangeNotes}";
+            StatusMessage = LocalizationService.Instance.Format("Status.AiReviseWholeDone", res.ChangeNotes);
         });
     }
 
@@ -287,7 +308,7 @@ public sealed partial class MainViewModel
         IsSendingConsultation = true;
         try
         {
-            await RunBusyAsync("AI創作パートナーと考えています...", async ct =>
+            await RunBusyAsync(LocalizationService.Instance.Get("Status.AiConsultBusy"), async ct =>
             {
                 var isStandalone = SelectedNovel is null || SelectedEpisode?.Model.IsStandalone == true;
                 var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode?.Model);
@@ -339,7 +360,7 @@ public sealed partial class MainViewModel
                 {
                     SaveCurrentNovel(showStatus: false);
                 }
-                StatusMessage = "AI創作パートナーから返答が届きました。";
+                StatusMessage = LocalizationService.Instance.Get("Status.AiConsultDone");
             });
         }
         finally
@@ -356,13 +377,17 @@ public sealed partial class MainViewModel
             : $"{EpisodeOutlineMemo.TrimEnd()}\n\n{LastSuggestedOutlineSnippet}";
         ActiveEditorSideTab = "AiWrite";
         SaveCurrentEpisode(showStatus: false);
-        StatusMessage = "AIの提案を展開メモへ追記しました。";
+        StatusMessage = LocalizationService.Instance.Get("Status.AiConsultSnippetAppended");
     }
 
     private void ClearConsultationHistory()
     {
         if (SelectedNovel is null && !IsSelectedEpisodeStandalone) return;
-        var confirm = MessageBox.Show("AI相談履歴をクリアしますか？", "相談履歴のクリア", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        var confirm = MessageBox.Show(
+            LocalizationService.Instance.Get("Dialog.ClearConsult.Body"),
+            LocalizationService.Instance.Get("Dialog.ClearConsult.Title"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 
         if (SelectedNovel is not null)
@@ -376,7 +401,7 @@ public sealed partial class MainViewModel
         }
         ConsultationMessages.Clear();
         LastSuggestedOutlineSnippet = string.Empty;
-        StatusMessage = "AI相談履歴をクリアしました。";
+        StatusMessage = LocalizationService.Instance.Get("Status.AiConsultCleared");
     }
 
     private async Task AnalyzeAndExtractSettingsAsync()
@@ -384,11 +409,15 @@ public sealed partial class MainViewModel
         if (SelectedEpisode is null) return;
         if (string.IsNullOrWhiteSpace(EpisodeBodyText))
         {
-            MessageBox.Show("先に本文を入力または執筆してください。", "あらすじ・設定抽出", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                LocalizationService.Instance.Get("Dialog.AnalyzeNeedBody.Body"),
+                LocalizationService.Instance.Get("Dialog.AnalyzeNeedBody.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 
-        await RunBusyAsync("本文からあらすじ・重要な出来事・新設定候補を抽出しています...", async ct =>
+        await RunBusyAsync(LocalizationService.Instance.Get("Status.AiAnalyzeBusy"), async ct =>
         {
             var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             var res = await AiService.AnalyzeEpisodeAndExtractSettingsAsync(effectiveNovel, SelectedEpisode.Model, Settings, ct);
@@ -420,8 +449,8 @@ public sealed partial class MainViewModel
             if (IsBibleActive) RefreshPendingCandidates();
 
             StatusMessage = SelectedEpisode.Model.IsStandalone
-                ? $"あらすじ・出来事を更新し、新設定候補を {added} 件抽出しました（作品へ所属させると設定資料へ反映できます）。"
-                : $"あらすじ・出来事を更新し、新設定候補を {added} 件抽出しました（「設定資料 → AI新設定候補」で確認できます）。";
+                ? LocalizationService.Instance.Format("Status.AiAnalyzeDoneStandalone", added)
+                : LocalizationService.Instance.Format("Status.AiAnalyzeDoneNovel", added);
         });
     }
 
@@ -448,11 +477,15 @@ public sealed partial class MainViewModel
 
         if (targets.Count == 0)
         {
-            MessageBox.Show("チェック対象の本文がありません。", "矛盾チェック", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                LocalizationService.Instance.Get("Dialog.ConsistencyNoBody.Body"),
+                LocalizationService.Instance.Get("Dialog.ConsistencyNoBody.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 
-        await RunBusyAsync($"最新の設定資料と本文（{targets.Count}話分）の矛盾を確認しています...", async ct =>
+        await RunBusyAsync(LocalizationService.Instance.Format("Status.AiConsistencyBusy", targets.Count), async ct =>
         {
             var res = await AiService.CheckConsistencyAsync(SelectedNovel.Model, targets, Settings, ct);
             ConsistencySummary = res.Summary;
@@ -465,8 +498,8 @@ public sealed partial class MainViewModel
             ActiveTab = "Bible";
             ActiveBibleTab = "Consistency";
             StatusMessage = res.Issues.Count == 0
-                ? "設定資料と本文の間に大きな矛盾は見つかりませんでした。"
-                : $"設定との確認ポイントを {res.Issues.Count} 件検出しました。";
+                ? LocalizationService.Instance.Get("Status.AiConsistencyNone")
+                : LocalizationService.Instance.Format("Status.AiConsistencyFound", res.Issues.Count);
         });
     }
 
@@ -478,11 +511,12 @@ public sealed partial class MainViewModel
             SelectedEpisode = ep;
         }
 
-        RevisionInstruction = $"【設定矛盾の修正】{issue.Description}\n修正方針: {issue.Suggestion}" +
-                              (string.IsNullOrWhiteSpace(issue.Excerpt) ? string.Empty : $"\n該当箇所: 「{issue.Excerpt}」");
+        var loc = LocalizationService.Instance;
+        RevisionInstruction = loc.Format("Status.AiConsistencyRevisionTemplate", issue.Description, issue.Suggestion) +
+                              (string.IsNullOrWhiteSpace(issue.Excerpt) ? string.Empty : loc.Format("Status.AiConsistencyExcerptLine", issue.Excerpt));
         ActiveTab = "Writing";
         ActiveEditorSideTab = "AiWrite";
-        StatusMessage = $"{issue.EpisodeLabel} を開き、矛盾修正の指示をセットしました。";
+        StatusMessage = loc.Format("Status.AiConsistencyJumped", issue.EpisodeLabel);
     }
 
     // --- Illustrations workflow ---
@@ -492,11 +526,15 @@ public sealed partial class MainViewModel
         if (SelectedEpisode is null) return;
         if (string.IsNullOrWhiteSpace(EpisodeBodyText))
         {
-            MessageBox.Show("挿絵を提案するには、先に本文を入力または執筆してください。", "挿絵提案", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                LocalizationService.Instance.Get("Dialog.ProposeNeedBody.Body"),
+                LocalizationService.Instance.Get("Dialog.ProposeNeedBody.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 
-        await RunBusyAsync("本文と設定資料からAIが挿絵案と挿入位置を提案しています...", async ct =>
+        await RunBusyAsync(LocalizationService.Instance.Get("Status.IllProposeBusy"), async ct =>
         {
             var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             var scopedAssets = GetRelevantReferenceAssetsForCurrentNovel();
@@ -513,7 +551,7 @@ public sealed partial class MainViewModel
                 var slot = new IllustrationSlot
                 {
                     Order = nextOrder++,
-                    Title = string.IsNullOrWhiteSpace(item.Title) ? $"挿絵 {nextOrder}" : item.Title.Trim(),
+                    Title = string.IsNullOrWhiteSpace(item.Title) ? LocalizationService.Instance.Format("Default.IllustrationTitle", nextOrder) : item.Title.Trim(),
                     PlacementDescription = item.PlacementDescription,
                     Purpose = item.Purpose,
                     Prompt = item.Prompt,
@@ -554,18 +592,19 @@ public sealed partial class MainViewModel
             SelectedIllustration = CurrentIllustrations.FirstOrDefault();
             SaveCurrentEpisode(showStatus: false);
             ActiveTab = "Illustrations";
-            StatusMessage = $"AIが {proposalRes.Proposals.Count} 点の挿絵案を提案しました。作画指示を確認・承認して生成してください。";
+            StatusMessage = LocalizationService.Instance.Format("Status.IllProposeDone", proposalRes.Proposals.Count);
         });
     }
 
     private void AddManualIllustrationSlot()
     {
         if (SelectedEpisode is null) return;
+        var loc = LocalizationService.Instance;
         var slot = new IllustrationSlot
         {
             Order = SelectedEpisode.Model.Illustrations.Count,
-            Title = $"挿絵 {SelectedEpisode.Model.Illustrations.Count + 1}",
-            PlacementDescription = "任意の場面",
+            Title = loc.Format("Default.IllustrationTitle", SelectedEpisode.Model.Illustrations.Count + 1),
+            PlacementDescription = loc.Get("Default.IllustrationPlacement"),
             AspectRatio = "16:9",
             Status = IllustrationStatus.Proposed
         };
@@ -579,7 +618,7 @@ public sealed partial class MainViewModel
         CurrentIllustrations.Add(vm);
         SelectedIllustration = vm;
         SaveCurrentEpisode(showStatus: false);
-        StatusMessage = $"手動の挿絵枠「{slot.Title}」を追加しました。";
+        StatusMessage = loc.Format("Status.IllManualAdded", slot.Title);
     }
 
     private void DeleteSelectedIllustration()
@@ -591,7 +630,7 @@ public sealed partial class MainViewModel
         EpisodeBodyText = NovelExportService.RemoveMarkerFromBody(EpisodeBodyText, target.Id);
         SelectedIllustration = CurrentIllustrations.FirstOrDefault();
         SaveCurrentEpisode(showStatus: false);
-        StatusMessage = $"挿絵枠「{target.Title}」を削除しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.IllDeleted", target.Title);
     }
 
     private void InsertSelectedIllustrationMarker()
@@ -603,29 +642,30 @@ public sealed partial class MainViewModel
             null,
             SelectedIllustration.IsCoverOrFrontispiece);
         SaveCurrentEpisode(showStatus: false);
-        StatusMessage = $"マーカー {SelectedIllustration.MarkerToken} を本文へ挿入しました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.IllMarkerInserted", SelectedIllustration.MarkerToken);
     }
 
     private void ToggleApproveSelectedIllustration()
     {
         if (SelectedIllustration is null) return;
+        var loc = LocalizationService.Instance;
         if (SelectedIllustration.IsApproved)
         {
             SelectedIllustration.Model.Status = IllustrationStatus.Proposed;
             SelectedIllustration.Model.ApprovedAt = null;
-            StatusMessage = $"「{SelectedIllustration.Title}」の承認を解除しました。";
+            StatusMessage = loc.Format("Status.IllUnapproved", SelectedIllustration.Title);
         }
         else
         {
             if (string.IsNullOrWhiteSpace(SelectedIllustration.Prompt))
             {
-                MessageBox.Show("承認する前に作画指示プロンプトを入力してください。", "承認確認", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(loc.Get("Dialog.ApproveNeedPrompt.Body"), loc.Get("Dialog.ApproveNeedPrompt.Title"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             SelectedIllustration.Model.Status = IllustrationStatus.Approved;
             SelectedIllustration.Model.ApprovedAt = DateTimeOffset.Now;
             SelectedIllustration.Model.LastError = null;
-            StatusMessage = $"「{SelectedIllustration.Title}」の作画指示を承認しました。Nano Banana で生成できます。";
+            StatusMessage = loc.Format("Status.IllApproved", SelectedIllustration.Title);
         }
         SelectedIllustration.RefreshVersions();
         SaveCurrentEpisode(showStatus: false);
@@ -636,7 +676,7 @@ public sealed partial class MainViewModel
     {
         if (SelectedEpisode is null || SelectedIllustration is null) return;
         SaveCurrentEpisode(showStatus: false);
-        await RunBusyAsync($"Nano Banana で「{SelectedIllustration.Title}」を生成しています...", async ct =>
+        await RunBusyAsync(LocalizationService.Instance.Format("Status.IllGeneratingOne", SelectedIllustration.Title), async ct =>
         {
             await GenerateSlotCoreAsync(SelectedIllustration, ct);
         });
@@ -645,27 +685,28 @@ public sealed partial class MainViewModel
     private async Task GenerateAllApprovedIllustrationsAsync()
     {
         if (SelectedEpisode is null) return;
+        var loc = LocalizationService.Instance;
         var targets = CurrentIllustrations.Where(s => s.IsApproved).ToList();
         if (targets.Count == 0)
         {
-            MessageBox.Show("承認済みの挿絵枠がありません。先に作画指示を確認して「✅ 作画指示を承認する」を押してください。", "一括生成", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(loc.Get("Dialog.GenerateAllNone.Body"), loc.Get("Dialog.GenerateAllNone.Title"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         SaveCurrentEpisode(showStatus: false);
-        await RunBusyAsync($"承認済みの挿絵 {targets.Count} 点を Nano Banana で順次生成しています...", async ct =>
+        await RunBusyAsync(loc.Format("Status.IllGeneratingBatch", targets.Count), async ct =>
         {
             var successCount = 0;
             for (var i = 0; i < targets.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                BusyMessage = $"挿絵を生成中 ({i + 1}/{targets.Count}): {targets[i].Title}";
+                BusyMessage = loc.Format("Status.IllGeneratingProgress", i + 1, targets.Count, targets[i].Title);
                 if (await GenerateSlotCoreAsync(targets[i], ct))
                 {
                     successCount++;
                 }
             }
-            StatusMessage = $"一括生成完了: {successCount} / {targets.Count} 点の挿絵を生成しました。";
+            StatusMessage = loc.Format("Status.IllBatchDone", successCount, targets.Count);
         });
     }
 
@@ -716,16 +757,16 @@ public sealed partial class MainViewModel
             slotVm.Model.LastError = null;
             slotVm.RefreshVersions();
             SaveCurrentEpisode(showStatus: false);
-            StatusMessage = result.Message ?? $"「{slotVm.Title}」を生成しました。";
+            StatusMessage = result.Message ?? LocalizationService.Instance.Format("Status.IllGenerated", slotVm.Title);
             return true;
         }
         else
         {
             slotVm.Model.Status = IllustrationStatus.Error;
-            slotVm.Model.LastError = result.ErrorDetail ?? "挿絵生成に失敗しました。";
+            slotVm.Model.LastError = result.ErrorDetail ?? LocalizationService.Instance.Get("Status.IllGenerateFailed");
             slotVm.RefreshVersions();
             SaveCurrentEpisode(showStatus: false);
-            StatusMessage = $"挿絵生成エラー ({slotVm.Title}): {slotVm.Model.LastError}";
+            StatusMessage = LocalizationService.Instance.Format("Status.IllGenerateError", slotVm.Title, slotVm.Model.LastError);
             return false;
         }
     }
@@ -733,10 +774,11 @@ public sealed partial class MainViewModel
     private void ReplaceSelectedIllustrationImage()
     {
         if (SelectedEpisode is null || SelectedIllustration is null) return;
+        var loc = LocalizationService.Instance;
         var dlg = new OpenFileDialog
         {
-            Title = "差し替える画像ファイルを選択",
-            Filter = "画像ファイル|*.png;*.jpg;*.jpeg;*.webp|すべてのファイル|*.*"
+            Title = loc.Get("Dialog.SelectReplaceImageTitle"),
+            Filter = loc.Get("Common.ImageFileFilter")
         };
         if (dlg.ShowDialog() != true) return;
 
@@ -744,7 +786,7 @@ public sealed partial class MainViewModel
         Repository.ImportLocalImageForSlot(ownerNovel, SelectedEpisode.Model, SelectedIllustration.Model, dlg.FileName);
         SelectedIllustration.RefreshVersions();
         SaveCurrentEpisode(showStatus: false);
-        StatusMessage = $"「{SelectedIllustration.Title}」の画像を差し替えました。";
+        StatusMessage = loc.Format("Status.IllReplaced", SelectedIllustration.Title);
     }
 
     private void SelectIllustrationVersion(IllustrationVersionViewModel versionVm)
@@ -754,7 +796,7 @@ public sealed partial class MainViewModel
         SelectedIllustration.Model.Status = IllustrationStatus.Generated;
         SelectedIllustration.RefreshVersions();
         SaveCurrentEpisode(showStatus: false);
-        StatusMessage = $"「{SelectedIllustration.Title}」の表示バージョンを v{versionVm.VersionNumber} に切り替えました。";
+        StatusMessage = LocalizationService.Instance.Format("Status.IllVersionSwitched", SelectedIllustration.Title, versionVm.VersionNumber);
     }
 
     private void CopyIllustrationImage(IllustrationSlotViewModel? slotVm)
@@ -771,11 +813,11 @@ public sealed partial class MainViewModel
             bmp.EndInit();
             bmp.Freeze();
             Clipboard.SetImage(bmp);
-            StatusMessage = $"挿絵「{slotVm.Title}」をクリップボードへコピーしました。";
+            StatusMessage = LocalizationService.Instance.Format("Status.IllCopied", slotVm.Title);
         }
         catch (Exception ex)
         {
-            StatusMessage = $"クリップボードへのコピーに失敗しました: {ex.Message}";
+            StatusMessage = LocalizationService.Instance.Format("Status.IllCopyFailed", ex.Message);
         }
     }
 

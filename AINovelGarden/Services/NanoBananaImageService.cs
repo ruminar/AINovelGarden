@@ -68,7 +68,7 @@ public sealed class NanoBananaImageService : INanoBananaImageService
             return new IllustrationGenerationResult
             {
                 Success = false,
-                ErrorDetail = "作画指示がまだ承認されていません。内容を確認・修正のうえ「承認する」を押してから生成してください。"
+                ErrorDetail = LocalizationService.Instance.Get("Service.ImageNotApproved")
             };
         }
 
@@ -77,7 +77,7 @@ public sealed class NanoBananaImageService : INanoBananaImageService
             return new IllustrationGenerationResult
             {
                 Success = false,
-                ErrorDetail = "作画指示プロンプトが空です。作画指示を入力してください。"
+                ErrorDetail = LocalizationService.Instance.Get("Service.ImagePromptEmpty")
             };
         }
 
@@ -163,7 +163,7 @@ public sealed class NanoBananaImageService : INanoBananaImageService
                 return new IllustrationGenerationResult
                 {
                     Success = false,
-                    ErrorDetail = $"カスタム画像生成コマンドから画像ファイルが出力されませんでした (終了コード {customRes.ExitCode})。\n{customRes.RawStdErr}\n{customRes.RawStdOut}".Trim()
+                    ErrorDetail = LocalizationService.Instance.Format("Service.ImageCustomCmdFailed", customRes.ExitCode, $"{customRes.RawStdErr}\n{customRes.RawStdOut}".Trim())
                 };
             }
 
@@ -189,7 +189,7 @@ public sealed class NanoBananaImageService : INanoBananaImageService
                 {
                     Success = false,
                     ErrorDetail = cliRes.ErrorMessage
-                                  ?? "Antigravity CLI（Nano Banana）での挿絵生成に失敗しました。無断で従量課金APIへは切り替えません。"
+                                  ?? LocalizationService.Instance.Format("Service.ImageCliFailed", LocalizationService.Instance.Get("Service.CliNoResponse"))
                 };
             }
 
@@ -211,11 +211,7 @@ public sealed class NanoBananaImageService : INanoBananaImageService
             return new IllustrationGenerationResult
             {
                 Success = false,
-                ErrorDetail =
-                    $"Antigravity CLI 経由で画像ファイルの生成を確認できませんでした（従量課金APIへの自動切替は行いません）。\n" +
-                    $"・`agy usage` でサブスクリプション枠の残量を確認してください。\n" +
-                    $"・設定画面の「Antigravity CLI 接続・ログイン・クォータ診断」でサインイン状態を確認してください。\n" +
-                    $"CLI応答: {Truncate(cliRes.ResponseText + " " + cliRes.RawStdErr, 350)}"
+                ErrorDetail = $"{LocalizationService.Instance.Get("Service.ImageCliNoFile")}\n{Truncate(cliRes.ResponseText + " " + cliRes.RawStdErr, 350)}".Trim()
             };
         }
         finally
@@ -240,28 +236,26 @@ public sealed class NanoBananaImageService : INanoBananaImageService
         IReadOnlyList<(string RelativeRefPath, string AbsoluteRefPath, ResolvedReferenceAsset Ref)> stagedRefs,
         string expectedOutputFile)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("あなたの内蔵 Nano Banana 画像生成機能（`image-generator` サブエージェントまたは `generate_image` ツール）だけを使用して、小説用の挿絵を1枚生成してください。");
-        sb.AppendLine("外部の従量課金APIキーや外部HTTP APIは絶対に使用しないでください。");
-        sb.AppendLine($"生成が完了したら、その最終画像ファイルを必ず `{expectedOutputFile}` に保存（またはコピー）してください。");
-        sb.AppendLine($"希望アスペクト比: {NormalizeAspectRatio(request.Slot.AspectRatio)}");
-
+        var loc = LocalizationService.Instance;
+        var refsSection = string.Empty;
         if (stagedRefs.Count > 0)
         {
-            sb.AppendLine();
-            sb.AppendLine("## 参考画像ファイル（すべて確認し、複数枚の特徴・キャラクター外見・画風を一貫して反映すること）");
+            var sb = new StringBuilder();
             foreach (var (relPath, absPath, r) in stagedRefs)
             {
-                sb.AppendLine($"- `{absPath}` (作業フォルダ内 `{relPath}`): {r.Asset.Name}（{r.Asset.CategoryDisplayName}） / 特徴ヒント: {r.Asset.PromptHint} {r.Asset.Description}".Trim());
+                var hint = $"{r.Asset.PromptHint} {r.Asset.Description}".Trim();
+                sb.AppendLine(loc.FormatPrompt("Image.AgentRefLine", absPath, relPath, r.Asset.Name, r.Asset.CategoryDisplayName, hint));
             }
+            refsSection = loc.FormatPrompt("Image.AgentRefsSection", sb.ToString().TrimEnd());
         }
 
-        sb.AppendLine();
-        sb.AppendLine("## 作画指示（承認済み）");
-        sb.AppendLine(composedPrompt);
-        sb.AppendLine();
-        sb.AppendLine($"最後に、保存した画像ファイルの絶対パスを JSON `{{ \"saved_path\": \"{expectedOutputFile.Replace("\\", "\\\\")}\", \"notes\": \"完了メモ\" }}` で返してください。");
-        return sb.ToString();
+        return loc.FormatPrompt(
+            "Image.AgentWrapper",
+            expectedOutputFile,
+            NormalizeAspectRatio(request.Slot.AspectRatio),
+            refsSection,
+            composedPrompt,
+            expectedOutputFile.Replace("\\", "\\\\"));
     }
 
     public static string? TryExtractReportedImagePath(string? jsonOrText)
@@ -312,7 +306,7 @@ public sealed class NanoBananaImageService : INanoBananaImageService
             return new IllustrationGenerationResult
             {
                 Success = false,
-                ErrorDetail = "Nano Banana / Gemini API キーが未設定です。設定画面で暗号化保存するか、「Antigravity CLI 内蔵 Nano Banana（サブスクリプション枠）」をご利用ください。"
+                ErrorDetail = LocalizationService.Instance.Get("Service.ImageApiNoKey")
             };
         }
 
@@ -331,7 +325,7 @@ public sealed class NanoBananaImageService : INanoBananaImageService
 
             var bytes = await File.ReadAllBytesAsync(r.AbsoluteImagePath, ct);
             var mime = GetMimeType(r.AbsoluteImagePath);
-            refLabels.Add(($"添付画像{i + 1}", r.Asset));
+            refLabels.Add((LocalizationService.Instance.FormatPrompt("Image.AttachmentLabel", i + 1), r.Asset));
             parts.Add(new
             {
                 inlineData = new
@@ -380,7 +374,7 @@ public sealed class NanoBananaImageService : INanoBananaImageService
             return new IllustrationGenerationResult
             {
                 Success = false,
-                ErrorDetail = $"Nano Banana API エラー ({(int)resp.StatusCode}): {Truncate(body, 400)}"
+                ErrorDetail = LocalizationService.Instance.Format("Service.ImageApiHttpError", (int)resp.StatusCode, Truncate(body, 400))
             };
         }
 
@@ -417,7 +411,7 @@ public sealed class NanoBananaImageService : INanoBananaImageService
         return new IllustrationGenerationResult
         {
             Success = false,
-            ErrorDetail = "Nano Banana API の応答に画像データが含まれていませんでした。プロンプトを見直して再試行してください。"
+            ErrorDetail = LocalizationService.Instance.Get("Service.ImageApiNoImage")
         };
     }
 
@@ -430,16 +424,21 @@ public sealed class NanoBananaImageService : INanoBananaImageService
         var (width, height) = GetDimensionsForAspectRatio(request.Slot.AspectRatio);
         byte[] pngBytes;
 
-        if (Application.Current?.Dispatcher is not null && !Application.Current.Dispatcher.CheckAccess())
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            dispatcher.Thread.IsAlive &&
+            !dispatcher.CheckAccess())
         {
-            pngBytes = Application.Current.Dispatcher.Invoke(() => RenderPlaceholderPng(request, width, height));
+            pngBytes = dispatcher.Invoke(() => RenderPlaceholderPng(request, width, height));
         }
         else
         {
             pngBytes = RenderPlaceholderPng(request, width, height);
         }
 
-        var result = SaveGeneratedBytesToEpisode(request, pngBytes, ".png", "オフライン確認用プレースホルダー");
+        var result = SaveGeneratedBytesToEpisode(request, pngBytes, ".png", LocalizationService.Instance.Get("Service.ImagePlaceholderSource"));
         return Task.FromResult(result);
     }
 
@@ -461,7 +460,7 @@ public sealed class NanoBananaImageService : INanoBananaImageService
             var typefaceReg = new Typeface(new FontFamily("Yu Gothic UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
             var badgeText = new FormattedText(
-                $"📖 AINovelGarden 挿絵プレビュー確認画像 ({request.Slot.AspectRatio})",
+                $"📖 {LocalizationService.Instance.Format("Service.ImagePlaceholderHeader", request.Slot.AspectRatio)}",
                 CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,
                 typefaceBold,
@@ -485,7 +484,7 @@ public sealed class NanoBananaImageService : INanoBananaImageService
             dc.DrawText(titleText, new Point(64, 114));
 
             var promptText = new FormattedText(
-                $"作画指示:\n{request.Slot.Prompt}",
+                LocalizationService.Instance.Format("Service.ImagePlaceholderPrompt", request.Slot.Prompt),
                 CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,
                 typefaceReg,
@@ -499,8 +498,8 @@ public sealed class NanoBananaImageService : INanoBananaImageService
             dc.DrawText(promptText, new Point(64, 195));
 
             var refsSummary = request.ReferenceAssets.Count == 0
-                ? "参考画像: なし"
-                : "参考画像: " + string.Join(" / ", request.ReferenceAssets.Select(r => r.Asset.Name));
+                ? LocalizationService.Instance.Get("Service.ImagePlaceholderRefsNone")
+                : LocalizationService.Instance.Format("Service.ImagePlaceholderRefs", string.Join(" / ", request.ReferenceAssets.Select(r => r.Asset.Name)));
 
             var footerText = new FormattedText(
                 refsSummary,
@@ -560,7 +559,7 @@ public sealed class NanoBananaImageService : INanoBananaImageService
             RelativeImagePath = relPath,
             AbsoluteImagePath = fullPath,
             SourceLabel = sourceLabel,
-            Message = $"挿絵を生成しました ({fileName})"
+            Message = LocalizationService.Instance.Format("Service.ImageGeneratedMsg", fileName)
         };
     }
 
@@ -568,30 +567,29 @@ public sealed class NanoBananaImageService : INanoBananaImageService
         IllustrationGenerationRequest request,
         IReadOnlyList<(string Label, ReferenceAsset Asset)> references)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("小説に挿入する高品質な物語挿絵を1枚生成してください。");
-        if (!string.IsNullOrWhiteSpace(request.ArtStyleHint))
-        {
-            sb.AppendLine($"画風ベース: {request.ArtStyleHint}");
-        }
-        sb.AppendLine($"希望アスペクト比: {NormalizeAspectRatio(request.Slot.AspectRatio)}");
+        var loc = LocalizationService.Instance;
+        var artStyleLine = !string.IsNullOrWhiteSpace(request.ArtStyleHint)
+            ? loc.FormatPrompt("Image.ArtStyleLine", request.ArtStyleHint)
+            : string.Empty;
 
+        var refsSection = string.Empty;
         if (references.Count > 0)
         {
-            sb.AppendLine();
-            sb.AppendLine("以下の参考画像（キャラクターシート・舞台・画風見本）の特徴・外見・色使いを忠実に維持してください:");
+            var sb = new StringBuilder();
             foreach (var (label, asset) in references)
             {
-                sb.AppendLine($"- [{label}] {asset.Name}（{asset.CategoryDisplayName}）: {asset.PromptHint} {asset.Description}".Trim());
+                var details = $"{asset.PromptHint} {asset.Description}".Trim();
+                sb.AppendLine(loc.FormatPrompt("Image.ReferenceLine", label, asset.Name, asset.CategoryDisplayName, details));
             }
+            refsSection = loc.FormatPrompt("Image.ReferencesSection", sb.ToString().TrimEnd());
         }
 
-        sb.AppendLine();
-        sb.AppendLine("作画指示:");
-        sb.AppendLine(request.Slot.Prompt.Trim());
-        sb.AppendLine();
-        sb.AppendLine("注意: 画像内に文字・セリフ・透かしを入れないでください。");
-        return sb.ToString();
+        return loc.FormatPrompt(
+            "Image.NanoBananaPrompt",
+            artStyleLine,
+            NormalizeAspectRatio(request.Slot.AspectRatio),
+            refsSection,
+            request.Slot.Prompt.Trim());
     }
 
     private static string? FindNewlyGeneratedImageInJobDir(string jobDir, string refsDir, DateTime startedUtc)

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:infra="clr-namespace:AINovelGarden.Infrastructure"
         xmlns:views="clr-namespace:AINovelGarden.Views"
-        Title="AINovelGarden — AI共同小説執筆スタジオ"
+        Title="{infra:Loc App.Title}"
         Width="1420"
         Height="880"
         MinWidth="1060"
@@ -30,7 +30,7 @@
                     <TextBlock Text="📖" FontSize="20" VerticalAlignment="Center" Margin="0,0,7,0" />
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="AINovelGarden" FontSize="16" FontWeight="ExtraBold" Foreground="{DynamicResource AccentBrush}" />
-                        <TextBlock Text="AI共同小説執筆・世界観・挿絵スタジオ" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{infra:Loc Main.Subtitle}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
                 </StackPanel>
 
@@ -40,22 +40,52 @@
                               DisplayMemberPath="DisplayName"
                               SelectedValuePath="Mode"
                               SelectedValue="{Binding ThemeMode, Mode=TwoWay}"
-                              Width="128"
+                              MinWidth="128"
                               Margin="0,0,8,0"
-                              ToolTip="テーマを切り替え（ライト／ダーク／システム設定に従う）" />
-                    <Button Content="🖼 参考画像" Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsAssetsActive}" Command="{Binding NavigateCommand}" CommandParameter="Assets" />
-                    <Button Content="⚙ 設定" Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsSettingsActive}" Command="{Binding NavigateCommand}" CommandParameter="Settings" />
+                              ToolTip="{infra:Loc Settings.Section0.ThemeHint}" />
+                    <Button Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsAssetsActive}" Command="{Binding NavigateCommand}" CommandParameter="Assets">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🖼 " />
+                            <TextBlock Text="{infra:Loc Main.Nav.Assets}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsSettingsActive}" Command="{Binding NavigateCommand}" CommandParameter="Settings">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="⚙ " />
+                            <TextBlock Text="{infra:Loc Main.Nav.Settings}" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <!-- Primary Novel Workflow Tabs -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <Button Content="1. ✍ 執筆・相談" Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsWritingActive}" Command="{Binding NavigateCommand}" CommandParameter="Writing" />
+                    <Button Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsWritingActive}" Command="{Binding NavigateCommand}" CommandParameter="Writing">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="✍ " />
+                            <TextBlock Text="{infra:Loc Main.Nav.Writing}" />
+                        </StackPanel>
+                    </Button>
                     <TextBlock Text="›" Foreground="{DynamicResource ChevronBrush}" VerticalAlignment="Center" Margin="2,0" />
-                    <Button Content="2. 📚 設定資料" Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsBibleActive}" Command="{Binding NavigateCommand}" CommandParameter="Bible" />
+                    <Button Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsBibleActive}" Command="{Binding NavigateCommand}" CommandParameter="Bible">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="📚 " />
+                            <TextBlock Text="{infra:Loc Main.Nav.Bible}" />
+                        </StackPanel>
+                    </Button>
                     <TextBlock Text="›" Foreground="{DynamicResource ChevronBrush}" VerticalAlignment="Center" Margin="2,0" />
-                    <Button Content="3. 🎨 挿絵管理" Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsIllustrationsActive}" Command="{Binding NavigateCommand}" CommandParameter="Illustrations" />
+                    <Button Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsIllustrationsActive}" Command="{Binding NavigateCommand}" CommandParameter="Illustrations">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🎨 " />
+                            <TextBlock Text="{infra:Loc Main.Nav.Illustrations}" />
+                        </StackPanel>
+                    </Button>
                     <TextBlock Text="›" Foreground="{DynamicResource ChevronBrush}" VerticalAlignment="Center" Margin="2,0" />
-                    <Button Content="4. 👁 プレビュー・出力" Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsPreviewActive}" Command="{Binding NavigateCommand}" CommandParameter="Preview" />
+                    <Button Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsPreviewActive}" Command="{Binding NavigateCommand}" CommandParameter="Preview">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="👁 " />
+                            <TextBlock Text="{infra:Loc Main.Nav.Preview}" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -77,15 +107,22 @@
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <DockPanel Margin="0,0,0,4">
                             <Button DockPanel.Dock="Right"
-                                    Content="👁 表示管理"
                                     Style="{StaticResource SecondaryButtonStyle}"
                                     Padding="8,3"
                                     FontSize="11"
                                     Command="{Binding OpenNovelVisibilityManagerCommand}"
-                                    ToolTip="{Binding VisibilityButtonTooltip}" />
-                            <TextBlock Text="📚 作品・章・話" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0" />
+                                    ToolTip="{Binding VisibilityButtonTooltip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="👁 " />
+                                    <TextBlock Text="{infra:Loc Main.Explorer.VisibilityButton}" />
+                                </StackPanel>
+                            </Button>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="📚 " Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                <TextBlock Text="{infra:Loc Main.Explorer.Header}" Style="{StaticResource FieldLabelStyle}" Margin="0" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
                         </DockPanel>
-                        <TextBlock Text="右クリックで管理・ドラッグで章や話を並べ替え" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" Margin="2,0,0,6" />
+                        <TextBlock Text="{infra:Loc Main.Explorer.DragHint}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="2,0,0,6" />
                         <Border Height="1" Background="{DynamicResource BorderBrush}" />
                     </StackPanel>
 
@@ -189,7 +226,7 @@
         <!-- Bottom Status Bar -->
         <Border Grid.Row="2" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,6">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="ポータブルモード (data/ 配下に一般ファイル形式で保存)" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                <TextBlock DockPanel.Dock="Right" Text="{infra:Loc Main.Status.AutoSaved}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="12,0,0,0" />
                 <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
         </Border>
@@ -200,10 +237,10 @@
                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
             <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="26,22" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="360">
                 <StackPanel>
-                    <TextBlock Text="処理中..." FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,8" />
+                    <TextBlock Text="{infra:Loc Main.Status.LoadingWorkspace}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,8" Visibility="Collapsed" />
                     <TextBlock Text="{Binding BusyMessage}" FontSize="13" TextWrapping="Wrap" MaxWidth="420" Margin="0,0,0,14" />
                     <ProgressBar IsIndeterminate="True" Height="6" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,14" />
-                    <Button Content="キャンセル" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Right" Command="{Binding CancelBusyCommand}" />
+                    <Button Content="{infra:Loc Main.Busy.Cancel}" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Right" Command="{Binding CancelBusyCommand}" />
                 </StackPanel>
             </Border>
         </Border>

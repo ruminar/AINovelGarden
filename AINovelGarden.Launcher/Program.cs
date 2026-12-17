@@ -18,11 +18,13 @@ internal static partial class Program
         {
             if (args is ["--supervise", var root, var parent] && int.TryParse(parent, out int pid))
             {
+                UpdateLocalization.InitializeFromInstallationRoot(root);
                 return SuperviseWorker(new UpdateLayout(root), pid, applyBeforeLaunch: false);
             }
 
             if (args is ["--apply-and-supervise", var applyRoot, var applyParent] && int.TryParse(applyParent, out int applyPid))
             {
+                UpdateLocalization.InitializeFromInstallationRoot(applyRoot);
                 return SuperviseWorker(new UpdateLayout(applyRoot), applyPid, applyBeforeLaunch: true);
             }
 
@@ -48,6 +50,7 @@ internal static partial class Program
             }
 
             var installation = new UpdateLayout(Path.GetDirectoryName(Binary)!);
+            UpdateLocalization.InitializeFromInstallationRoot(installation.Root);
             installation.EnsureUpdateDirectories();
 
             if (UpdateLayout.Exists(installation.AttemptPath))
@@ -59,7 +62,7 @@ internal static partial class Program
         }
         catch (Exception error) when (IsUpdateError(error))
         {
-            Notify("AINovelGarden を起動できませんでした", error.Message);
+            Notify(UpdateLocalization.Get("Launcher.StartupErrorTitle"), error.Message);
             return 1;
         }
     }
@@ -224,14 +227,14 @@ internal static partial class Program
             catch (Exception recovery) when (IsUpdateError(recovery))
             {
                 Notify(
-                    "AINovelGarden 更新の復旧に確認が必要です",
+                    UpdateLocalization.Get("Launcher.RecoveryAttentionTitle"),
                     $"{error.Message}\n{recovery.Message}");
                 return false;
             }
 
             Notify(
-                "AINovelGarden の更新結果",
-                $"更新を適用できなかったため、現在のバージョン ({state.Current}) を起動します。\n詳細: {error.Message}");
+                UpdateLocalization.Get("Launcher.UpdateResultTitle"),
+                UpdateLocalization.Format("Launcher.FallbackRunningCurrent", state.Current, error.Message));
             return true;
         }
     }
@@ -244,7 +247,7 @@ internal static partial class Program
         }
         catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33)
         {
-            throw new IOException("このフォルダの AINovelGarden はすでに起動中または更新中です。", error);
+            throw new IOException(UpdateLocalization.Get("Launcher.AlreadyRunning"), error);
         }
     }
 
@@ -279,7 +282,7 @@ internal static partial class Program
         using var probe = Start(layout.ApplicationPath(version), layout.Root, "--probe", layout.Root);
         if (!probe.WaitForExit(30000) || probe.ExitCode != 0)
         {
-            throw new IOException($"新バージョン ({version}) の起動確認に失敗しました。以前のバージョンを維持します。");
+            throw new IOException(UpdateLocalization.Format("Launcher.ProbeFailed", version));
         }
     }
 
@@ -295,7 +298,7 @@ internal static partial class Program
         {
             start.ArgumentList.Add(argument);
         }
-        return Process.Start(start) ?? throw new IOException($"プロセスを起動できませんでした: {exe}");
+        return Process.Start(start) ?? throw new IOException(UpdateLocalization.Format("Launcher.StartProcessFailed", exe));
     }
 
     internal static bool IsUpdateError(Exception error) =>

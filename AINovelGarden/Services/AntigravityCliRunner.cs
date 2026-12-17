@@ -113,9 +113,7 @@ public sealed class AntigravityCliRunner
             {
                 IsAvailable = false,
                 IsAuthenticated = false,
-                Message = $"Antigravity CLI ('{settings.AntigravityCliExecutable}') が見つかりませんでした。\n" +
-                          $"既定のインストール先 (%LOCALAPPDATA%\\agy\\bin\\agy.exe) または PATH を確認してください。\n" +
-                          $"導入コマンド: irm https://antigravity.google/cli/install.ps1 | iex"
+                Message = LocalizationService.Instance.Format("Service.CliNotFound", settings.AntigravityCliExecutable)
             };
         }
 
@@ -132,7 +130,7 @@ public sealed class AntigravityCliRunner
             {
                 IsAvailable = false,
                 ResolvedExecutable = resolved,
-                Message = $"Antigravity CLI の起動に失敗しました (終了コード {versionRes.ExitCode}): {versionRes.RawStdErr.Trim()}"
+                Message = LocalizationService.Instance.Format("Service.CliExecError", versionRes.ExitCode, versionRes.RawStdErr.Trim())
             };
         }
 
@@ -159,25 +157,25 @@ public sealed class AntigravityCliRunner
             }
         }
 
+        var loc = LocalizationService.Instance;
         var msg = new StringBuilder();
-        msg.AppendLine($"Antigravity CLI を検出しました: v{versionText} ({resolved})");
+        msg.AppendLine(loc.Format("Service.CliDiagExecutable", resolved));
+        msg.AppendLine(loc.Format("Service.CliDiagVersion", versionText));
         if (isAuthenticated)
         {
-            msg.AppendLine("ログイン状態: サインイン済み（Google AI Pro サブスクリプション枠利用可能）");
+            msg.AppendLine(loc.Get("Service.CliDiagSignedIn"));
             if (!string.IsNullOrWhiteSpace(usageSummary))
             {
-                msg.AppendLine("クォータ残量:");
-                msg.AppendLine(usageSummary);
+                msg.AppendLine(loc.Format("Service.CliDiagUsage", usageSummary));
             }
             if (models.Count > 0)
             {
-                msg.AppendLine($"利用可能モデル数: {models.Count}件");
+                msg.AppendLine(loc.Format("Service.CliDiagModels", models.Count, string.Join(", ", models.Take(10))));
             }
         }
         else
         {
-            msg.AppendLine($"ログイン状態: 未サインイン ({loginDetail})");
-            msg.AppendLine("PowerShell等で `agy login` を実行して Google AI Pro アカウントでログインしてください。");
+            msg.AppendLine($"{loc.Get("Service.CliDiagNotSignedIn")} ({loginDetail})".Trim());
         }
 
         return new CliDiagnosticResult
@@ -207,7 +205,7 @@ public sealed class AntigravityCliRunner
                 Success = false,
                 Status = "ERROR",
                 ExitCode = -1,
-                ErrorMessage = $"Antigravity CLI ('{settings.AntigravityCliExecutable}') が見つかりません。設定画面でパスを確認するか、Antigravity CLI をインストールしてください（無断で従量課金APIへは切り替えません）。"
+                ErrorMessage = LocalizationService.Instance.Format("Service.CliNotFound", settings.AntigravityCliExecutable)
             };
         }
 
@@ -440,23 +438,26 @@ public sealed class AntigravityCliRunner
             combined.Contains("not logged in", StringComparison.OrdinalIgnoreCase) ||
             combined.Contains("unauthenticated", StringComparison.OrdinalIgnoreCase))
         {
-            return "Antigravity CLI がサインインされていません。ターミナルで `agy login` を実行し、Google AI Pro アカウントでログインしてから再試行してください（無断で従量課金APIへは切り替えません）。";
+            return LocalizationService.Instance.Get("Service.CliAuthRequired");
         }
 
         if (combined.Contains("quota", StringComparison.OrdinalIgnoreCase) ||
             combined.Contains("rate limit", StringComparison.OrdinalIgnoreCase) ||
             combined.Contains("resource_exhausted", StringComparison.OrdinalIgnoreCase))
         {
-            return $"Google AI Pro サブスクリプション枠のクォータ上限またはレート制限に達しています。`agy usage` で残り枠とリセット時刻を確認してください（無断で従量課金APIへは切り替えません）。\n詳細: {Truncate(combined, 320)}";
+            return LocalizationService.Instance.Format("Service.CliQuotaReached", Truncate(combined, 320));
         }
 
         if (combined.Contains("invalid model", StringComparison.OrdinalIgnoreCase) ||
             combined.Contains("not recognized as a known model", StringComparison.OrdinalIgnoreCase))
         {
-            return $"指定された Antigravity CLI モデル名が無効です。設定画面のモデル指定を空欄にするか、`agy models` に表示されるモデルスラッグを指定してください。\n詳細: {Truncate(combined, 320)}";
+            return LocalizationService.Instance.Format("Service.CliInvalidModel", Truncate(combined, 320));
         }
 
-        return $"Antigravity CLI 実行エラー (終了コード {exitCode}): {Truncate(string.IsNullOrWhiteSpace(combined) ? "応答を取得できませんでした。" : combined, 400)}";
+        return LocalizationService.Instance.Format(
+            "Service.CliExecError",
+            exitCode,
+            Truncate(string.IsNullOrWhiteSpace(combined) ? LocalizationService.Instance.Get("Service.CliNoResponse") : combined, 400));
     }
 
     public static List<string> ParseModelsList(string modelsStdout)
@@ -550,7 +551,7 @@ public sealed class AntigravityCliRunner
                 Success = false,
                 Status = "ERROR",
                 ExitCode = -1,
-                ErrorMessage = $"Antigravity CLI プロセスの起動に失敗しました: {ex.Message}"
+                ErrorMessage = LocalizationService.Instance.Format("Service.CliLaunchFailed", ex.Message)
             };
         }
 
@@ -592,8 +593,8 @@ public sealed class AntigravityCliRunner
                 Status = ct.IsCancellationRequested ? "CANCELED" : "TIMEOUT",
                 ExitCode = -1,
                 ErrorMessage = ct.IsCancellationRequested
-                    ? "処理がキャンセルされました。"
-                    : $"Antigravity CLI の処理がタイムアウトしました（{timeoutSeconds}秒）。設定画面でタイムアウト時間を延長できます。"
+                    ? LocalizationService.Instance.Get("Service.CliCanceled")
+                    : LocalizationService.Instance.Format("Service.CliTimeout", timeoutSeconds)
             };
         }
 

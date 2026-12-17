@@ -183,6 +183,11 @@ public sealed class AppSettings
     [JsonConverter(typeof(JsonStringEnumConverter<AppThemeMode>))]
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
 
+    /// <summary>
+    /// UI and synchronized AI generation language setting ("system" or a supported language code such as "ja", "en", "zh-CN").
+    /// </summary>
+    public string UiLanguage { get; set; } = "system";
+
     public double EditorFontSize
     {
         get => _editorFontSize;

@@ -27,21 +27,23 @@ public partial class EpisodeAssignmentWindow : Window
 
         SourceInitialized += (_, _) => ThemeService.ApplyWindowChrome(this);
 
-        EpisodeHeaderText.Text = episode.Model.IsStandalone
-            ? $"対象: {episode.DisplayTitle}"
-            : $"対象: {episode.EpisodeLabel} {episode.DisplayTitle}";
+        var loc = LocalizationService.Instance;
+        var epTarget = episode.Model.IsStandalone
+            ? episode.DisplayTitle
+            : $"{episode.EpisodeLabel} {episode.DisplayTitle}";
+        EpisodeHeaderText.Text = loc.Format("Dialog.Assignment.TargetLabel", epTarget);
 
         CurrentAssignmentText.Text = currentOwnerNovel is null
-            ? "現在の所属: 未所属の話"
+            ? loc.Get("Dialog.Assignment.CurrentStandalone")
             : string.IsNullOrWhiteSpace(_initialChapterId)
-                ? $"現在の所属: {currentOwnerNovel.DisplayTitle} / 未分類"
-                : $"現在の所属: {currentOwnerNovel.DisplayTitle} / {currentOwnerNovel.Model.Chapters.FirstOrDefault(c => c.Id == _initialChapterId)?.DisplayTitle ?? "未分類"}";
+                ? loc.Format("Dialog.Assignment.CurrentNovel", currentOwnerNovel.DisplayTitle, loc.Get("Common.Uncategorized"))
+                : loc.Format("Dialog.Assignment.CurrentNovel", currentOwnerNovel.DisplayTitle, currentOwnerNovel.Model.Chapters.FirstOrDefault(c => c.Id == _initialChapterId)?.DisplayTitle ?? loc.Get("Common.Uncategorized"));
 
         var hiddenSet = viewModel.Settings.TreeNavigation.HiddenNovelIds.ToHashSet(StringComparer.Ordinal);
         _novelChoices = viewModel.Novels
             .Select(n => new NovelChoice(
                 n,
-                hiddenSet.Contains(n.Id) ? $"{n.DisplayTitle}（非表示）" : n.DisplayTitle))
+                hiddenSet.Contains(n.Id) ? loc.Format("Common.HiddenSuffix", n.DisplayTitle) : n.DisplayTitle))
             .ToList();
 
         NovelComboBox.ItemsSource = _novelChoices;
@@ -106,7 +108,11 @@ public partial class EpisodeAssignmentWindow : Window
         }
         else
         {
-            MessageBox.Show("所属先の作品を選択してください。", "所属変更", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                LocalizationService.Instance.Get("Dialog.Assignment.SelectNovelAlert"),
+                LocalizationService.Instance.Get("Dialog.Assignment.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 

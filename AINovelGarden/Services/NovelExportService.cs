@@ -139,7 +139,7 @@ public sealed partial class NovelExportService
     {
         if (episodes.Count == 0)
         {
-            throw new InvalidOperationException("出力対象のエピソードがありません。");
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.ExportNoEpisodes"));
         }
 
         var ordered = OrderEpisodes(novel, episodes);
@@ -364,7 +364,7 @@ public sealed partial class NovelExportService
                 var id = m.Groups[1].Value;
                 if (slotMap.TryGetValue(id, out var slot) && !string.IsNullOrWhiteSpace(slot.Caption))
                 {
-                    return $"［挿絵：{slot.Caption}］";
+                    return LocalizationService.Instance.Format("Service.ExportPlainIllustration", slot.Caption);
                 }
                 return string.Empty;
             });
@@ -403,7 +403,7 @@ public sealed partial class NovelExportService
         sb.AppendLine();
         if (!string.IsNullOrWhiteSpace(novel.Author))
         {
-            sb.AppendLine($"著者: {novel.Author}");
+            sb.AppendLine(LocalizationService.Instance.Format("Service.ExportAuthorLine", novel.Author));
             sb.AppendLine();
         }
 
@@ -650,7 +650,7 @@ public sealed partial class NovelExportService
                     }
                     else if (showPlaceholdersForUngenerated)
                     {
-                        content.AppendLine($"""<div class="ill-missing">未登録の挿絵枠: {WebUtility.HtmlEncode(slotId)}</div>""");
+                        content.AppendLine($"""<div class="ill-missing">{WebUtility.HtmlEncode(LocalizationService.Instance.Format("Preview.HtmlMissingSlot", slotId))}</div>""");
                     }
                     continue;
                 }
@@ -720,9 +720,15 @@ public sealed partial class NovelExportService
             ? string.Empty
             : $"""<div class="novel-author">{WebUtility.HtmlEncode(novel.Author)}</div>""";
 
+        var loc = LocalizationService.Instance;
+        var htmlLang = WebUtility.HtmlEncode(loc.CurrentLanguageCode);
+        var toolbarStatsHtml = WebUtility.HtmlEncode(loc.Format("Preview.HtmlToolbarStats", totalChars, totalGeneratedImages, totalSlots));
+        var btnHorizontalHtml = WebUtility.HtmlEncode(loc.Get("Preview.HtmlBtnHorizontal"));
+        var btnVerticalHtml = WebUtility.HtmlEncode(loc.Get("Preview.HtmlBtnVertical"));
+
         return $$"""
 <!DOCTYPE html>
-<html lang="ja" data-theme="{{themeAttr}}" data-h-indent="{{hIndentAttr}}" data-h-dialogue="{{hDialogueAttr}}" data-v-indent="{{vIndentAttr}}" data-v-dialogue="{{vDialogueAttr}}">
+<html lang="{{htmlLang}}" data-theme="{{themeAttr}}" data-h-indent="{{hIndentAttr}}" data-h-dialogue="{{hDialogueAttr}}" data-v-indent="{{vIndentAttr}}" data-v-dialogue="{{vDialogueAttr}}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -984,10 +990,10 @@ public sealed partial class NovelExportService
 </head>
 <body class="{{bodyClass}}">
   <div class="toolbar">
-    <div>文字数目安: 約{{totalChars:N0}}文字 ・ 挿絵: {{totalGeneratedImages}} / {{totalSlots}}</div>
+    <div>{{toolbarStatsHtml}}</div>
     <div class="toolbar-controls">
-      <button id="btn-h" onclick="setWritingMode('horizontal')">横書き</button>
-      <button id="btn-v" onclick="setWritingMode('vertical')">縦書き</button>
+      <button id="btn-h" onclick="setWritingMode('horizontal')">{{btnHorizontalHtml}}</button>
+      <button id="btn-v" onclick="setWritingMode('vertical')">{{btnVerticalHtml}}</button>
       <button onclick="adjustFont(-1)">A-</button>
       <button onclick="adjustFont(1)">A+</button>
     </div>
@@ -1111,11 +1117,12 @@ public sealed partial class NovelExportService
         if (!showPlaceholders)
             return string.Empty;
 
+        var loc = LocalizationService.Instance;
         return $"""
 <div class="ill-placeholder">
-  <div class="ill-placeholder-title">🎨 挿絵枠 [{WebUtility.HtmlEncode(slot.StatusDisplayName)}] : {WebUtility.HtmlEncode(slot.Title)}</div>
-  <div>挿入位置: {WebUtility.HtmlEncode(slot.PlacementDescription)}</div>
-  <div>作画指示: {WebUtility.HtmlEncode(slot.Prompt)}</div>
+  <div class="ill-placeholder-title">🎨 {WebUtility.HtmlEncode(loc.Format("Preview.HtmlPlaceholderTitle", slot.StatusDisplayName, slot.Title))}</div>
+  <div>{WebUtility.HtmlEncode(loc.Format("Preview.HtmlPlaceholderPlacement", slot.PlacementDescription))}</div>
+  <div>{WebUtility.HtmlEncode(loc.Format("Preview.HtmlPlaceholderPrompt", slot.Prompt))}</div>
 </div>
 """;
     }

@@ -6,8 +6,8 @@
         <!-- Empty state if no episode selected -->
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                     Visibility="{Binding HasSelectedEpisode, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}">
-            <TextBlock Text="✍ 執筆する話を選択するか、新しく作成してください" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,8" />
-            <Button Content="＋ 新規話を作成" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding NewEpisodeCommand}" HorizontalAlignment="Center" />
+            <TextBlock Text="{infra:Loc Writing.EmptyState}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center" Margin="0,0,0,10" />
+            <Button Content="{infra:Loc Explorer.Context.AddStory}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding NewEpisodeCommand}" HorizontalAlignment="Center" />
         </StackPanel>
 
         <!-- Main Resizable Writing Workspace -->
@@ -29,24 +29,24 @@
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="175" />
                                 <ColumnDefinition Width="8" />
                                 <ColumnDefinition Width="72" />
                                 <ColumnDefinition Width="8" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="8" />
-                                <ColumnDefinition Width="105" />
+                                <ColumnDefinition Width="125" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right"
-                                            Content="変更"
+                                            Content="{infra:Loc Writing.AssignButton}"
                                             Style="{StaticResource SecondaryButtonStyle}"
                                             Padding="5,1"
                                             FontSize="10"
                                             Command="{Binding AssignEpisodeCommand}"
-                                            ToolTip="作品・章・未分類・未所属の所属を変更" />
-                                    <TextBlock Text="所属章" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
+                                            ToolTip="{infra:Loc Writing.AssignButtonTooltip}" />
+                                    <TextBlock Text="{infra:Loc Writing.ChapterLabel}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                                 <ComboBox ItemsSource="{Binding EpisodeChapterChoices}"
                                           DisplayMemberPath="DisplayTitle"
@@ -56,48 +56,50 @@
                                           ToolTip="{Binding EpisodeAssignmentBadgeText}" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="話数" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{infra:Loc Writing.EpisodeNumberLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
                                 <TextBox Text="{Binding EpisodeNumber, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
                             <StackPanel Grid.Column="4">
-                                <TextBlock Text="話タイトル" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{infra:Loc Writing.EpisodeTitlePlaceholder}" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBox Text="{Binding EpisodeTitle, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold" />
                             </StackPanel>
                             <StackPanel Grid.Column="6">
-                                <TextBlock Text="進捗" Style="{StaticResource FieldLabelStyle}" />
-                                <ComboBox ItemsSource="{Binding EpisodeStatuses}"
-                                          SelectedItem="{Binding EpisodeStatus, Mode=TwoWay}" />
+                                <TextBlock Text="{infra:Loc Writing.StatusLabel}" Style="{StaticResource FieldLabelStyle}" />
+                                <ComboBox ItemsSource="{Binding EpisodeStatusOptions}"
+                                          DisplayMemberPath="DisplayName"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding EpisodeStatus, Mode=TwoWay}" />
                             </StackPanel>
                         </Grid>
 
                         <!-- Editor Quick Toolbar -->
                         <DockPanel>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
                                 <ComboBox ItemsSource="{Binding BodyFontOptions}"
                                           DisplayMemberPath="DisplayName"
                                           SelectedValuePath="Kind"
                                           SelectedValue="{Binding BodyFontFamilyKind, Mode=TwoWay}"
-                                          Width="104"
+                                          MinWidth="100"
                                           Margin="0,0,6,0"
-                                          ToolTip="本文フォント切替（明朝体／ゴシック体・プレビューにも反映）" />
+                                          ToolTip="{infra:Loc Settings.Section0.BodyFontHint}" />
                                 <TextBlock Text="{Binding EditorFontSizeDisplay}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"
-                                           ToolTip="Ctrl＋マウスホイールで拡大・縮小できます" />
+                                           ToolTip="{infra:Loc Writing.ZoomHint}" />
                                 <TextBlock Text="{Binding CurrentWordCountText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <Button Content="💾 保存 (Ctrl+S)" Style="{StaticResource PrimaryButtonStyle}" Padding="11,5" FontSize="12" Command="{Binding SaveEpisodeCommand}" />
+                                <Button Content="{infra:Loc Writing.SaveWithShortcut}" Style="{StaticResource PrimaryButtonStyle}" Padding="11,5" FontSize="12" Command="{Binding SaveEpisodeCommand}" />
                             </StackPanel>
                             <WrapPanel VerticalAlignment="Center">
-                                <Button Content="ルビ ｜《》" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding InsertRubyTemplateCommand}" Margin="0,0,6,0" ToolTip="青空文庫形式のルビ記法をカーソル位置へ挿入" />
-                                <Button Content="場面転換 ＊" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding InsertSceneBreakCommand}" Margin="0,0,6,0" />
-                                <Button Content="✨ 挿絵を提案" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding ProposeIllustrationsCommand}" Margin="0,0,6,0" />
-                                <Button Content="👁 プレビュー" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding NavigateCommand}" CommandParameter="Preview" />
+                                <Button Content="{infra:Loc Writing.RubyButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding InsertRubyTemplateCommand}" Margin="0,0,6,4" ToolTip="{infra:Loc Writing.RubyButtonTooltip}" />
+                                <Button Content="{infra:Loc Writing.SceneBreakButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding InsertSceneBreakCommand}" Margin="0,0,6,4" ToolTip="{infra:Loc Writing.SceneBreakButtonTooltip}" />
+                                <Button Content="{infra:Loc Illustrations.ProposeButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding ProposeIllustrationsCommand}" Margin="0,0,6,4" />
+                                <Button Content="{infra:Loc Main.Nav.Preview}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding NavigateCommand}" CommandParameter="Preview" Margin="0,0,0,4" />
                             </WrapPanel>
                         </DockPanel>
                     </StackPanel>
 
                     <!-- Bottom Selection Hint -->
                     <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
-                        <TextBlock DockPanel.Dock="Left" Text="{Binding EditorSelectionStatusText}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
-                        <TextBlock DockPanel.Dock="Right" Text="Ctrl＋ホイールで文字サイズ変更 ・ 本文は body.txt (UTF-8) に保存" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding EditorSelectionStatusText}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,10,0" />
+                        <TextBlock DockPanel.Dock="Right" Text="{infra:Loc Writing.BottomHint}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
 
                     <!-- Main Literary Prose TextBox -->
@@ -123,9 +125,15 @@
                     <!-- Sub-tabs -->
                     <Border DockPanel.Dock="Top" Background="{DynamicResource SubTabStripBgBrush}" CornerRadius="8" Padding="3" Margin="0,0,0,10">
                         <UniformGrid Columns="3">
-                            <Button Content="✍ AI執筆・修正" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsAiWriteSideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="AiWrite" />
-                            <Button Content="💬 AIと相談" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsConsultSideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="Consult" />
-                            <Button Content="📖 設定参照" Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsQuickBibleSideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="QuickBible" />
+                            <Button Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsAiWriteSideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="AiWrite">
+                                <TextBlock Text="{infra:Loc Writing.SideTab.AiWrite}" TextTrimming="CharacterEllipsis" />
+                            </Button>
+                            <Button Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsConsultSideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="Consult">
+                                <TextBlock Text="{infra:Loc Writing.SideTab.Consult}" TextTrimming="CharacterEllipsis" />
+                            </Button>
+                            <Button Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsQuickBibleSideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="QuickBible">
+                                <TextBlock Text="{infra:Loc Writing.SideTab.QuickBible}" TextTrimming="CharacterEllipsis" />
+                            </Button>
                         </UniformGrid>
                     </Border>
 
@@ -136,171 +144,175 @@
                                       HorizontalScrollBarVisibility="Disabled"
                                       Visibility="{Binding IsAiWriteSideActive, Converter={StaticResource BoolToVis}}">
                             <StackPanel Margin="0,0,6,0">
-                            <!-- Pending candidates notice -->
-                            <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10"
-                                    Visibility="{Binding HasPendingCandidates, Converter={StaticResource BoolToVis}}">
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right" Content="確認する →" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11"
-                                            Command="{Binding NavigateCommand}" CommandParameter="Bible" />
-                                    <TextBlock Text="{Binding PendingCandidatesCount, StringFormat='🌱 未確認のAI新設定候補が {0} 件あります'}"
-                                               FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                </DockPanel>
-                            </Border>
-
-                            <!-- Draft from Outline -->
-                            <TextBlock Text="1. 大まかな展開・箇条書き指示から執筆" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" />
-                            <TextBox Text="{Binding EpisodeOutlineMemo, UpdateSourceTrigger=PropertyChanged}"
-                                     AcceptsReturn="True"
-                                     TextWrapping="Wrap"
-                                     VerticalContentAlignment="Top"
-                                     VerticalScrollBarVisibility="Auto"
-                                     Height="115"
-                                     Margin="0,0,0,8"
-                                     ToolTip="書きたい展開、登場キャラ、雰囲気、ラストの引きなどを箇条書きで入力" />
-                            <DockPanel Margin="0,0,0,14">
-                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="目安文字数:" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                    <TextBox Text="{Binding EpisodeTargetWordCount, UpdateSourceTrigger=PropertyChanged}" Width="70" />
-                                </StackPanel>
-                                <Button DockPanel.Dock="Right" Content="✨ メモから本文を執筆" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding DraftEpisodeCommand}" />
-                            </DockPanel>
-
-                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,12" />
-
-                            <!-- Continue Writing -->
-                            <TextBlock Text="2. 今の本文の続きを執筆" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" />
-                            <TextBox Text="{Binding ContinuationGuidance, UpdateSourceTrigger=PropertyChanged}"
-                                     AcceptsReturn="True"
-                                     TextWrapping="Wrap"
-                                     VerticalContentAlignment="Top"
-                                     VerticalScrollBarVisibility="Auto"
-                                     Height="64"
-                                     Margin="0,0,0,8"
-                                     ToolTip="任意: 次に起こしたい出来事や会話の方向性（空欄でも自然に続けます）" />
-                            <DockPanel Margin="0,0,0,14">
-                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="追加目安:" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                    <TextBox Text="{Binding ContinueAdditionalWordCount, UpdateSourceTrigger=PropertyChanged}" Width="70" />
-                                </StackPanel>
-                                <Button DockPanel.Dock="Right" Content="➕ 続きを執筆" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ContinueEpisodeCommand}" />
-                            </DockPanel>
-
-                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,12" />
-
-                            <!-- Partial / Full Revision -->
-                            <TextBlock Text="3. 本文の部分修正・全体修正" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" />
-                            <TextBox Text="{Binding RevisionInstruction, UpdateSourceTrigger=PropertyChanged}"
-                                     AcceptsReturn="True"
-                                     TextWrapping="Wrap"
-                                     VerticalContentAlignment="Top"
-                                     VerticalScrollBarVisibility="Auto"
-                                     Height="72"
-                                     Margin="0,0,0,8"
-                                     ToolTip="例: もう少し情景描写を濃くして / 会話のテンポを自然に / 設定変更を反映して" />
-                            <UniformGrid Columns="2" Margin="0,0,0,14">
-                                <Button Content="🎯 選択箇所を部分修正" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReviseSelectedExcerptCommand}" Margin="0,0,4,0" />
-                                <Button Content="🔄 本文全体を修正" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReviseWholeEpisodeCommand}" Margin="4,0,0,0" />
-                            </UniformGrid>
-
-                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,12" />
-
-                            <!-- Episode Summary & Setting Extraction -->
-                            <DockPanel Margin="0,0,0,6">
-                                <Button DockPanel.Dock="Right" Content="✨ AIで自動抽出" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11.5" Command="{Binding AnalyzeAndExtractSettingsCommand}" />
-                                <TextBlock Text="4. あらすじ・新設定候補の抽出" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" Margin="0" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <TextBlock Text="この話のあらすじ（次回以降の執筆へ引き継ぎ）" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBox Text="{Binding EpisodeSummary, UpdateSourceTrigger=PropertyChanged}"
-                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="64" Margin="0,0,0,8" />
-                            <TextBlock Text="重要な出来事・人物の変化" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBox Text="{Binding EpisodeKeyEventsAndChanges, UpdateSourceTrigger=PropertyChanged}"
-                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="64" />
-                        </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- Panel B: AI Story Consultation Chat (Ctrl+Enter send, IME-safe, Ctrl+Wheel zoom) -->
-                    <DockPanel Visibility="{Binding IsConsultSideActive, Converter={StaticResource BoolToVis}}"
-                               PreviewMouseWheel="ConsultationArea_PreviewMouseWheel">
-                        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                            <!-- Suggested outline snippet from AI -->
-                            <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,8"
-                                    Visibility="{Binding HasSuggestedOutlineSnippet, Converter={StaticResource BoolToVis}}">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,4">
-                                        <Button DockPanel.Dock="Right" Content="＋ 展開メモへ追記" Style="{StaticResource PrimaryButtonStyle}" Padding="8,3" FontSize="11"
-                                                Command="{Binding AppendConsultationSnippetToOutlineCommand}" />
-                                        <TextBlock Text="💡 AIの展開メモ案" FontWeight="Bold" FontSize="11.5" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                                <!-- Pending candidates notice -->
+                                <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10"
+                                        Visibility="{Binding HasPendingCandidates, Converter={StaticResource BoolToVis}}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="{infra:Loc Writing.CheckCandidatesButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11"
+                                                Command="{Binding NavigateCommand}" CommandParameter="Bible" />
+                                        <TextBlock Text="{Binding PendingCandidatesNoticeText}"
+                                                   FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
                                     </DockPanel>
-                                    <TextBlock Text="{Binding LastSuggestedOutlineSnippet}" FontSize="{Binding ConsultationFontSize}" TextWrapping="Wrap" MaxHeight="96" />
-                                </StackPanel>
-                            </Border>
+                                </Border>
 
-                            <TextBox x:Name="ConsultationInputBox"
-                                     Text="{Binding ConsultationInput, UpdateSourceTrigger=PropertyChanged}"
+                                <!-- Draft from Outline -->
+                                <TextBlock Text="{infra:Loc Writing.AiWrite.DraftTitle}" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" TextWrapping="Wrap" />
+                                <TextBox Text="{Binding EpisodeOutlineMemo, UpdateSourceTrigger=PropertyChanged}"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         VerticalContentAlignment="Top"
+                                         VerticalScrollBarVisibility="Auto"
+                                         Height="115"
+                                         Margin="0,0,0,8"
+                                         ToolTip="{infra:Loc Writing.AiWrite.DraftTooltip}" />
+                                <DockPanel Margin="0,0,0,14">
+                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <TextBlock Text="{infra:Loc Writing.AiWrite.TargetLengthLabel}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                        <TextBox Text="{Binding EpisodeTargetWordCount, UpdateSourceTrigger=PropertyChanged}" Width="70" />
+                                    </StackPanel>
+                                    <Button DockPanel.Dock="Right" Content="{infra:Loc Writing.AiWrite.DraftButton}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding DraftEpisodeCommand}" />
+                                </DockPanel>
+
+                                <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,12" />
+
+                                <!-- Continue Writing -->
+                                <TextBlock Text="{infra:Loc Writing.AiWrite.ContinueTitle}" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" TextWrapping="Wrap" />
+                                <TextBox Text="{Binding ContinuationGuidance, UpdateSourceTrigger=PropertyChanged}"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         VerticalContentAlignment="Top"
+                                         VerticalScrollBarVisibility="Auto"
+                                         Height="64"
+                                         Margin="0,0,0,8"
+                                         ToolTip="{infra:Loc Writing.AiWrite.ContinueTooltip}" />
+                                <DockPanel Margin="0,0,0,14">
+                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <TextBlock Text="{infra:Loc Writing.AiWrite.AddLengthLabel}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                        <TextBox Text="{Binding ContinueAdditionalWordCount, UpdateSourceTrigger=PropertyChanged}" Width="70" />
+                                    </StackPanel>
+                                    <Button DockPanel.Dock="Right" Content="{infra:Loc Writing.AiWrite.ContinueButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ContinueEpisodeCommand}" />
+                                </DockPanel>
+
+                                <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,12" />
+
+                                <!-- Partial / Full Revision -->
+                                <TextBlock Text="{infra:Loc Writing.AiWrite.ReviseTitle}" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" TextWrapping="Wrap" />
+                                <TextBox Text="{Binding RevisionInstruction, UpdateSourceTrigger=PropertyChanged}"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         VerticalContentAlignment="Top"
+                                         VerticalScrollBarVisibility="Auto"
+                                         Height="72"
+                                         Margin="0,0,0,8"
+                                         ToolTip="{infra:Loc Writing.AiWrite.ReviseTooltip}" />
+                                <UniformGrid Columns="2" Margin="0,0,0,14">
+                                    <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReviseSelectedExcerptCommand}" Margin="0,0,4,0">
+                                        <TextBlock Text="{infra:Loc Writing.AiWrite.ReviseSelectedButton}" TextWrapping="Wrap" TextAlignment="Center" />
+                                    </Button>
+                                    <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReviseWholeEpisodeCommand}" Margin="4,0,0,0">
+                                        <TextBlock Text="{infra:Loc Writing.AiWrite.ReviseWholeButton}" TextWrapping="Wrap" TextAlignment="Center" />
+                                    </Button>
+                                </UniformGrid>
+
+                                <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,12" />
+
+                                <!-- Episode Summary & Setting Extraction -->
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Content="{infra:Loc Writing.AiWrite.AnalyzeButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11.5" Command="{Binding AnalyzeAndExtractSettingsCommand}" Margin="8,0,0,0" />
+                                    <TextBlock Text="{infra:Loc Writing.AiWrite.AnalyzeTitle}" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </DockPanel>
+                                <TextBlock Text="{infra:Loc Writing.AiWrite.SummaryLabel}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
+                                <TextBox Text="{Binding EpisodeSummary, UpdateSourceTrigger=PropertyChanged}"
+                                         AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="64" Margin="0,0,0,8" />
+                                <TextBlock Text="{infra:Loc Writing.AiWrite.KeyEventsLabel}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
+                                <TextBox Text="{Binding EpisodeKeyEventsAndChanges, UpdateSourceTrigger=PropertyChanged}"
+                                         AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="64" />
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Panel B: AI Story Consultation Chat (Ctrl+Enter send, IME-safe, Ctrl+Wheel zoom) -->
+                        <DockPanel Visibility="{Binding IsConsultSideActive, Converter={StaticResource BoolToVis}}"
+                                   PreviewMouseWheel="ConsultationArea_PreviewMouseWheel">
+                            <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                                <!-- Suggested outline snippet from AI -->
+                                <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,8"
+                                        Visibility="{Binding HasSuggestedOutlineSnippet, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,4">
+                                            <Button DockPanel.Dock="Right" Content="{infra:Loc Writing.Consult.AppendButton}" Style="{StaticResource PrimaryButtonStyle}" Padding="8,3" FontSize="11"
+                                                    Command="{Binding AppendConsultationSnippetToOutlineCommand}" />
+                                            <TextBlock Text="{infra:Loc Writing.Consult.SuggestionHeader}" FontWeight="Bold" FontSize="11.5" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,6,0" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding LastSuggestedOutlineSnippet}" FontSize="{Binding ConsultationFontSize}" TextWrapping="Wrap" MaxHeight="96" />
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBox x:Name="ConsultationInputBox"
+                                         Text="{Binding ConsultationInput, UpdateSourceTrigger=PropertyChanged}"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         VerticalContentAlignment="Top"
+                                         VerticalScrollBarVisibility="Auto"
+                                         FontSize="{Binding ConsultationFontSize}"
+                                         Height="82"
+                                         Margin="0,0,0,4"
+                                         IsEnabled="{Binding IsSendingConsultation, Converter={StaticResource InverseBool}}"
+                                         PreviewKeyDown="ConsultationInputBox_PreviewKeyDown"
+                                         ToolTip="{infra:Loc Writing.Consult.InputHint}" />
+                                <DockPanel Margin="2,0,0,6">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding ConsultationFontSizeDisplay}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="6,0,0,0" />
+                                    <TextBlock Text="{infra:Loc Writing.Consult.InputHint}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                </DockPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Left" Content="{infra:Loc Writing.Consult.ClearButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11" Command="{Binding ClearConsultationHistoryCommand}" />
+                                    <Button DockPanel.Dock="Right" Content="{infra:Loc Writing.Consult.SendButton}" Style="{StaticResource PrimaryButtonStyle}"
+                                            Command="{Binding SendConsultationCommand}"
+                                            IsEnabled="{Binding CanSendConsultation}" />
+                                </DockPanel>
+                            </StackPanel>
+
+                            <ScrollViewer x:Name="ConsultationScrollViewer" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding ConsultationMessages}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8">
+                                                <StackPanel>
+                                                    <DockPanel Margin="0,0,0,4">
+                                                        <TextBlock DockPanel.Dock="Left" Text="{Binding RoleLabel}" FontWeight="Bold" FontSize="11.5" Foreground="{DynamicResource AccentBrush}" />
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding CreatedAt, StringFormat='MM/dd HH:mm'}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                    </DockPanel>
+                                                    <TextBox Text="{Binding Content, Mode=OneWay}"
+                                                             IsReadOnly="True"
+                                                             BorderThickness="0"
+                                                             Background="Transparent"
+                                                             Padding="0"
+                                                             TextWrapping="Wrap"
+                                                             FontSize="{Binding DataContext.ConsultationFontSize, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+
+                        <!-- Panel C: Quick Story Bible Reference -->
+                        <DockPanel Visibility="{Binding IsQuickBibleSideActive, Converter={StaticResource BoolToVis}}">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" Content="{infra:Loc Writing.QuickBible.EditButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11.5"
+                                        Command="{Binding NavigateCommand}" CommandParameter="Bible" Margin="6,0,0,0" />
+                                <TextBlock Text="{infra:Loc Writing.QuickBible.Header}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
+                            <TextBox Text="{Binding QuickStoryBibleText, Mode=OneWay}"
+                                     IsReadOnly="True"
                                      AcceptsReturn="True"
                                      TextWrapping="Wrap"
                                      VerticalContentAlignment="Top"
                                      VerticalScrollBarVisibility="Auto"
                                      FontSize="{Binding ConsultationFontSize}"
-                                     Height="82"
-                                     Margin="0,0,0,4"
-                                     IsEnabled="{Binding IsSendingConsultation, Converter={StaticResource InverseBool}}"
-                                     PreviewKeyDown="ConsultationInputBox_PreviewKeyDown"
-                                     ToolTip="Ctrl+Enter で送信 / Enter で改行（IME変換確定時は送信されません）" />
-                            <TextBlock Text="{Binding ConsultationFontSizeDisplay, StringFormat='Ctrl+Enterで送信 ・ Enterで改行 ・ Ctrl+ホイールでサイズ変更 ({0})'}"
-                                       FontSize="10.5"
-                                       Foreground="{DynamicResource TextSecondaryBrush}"
-                                       Margin="2,0,0,6" />
-                            <DockPanel>
-                                <Button DockPanel.Dock="Left" Content="履歴クリア" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11" Command="{Binding ClearConsultationHistoryCommand}" />
-                                <Button DockPanel.Dock="Right" Content="💬 送信 (Ctrl+Enter)" Style="{StaticResource PrimaryButtonStyle}"
-                                        Command="{Binding SendConsultationCommand}"
-                                        IsEnabled="{Binding CanSendConsultation}" />
-                            </DockPanel>
-                        </StackPanel>
-
-                        <ScrollViewer x:Name="ConsultationScrollViewer" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding ConsultationMessages}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8">
-                                            <StackPanel>
-                                                <DockPanel Margin="0,0,0,4">
-                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding RoleLabel}" FontWeight="Bold" FontSize="11.5" Foreground="{DynamicResource AccentBrush}" />
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CreatedAt, StringFormat='MM/dd HH:mm'}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                </DockPanel>
-                                                <TextBox Text="{Binding Content, Mode=OneWay}"
-                                                         IsReadOnly="True"
-                                                         BorderThickness="0"
-                                                         Background="Transparent"
-                                                         Padding="0"
-                                                         TextWrapping="Wrap"
-                                                         FontSize="{Binding DataContext.ConsultationFontSize, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-                    </DockPanel>
-
-                    <!-- Panel C: Quick Story Bible Reference -->
-                    <DockPanel Visibility="{Binding IsQuickBibleSideActive, Converter={StaticResource BoolToVis}}">
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                            <Button DockPanel.Dock="Right" Content="📚 設定資料を編集 →" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11.5"
-                                    Command="{Binding NavigateCommand}" CommandParameter="Bible" />
-                            <TextBlock Text="現在の設定資料（執筆時AI自動参照）" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                     Background="{DynamicResource SurfaceSubtleBrush}"
+                                     PreviewMouseWheel="ConsultationArea_PreviewMouseWheel" />
                         </DockPanel>
-                        <TextBox Text="{Binding QuickStoryBibleText, Mode=OneWay}"
-                                 IsReadOnly="True"
-                                 AcceptsReturn="True"
-                                 TextWrapping="Wrap"
-                                 VerticalContentAlignment="Top"
-                                 VerticalScrollBarVisibility="Auto"
-                                 FontSize="{Binding ConsultationFontSize}"
-                                 Background="{DynamicResource SurfaceSubtleBrush}"
-                                 PreviewMouseWheel="ConsultationArea_PreviewMouseWheel" />
-                    </DockPanel>
                     </Grid>
                 </DockPanel>
             </Border>

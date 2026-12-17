@@ -11,26 +11,25 @@
 
         <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="14,10" Margin="0,0,0,10">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="👁 統合プレビュー &amp; 4形式エクスポート" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0" />
-                    <Button Content="🔄 プレビュー更新" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshPreviewCommand}" Margin="0,0,10,0" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <Button Content="{infra:Loc Common.OpenInExplorer}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding OpenNovelFolderCommand}" />
+                </StackPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="{infra:Loc Preview.Header}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,4" />
+                    <Button Content="{infra:Loc Preview.RefreshButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshPreviewCommand}" Margin="0,0,10,4" />
                     <ComboBox ItemsSource="{Binding BodyFontOptions}"
                               DisplayMemberPath="DisplayName"
                               SelectedValuePath="Kind"
                               SelectedValue="{Binding BodyFontFamilyKind, Mode=TwoWay}"
-                              Width="104"
-                              Margin="0,0,8,0"
-                              ToolTip="本文フォント切替（明朝体／ゴシック体・編集画面と連動）" />
-                    <TextBlock Text="{Binding PreviewFontSizeDisplay, StringFormat='文字サイズ: {0} (Ctrl+ホイール)'}"
-                               FontSize="11.5"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
-                               VerticalAlignment="Center"
-                               Margin="0,0,12,0" />
-                    <CheckBox Content="縦書きを既定にする" IsChecked="{Binding Settings.PreviewVerticalWriting, Mode=TwoWay}" VerticalAlignment="Center" />
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="📂 作品フォルダを開く" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding OpenNovelFolderCommand}" />
-                </StackPanel>
+                              MinWidth="104"
+                              Margin="0,0,8,4"
+                              ToolTip="{infra:Loc Settings.Section0.BodyFontHint}" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,4">
+                        <TextBlock Text="{Binding PreviewFontSizeDisplay}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="{infra:Loc Preview.ZoomHint}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                    </StackPanel>
+                    <CheckBox Content="{infra:Loc Preview.VerticalCheck}" IsChecked="{Binding Settings.PreviewVerticalWriting, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,0,4" />
+                </WrapPanel>
             </DockPanel>
         </Border>
 
@@ -69,7 +68,7 @@
                         <!-- Quick Paragraph Indent Settings (live preview sync) -->
                         <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
                             <StackPanel>
-                                <TextBlock Text="段落の字下げ設定（プレビュー即時反映）" FontSize="12.5" FontWeight="Bold" Margin="0,0,0,8" />
+                                <TextBlock Text="{infra:Loc Preview.IndentHeader}" FontSize="12.5" FontWeight="Bold" Margin="0,0,0,8" TextWrapping="Wrap" />
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -77,67 +76,63 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="横書き" Style="{StaticResource FieldLabelStyle}" />
-                                        <CheckBox Content="段落を1字下げる"
-                                                  IsChecked="{Binding HorizontalIndentFirstChar, Mode=TwoWay}"
-                                                  FontSize="12" Margin="0,0,0,4" />
-                                        <CheckBox Content="「で始まる段落も下げる"
-                                                  IsChecked="{Binding HorizontalIndentDialogue, Mode=TwoWay}"
-                                                  IsEnabled="{Binding HorizontalIndentFirstChar}"
-                                                  FontSize="11.5"
-                                                  ToolTip="横書き時、会話文（「で始まる段落）も1字下げます" />
+                                        <TextBlock Text="{infra:Loc Preview.IndentHorizontal}" Style="{StaticResource FieldLabelStyle}" />
+                                        <CheckBox IsChecked="{Binding HorizontalIndentFirstChar, Mode=TwoWay}" FontSize="12" Margin="0,0,0,4">
+                                            <TextBlock Text="{infra:Loc Preview.IndentFirstChar}" TextWrapping="Wrap" />
+                                        </CheckBox>
+                                        <CheckBox IsChecked="{Binding HorizontalIndentDialogue, Mode=TwoWay}" IsEnabled="{Binding HorizontalIndentFirstChar}" FontSize="11.5">
+                                            <TextBlock Text="{infra:Loc Preview.IndentDialogue}" TextWrapping="Wrap" />
+                                        </CheckBox>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="縦書き" Style="{StaticResource FieldLabelStyle}" />
-                                        <CheckBox Content="段落を1字下げる"
-                                                  IsChecked="{Binding VerticalIndentFirstChar, Mode=TwoWay}"
-                                                  FontSize="12" Margin="0,0,0,4" />
-                                        <CheckBox Content="「で始まる段落も下げる"
-                                                  IsChecked="{Binding VerticalIndentDialogue, Mode=TwoWay}"
-                                                  IsEnabled="{Binding VerticalIndentFirstChar}"
-                                                  FontSize="11.5"
-                                                  ToolTip="縦書き時、会話文（「で始まる段落）も1字下げます" />
+                                        <TextBlock Text="{infra:Loc Preview.IndentVertical}" Style="{StaticResource FieldLabelStyle}" />
+                                        <CheckBox IsChecked="{Binding VerticalIndentFirstChar, Mode=TwoWay}" FontSize="12" Margin="0,0,0,4">
+                                            <TextBlock Text="{infra:Loc Preview.IndentFirstChar}" TextWrapping="Wrap" />
+                                        </CheckBox>
+                                        <CheckBox IsChecked="{Binding VerticalIndentDialogue, Mode=TwoWay}" IsEnabled="{Binding VerticalIndentFirstChar}" FontSize="11.5">
+                                            <TextBlock Text="{infra:Loc Preview.IndentDialogue}" TextWrapping="Wrap" />
+                                        </CheckBox>
                                     </StackPanel>
                                 </Grid>
-                                <TextBlock Text="※ 原稿ファイル (body.txt) は書き換えません" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,0" />
+                                <TextBlock Text="{infra:Loc Preview.IndentHint}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="📦 ファイル書き出し（アプリ不要の汎用形式）" Style="{StaticResource SectionTitleStyle}" />
-                        <TextBlock Text="本文・ルビ・挿絵・キャプションを一般的なファイル形式で書き出します。青空文庫形式は正式なルビ・挿絵・キャプション注記に対応しています。"
+                        <TextBlock Text="{infra:Loc Preview.ExportPanelHeader}" Style="{StaticResource SectionTitleStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="{infra:Loc Preview.ExportPanelHint}"
                                    FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
-                        <TextBlock Text="出力対象" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Text="{infra:Loc Preview.ScopeHeader}" Style="{StaticResource FieldLabelStyle}" />
                         <StackPanel Margin="0,0,0,10">
-                            <RadioButton Content="現在の話のみ" IsChecked="{Binding ExportFullNovel, Converter={StaticResource InverseBool}}" Margin="0,0,0,4" />
-                            <RadioButton Content="作品全体（全章・全話を1つに結合）" IsChecked="{Binding ExportFullNovel, Mode=TwoWay}" IsEnabled="{Binding CanExportFullNovel}" FontWeight="SemiBold" />
+                            <RadioButton Content="{infra:Loc Preview.ScopeCurrent}" IsChecked="{Binding ExportFullNovel, Converter={StaticResource InverseBool}}" Margin="0,0,0,4" />
+                            <RadioButton Content="{infra:Loc Preview.ScopeFullNovel}" IsChecked="{Binding ExportFullNovel, Mode=TwoWay}" IsEnabled="{Binding CanExportFullNovel}" FontWeight="SemiBold" />
                         </StackPanel>
 
-                        <TextBlock Text="青空文庫・プレーンテキスト出力時の字下げ反映" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Text="{infra:Loc Preview.ExportIndentModeLabel}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
                         <ComboBox ItemsSource="{Binding ExportIndentOptions}"
                                   DisplayMemberPath="DisplayName"
                                   SelectedValuePath="Mode"
                                   SelectedValue="{Binding ExportIndentMode, Mode=TwoWay}"
                                   Margin="0,0,0,10" />
 
-                        <CheckBox Content="出力先フォルダを毎回選択する（未チェック時は data/novels/.../exports/ へ出力）"
-                                  IsChecked="{Binding ChooseCustomExportFolder, Mode=TwoWay}"
-                                  Margin="0,0,0,12" />
+                        <CheckBox IsChecked="{Binding ChooseCustomExportFolder, Mode=TwoWay}" Margin="0,0,0,12">
+                            <TextBlock Text="{infra:Loc Preview.ChooseFolderCheck}" TextWrapping="Wrap" />
+                        </CheckBox>
 
-                        <Button Content="📘 青空文庫形式 ＋ 画像ファイルで出力" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ExportAozoraCommand}" Margin="0,0,0,8" />
-                        <Button Content="🌐 HTML ＋ 画像ファイルで出力" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportHtmlCommand}" Margin="0,0,0,8" />
-                        <Button Content="📝 Markdown ＋ 画像ファイルで出力" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportMarkdownCommand}" Margin="0,0,0,8" />
-                        <Button Content="📄 プレーンテキスト (UTF-8) で出力" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportPlainTextCommand}" Margin="0,0,0,12" />
+                        <Button Content="{infra:Loc Preview.ExportAozoraButton}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ExportAozoraCommand}" Margin="0,0,0,8" />
+                        <Button Content="{infra:Loc Preview.ExportHtmlButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportHtmlCommand}" Margin="0,0,0,8" />
+                        <Button Content="{infra:Loc Preview.ExportMarkdownButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportMarkdownCommand}" Margin="0,0,0,8" />
+                        <Button Content="{infra:Loc Preview.ExportPlainButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportPlainTextCommand}" Margin="0,0,0,12" />
 
                         <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
                             <StackPanel>
                                 <TextBlock Text="{Binding LastExportSummary}" FontSize="11.5" TextWrapping="Wrap" />
-                                <Button Content="📂 出力先フォルダを開く" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                <Button Content="{infra:Loc Preview.OpenFolderButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Margin="0,8,0,0" HorizontalAlignment="Left"
                                         Command="{Binding OpenLastExportFolderCommand}" />
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="青空文庫形式プレビュー（現在の話）" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Text="{infra:Loc Preview.TabAozora}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
                         <TextBox Text="{Binding AozoraPreviewText, Mode=OneWay}"
                                  IsReadOnly="True"
                                  AcceptsReturn="True"
