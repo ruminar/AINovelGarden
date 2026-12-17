@@ -404,6 +404,52 @@ public sealed class ExplorerTreeAndAssignmentTests : IDisposable
         Assert.True(FindEpisodeNode(vm.ExplorerTreeRoots, epA1.Id).IsEditingCurrent);
     }
 
+    [Fact]
+    public void AddEpisodeToNodeCommand_FromEpisodeNode_CreatesInSameChapterUncategorizedOrStandalone()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+
+        var ch1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" };
+        var ch2 = new NovelChapter { Order = 1, ChapterNumber = 2, Title = "第二章" };
+        var novel = new NovelProject { Title = "新規話追加テスト", Chapters = [ch1, ch2] };
+        repo.SaveNovel(novel, []);
+
+        var epCh1 = new NovelEpisode { NovelId = novel.Id, ChapterId = ch1.Id, EpisodeNumber = 1, Title = "1話", BodyText = "本文1" };
+        var epCh2 = new NovelEpisode { NovelId = novel.Id, ChapterId = ch2.Id, EpisodeNumber = 2, Title = "2話", BodyText = "本文2" };
+        var epUncat = new NovelEpisode { NovelId = novel.Id, ChapterId = string.Empty, EpisodeNumber = 3, Title = "未分類話", BodyText = "本文3" };
+        var epStandalone = new NovelEpisode { NovelId = string.Empty, ChapterId = string.Empty, EpisodeNumber = 1, Title = "未所属話", BodyText = "独立本文" };
+        repo.SaveEpisode(novel, epCh1);
+        repo.SaveEpisode(novel, epCh2);
+        repo.SaveEpisode(novel, epUncat);
+        repo.SaveEpisode(null, epStandalone);
+
+        var vm = new MainViewModel(paths);
+
+        // 1. Trigger AddEpisodeToNodeCommand on episode in Chapter 2 (while Chapter 1 episode is selected)
+        var ch2EpNode = FindEpisodeNode(vm.ExplorerTreeRoots, epCh2.Id);
+        vm.AddEpisodeToNodeCommand.Execute(ch2EpNode);
+        Assert.NotNull(vm.SelectedEpisode);
+        Assert.Equal(novel.Id, vm.SelectedEpisode!.Model.NovelId);
+        Assert.Equal(ch2.Id, vm.SelectedEpisode.Model.ChapterId);
+        Assert.NotEqual(epCh2.Id, vm.SelectedEpisode.Id);
+
+        // 2. Trigger AddEpisodeToNodeCommand on uncategorized episode -> creates new uncategorized episode in same novel
+        var uncatEpNode = FindEpisodeNode(vm.ExplorerTreeRoots, epUncat.Id);
+        vm.AddEpisodeToNodeCommand.Execute(uncatEpNode);
+        Assert.NotNull(vm.SelectedEpisode);
+        Assert.Equal(novel.Id, vm.SelectedEpisode!.Model.NovelId);
+        Assert.Equal(string.Empty, vm.SelectedEpisode.Model.ChapterId);
+        Assert.NotEqual(epUncat.Id, vm.SelectedEpisode.Id);
+
+        // 3. Trigger AddEpisodeToNodeCommand on standalone episode -> creates new standalone episode
+        var standaloneEpNode = FindEpisodeNode(vm.ExplorerTreeRoots, epStandalone.Id);
+        vm.AddEpisodeToNodeCommand.Execute(standaloneEpNode);
+        Assert.NotNull(vm.SelectedEpisode);
+        Assert.True(vm.SelectedEpisode!.Model.IsStandalone);
+        Assert.NotEqual(epStandalone.Id, vm.SelectedEpisode.Id);
+    }
+
     private static ExplorerTreeNodeViewModel FindEpisodeNode(IEnumerable<ExplorerTreeNodeViewModel> nodes, string episodeId)
     {
         foreach (var n in nodes)

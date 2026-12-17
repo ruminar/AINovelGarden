@@ -239,6 +239,8 @@ public partial class MainWindow : Window
         switch (node.Kind)
         {
             case ExplorerNodeKind.Episode:
+                AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStory")}", _viewModel.AddEpisodeToNodeCommand, node);
+                ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem($"✏ {loc.Get("Explorer.Context.RenameStory")}...", _viewModel.RenameTreeNodeCommand, node);
                 AddContextMenuItem($"📂 {loc.Get("Explorer.Context.ChangeAssignment")}", _viewModel.AssignEpisodeCommand, node);
                 AddContextMenuItem($"📑 {loc.Get("Explorer.Context.UnassignChapter")}", _viewModel.UnassignEpisodeChapterCommand, node, enabled: node.CanUnassignChapter);
