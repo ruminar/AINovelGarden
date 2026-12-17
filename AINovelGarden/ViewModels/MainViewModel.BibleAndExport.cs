@@ -172,6 +172,7 @@ public sealed partial class MainViewModel
             OnPropertyChanged(nameof(PendingCandidatesCount));
             OnPropertyChanged(nameof(HasPendingCandidates));
             OnPropertyChanged(nameof(PendingCandidatesNoticeText));
+        OnPropertyChanged(nameof(RedundancyTabLabel));
         }
     }
 
@@ -828,6 +829,7 @@ public sealed partial class MainViewModel
         foreach (var l in BibleLoreEntries) l.NotifyLanguageChanged();
         foreach (var f in BibleForeshadowings) f.NotifyLanguageChanged();
         foreach (var cand in PendingSettingCandidates) cand.NotifyLanguageChanged();
+        foreach (var red in RedundancySuggestions) red.NotifyLanguageChanged();
         foreach (var asset in ReferenceAssets) asset.NotifyLanguageChanged();
         foreach (var slot in CurrentIllustrations) slot.RefreshVersions();
         foreach (var node in _treeNodeByKey.Values) node.NotifyDisplayChanged();
@@ -852,6 +854,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(VisibilityButtonTooltip));
         OnPropertyChanged(nameof(UpdateProfileStatusText));
         OnPropertyChanged(nameof(PendingCandidatesNoticeText));
+        OnPropertyChanged(nameof(RedundancyTabLabel));
         if (IsWritingActive && IsQuickBibleSideActive)
         {
             OnPropertyChanged(nameof(QuickStoryBibleText));
@@ -1742,6 +1745,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(PendingCandidatesCount));
         OnPropertyChanged(nameof(HasPendingCandidates));
         OnPropertyChanged(nameof(PendingCandidatesNoticeText));
+        OnPropertyChanged(nameof(RedundancyTabLabel));
     }
 
     private void AdoptCandidate(CandidateItemViewModel candidateVm)

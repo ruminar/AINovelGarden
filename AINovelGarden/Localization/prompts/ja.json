@@ -48,5 +48,8 @@
   "Common.Unset": "（未設定）",
   "Common.NaturalNovelStyle": "三人称一元視点・情景描写と心理描写を大切にした自然な小説文体",
   "Common.DefaultArtStyle": "繊細な光と色彩のライトノベル・文芸挿絵風、豊かな背景描写、物語の情緒が伝わる構図",
-  "Bible.Context.RelationshipLine": "- {0} ⇔ {1}（{2}）: {3}"
+  "Bible.Context.RelationshipLine": "- {0} ⇔ {1}（{2}）: {3}",
+  "Redundancy.PreviousEpisodeHeader": "#### [比較資料・修正対象外] {0}: {1}",
+  "Redundancy.NoPreviousEpisodes": "（直前の話なし：現在の話の内部における重複表現・過剰な修飾のみを検査してください）",
+  "Redundancy.Prompt": "あなたは長編小説の推敲・文章引き締めを担当するプロの編集者です。\n直前の数話を比較資料として参照し、「現在の話」の本文に含まれる冗長表現（容姿・情景・心理・設定説明・意味・展開の重複、および過剰な修飾）を検出し、削除または短縮の候補を日本語で提案してください。\n\n### 厳守ルール\n- 出力言語は日本語とします。JSONのキー名および `category` の列挙値（`Appearance`, `Scenery`, `Psychology`, `Exposition`, `MeaningOrPlot`, `ExcessiveModifier`, `Other`）は英語のまま変更しないでください。\n- 直前の話はあくまで比較資料であり、修正対象は「現在の話」のみです。直前の話の本文から `beforeText` を抜き出さないでください。\n- 意図的な反復表現（リズム・強調・モチーフ）、伏線、物語上必要な情報・感情の積み上げは絶対に削除候補にしないでください。\n- `beforeText` は「現在の話」の本文から一字一句そのまま（改行・句読点・括弧を含め完全に一致する形で）抜き出してください。周囲と区別できるよう十分な長さ（1文または明確な節）にしてください。\n- `afterText` は短縮後の自然な小説文にしてください。完全削除する場合は空文字 `\"\"` にしてください。\n- 本文中の `{{ILLUSTRATION:...}}` マーカーは絶対に変更・削除しないでください。\n- 冗長な箇所がなければ `suggestions` は空配列 `[]` にしてください。無理に指摘を作らないでください。\n- 返答は必ず下記の厳密な JSON のみを返してください:\n```json\n{\n  \"summary\": \"全体の所見（簡潔に）\",\n  \"suggestions\": [\n    {\n      \"category\": \"Appearance | Scenery | Psychology | Exposition | MeaningOrPlot | ExcessiveModifier | Other\",\n      \"beforeText\": \"現在の話の本文からの完全一致抜粋\",\n      \"afterText\": \"短縮後の文章（完全削除なら空文字）\",\n      \"reason\": \"なぜ重複・過剰なのか、何を残して何を削るのかの簡潔な理由\",\n      \"referenceNote\": \"比較元（例: 第2話との重複 / 同話内 など）\"\n    }\n  ]\n}\n```\n\n=== 設定資料・伏線（伏線や重要設定は削除しないこと） ===\n{0}\n\n=== 直前の数話（比較資料のみ・修正対象外） ===\n{1}\n\n=== 現在の話（唯一の修正対象: {2} {3}） ===\n{4}"
 }

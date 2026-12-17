@@ -48,5 +48,8 @@
   "Common.Unset": "（未設定）",
   "Common.NaturalNovelStyle": "第三人稱單視角、注重場景描寫與心理刻畫的自然小說文風",
   "Common.DefaultArtStyle": "光影細膩的輕小說與文學插畫風格，背景層次豐富且富有情感氛圍",
-  "Bible.Context.RelationshipLine": "- {0} ⇔ {1}（{2}）: {3}"
+  "Bible.Context.RelationshipLine": "- {0} ⇔ {1}（{2}）: {3}",
+  "Redundancy.PreviousEpisodeHeader": "#### [僅供比較參考・禁止修改] {0}: {1}",
+  "Redundancy.NoPreviousEpisodes": "（無前文：請僅檢查目前話次內部的重複描寫與過度修飾）",
+  "Redundancy.Prompt": "你是負責長篇小說精修的專業編輯。\n請將前幾話僅作為比較參考，偵測「目前話次」本文中的冗餘內容（外貌、情景、心理、設定說明、語意/劇情的重複，以及過度修飾），並以繁體中文提出刪減或精簡建議。\n\n### 嚴格規則\n- `summary`、`reason`、`referenceNote` 請使用繁體中文。JSON 鍵名及 `category` 列舉值（`Appearance`, `Scenery`, `Psychology`, `Exposition`, `MeaningOrPlot`, `ExcessiveModifier`, `Other`）必須維持英文。\n- 前幾話僅供比較參考，唯一修改對象為「目前話次」，切勿從前幾話擷取 `beforeText`。\n- 切勿建議刪除刻意安排的重複修辭、伏筆或劇情必要資訊。\n- `beforeText` 必須是「目前話次」本文中的逐字精確原片段；`afterText` 為精簡後文字（完全刪除則為空字串 `\"\"`）。\n- 切勿修改或刪除 `{{ILLUSTRATION:...}}` 標記。\n- 若無須刪減，請回傳空陣列 `[]`。僅回傳嚴格 JSON：\n```json\n{\n  \"summary\": \"整體簡評\",\n  \"suggestions\": [\n    {\n      \"category\": \"Appearance | Scenery | Psychology | Exposition | MeaningOrPlot | ExcessiveModifier | Other\",\n      \"beforeText\": \"目前話次本文中的完全一致原片段\",\n      \"afterText\": \"精簡後文字（完全刪除則為空字串）\",\n      \"reason\": \"簡要說明重複或冗餘原因\",\n      \"referenceNote\": \"比較來源（如：與第2話重複 / 本話內）\"\n    }\n  ]\n}\n```\n\n=== 設定資料與伏筆（切勿刪除伏筆與關鍵設定） ===\n{0}\n\n=== 前幾話（僅供比較參考・禁止修改） ===\n{1}\n\n=== 目前話次（唯一修改對象: {2} {3}） ===\n{4}"
 }

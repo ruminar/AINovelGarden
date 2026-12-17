@@ -498,6 +498,9 @@ public sealed class ExplorerTreeAndAssignmentTests : IDisposable
         public Task<ConsistencyCheckResult> CheckConsistencyAsync(NovelProject novel, IReadOnlyList<NovelEpisode> targetEpisodes, AppSettings settings, CancellationToken ct = default) =>
             Task.FromResult(new ConsistencyCheckResult { Summary = "矛盾なし" });
 
+        public Task<RedundancyCheckResult> CheckRedundancyAsync(RedundancyCheckRequest request, AppSettings settings, CancellationToken ct = default) =>
+            Task.FromResult(new RedundancyCheckResult { Summary = "冗長箇所なし", CheckedBodySnapshot = request.CurrentEpisode.BodyText });
+
         public Task<IllustrationProposalResult> ProposeIllustrationsAsync(NovelProject novel, NovelEpisode episode, IReadOnlyList<ReferenceAsset> availableAssets, AppSettings settings, CancellationToken ct = default) =>
             Task.FromResult(new IllustrationProposalResult());
     }

@@ -40,6 +40,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<TimelineEventItemViewModel> BibleTimelineEvents { get; } = [];
     public ObservableCollection<CandidateItemViewModel> PendingSettingCandidates { get; } = [];
     public ObservableCollection<ConsistencyIssue> ConsistencyIssues { get; } = [];
+    public ObservableCollection<RedundancySuggestionViewModel> RedundancySuggestions { get; } = [];
     public ObservableCollection<ConsultationMessage> ConsultationMessages { get; } = [];
 
     // Presets
@@ -67,6 +68,7 @@ public sealed partial class MainViewModel : ObservableObject
     public event EventHandler<PreviewNavigationTarget>? PreviewTargetUpdated;
     public event EventHandler<PreviewAppearanceState>? PreviewAppearanceChanged;
     public event EventHandler<string>? InsertTextAtCaretRequested;
+    public event EventHandler<(int Start, int Length)>? SelectEditorRangeRequested;
     public Func<Task>? CheckForUpdatesHandlerAsync { get; set; }
 
     private string _activeTab = "Writing";
@@ -132,6 +134,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(IsAiWriteSideActive));
                 OnPropertyChanged(nameof(IsConsultSideActive));
+                OnPropertyChanged(nameof(IsRedundancySideActive));
                 OnPropertyChanged(nameof(IsQuickBibleSideActive));
                 if (value == "QuickBible")
                 {
@@ -147,6 +150,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool IsAiWriteSideActive => ActiveEditorSideTab == "AiWrite";
     public bool IsConsultSideActive => ActiveEditorSideTab == "Consult";
+    public bool IsRedundancySideActive => ActiveEditorSideTab == "Redundancy";
     public bool IsQuickBibleSideActive => ActiveEditorSideTab == "QuickBible";
 
     private string _activeBibleTab = "World";
@@ -195,6 +199,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(CanChangeUiLanguage));
                 OnPropertyChanged(nameof(CanSendConsultation));
+                OnPropertyChanged(nameof(CanApplyRedundancySuggestions));
             }
         }
     }
@@ -326,6 +331,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (SetProperty(ref _selectedEpisode, value))
             {
                 _isCurrentEpisodeDirty = false;
+                ClearRedundancyCheckState();
                 LoadSelectedEpisodeIntoEditor();
                 RecordLastWorkedEpisode(value?.Model);
                 UpdateEditingCurrentTreeNode();
@@ -444,6 +450,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (SelectedEpisode is null || SelectedEpisode.Model.BodyText == value) return;
             SelectedEpisode.Model.BodyText = value;
             MarkEpisodeDirty();
+            OnEpisodeBodyTextChangedForRedundancyCheck(value);
             OnPropertyChanged();
             OnPropertyChanged(nameof(CurrentWordCountText));
             SelectedEpisode.NotifyChanged();
@@ -616,6 +623,12 @@ public sealed partial class MainViewModel : ObservableObject
     public ICommand CheckConsistencyCurrentCommand { get; }
     public ICommand CheckConsistencyAllCommand { get; }
     public ICommand JumpToConsistencyIssueCommand { get; }
+    public ICommand CheckRedundancyCommand { get; }
+    public ICommand ApproveRedundancySuggestionCommand { get; }
+    public ICommand DismissRedundancySuggestionCommand { get; }
+    public ICommand ApproveAllRedundancySuggestionsCommand { get; }
+    public ICommand DismissAllRedundancySuggestionsCommand { get; }
+    public ICommand FocusRedundancySuggestionCommand { get; }
 
     // Story Bible commands
     public ICommand AddCharacterCommand { get; }
@@ -758,6 +771,22 @@ public sealed partial class MainViewModel : ObservableObject
         CheckConsistencyCurrentCommand = new AsyncRelayCommand(() => CheckConsistencyAsync(allEpisodes: false), () => SelectedNovel is not null && SelectedEpisode is not null && !IsSelectedEpisodeStandalone && !IsBusy, HandleAsyncError);
         CheckConsistencyAllCommand = new AsyncRelayCommand(() => CheckConsistencyAsync(allEpisodes: true), () => SelectedNovel is not null && CurrentEpisodes.Count > 0 && !IsBusy, HandleAsyncError);
         JumpToConsistencyIssueCommand = new RelayCommand(p => { if (p is ConsistencyIssue issue) JumpToConsistencyIssue(issue); });
+        CheckRedundancyCommand = new AsyncRelayCommand(CheckRedundancyAsync, () => SelectedEpisode is not null && !IsBusy, HandleAsyncError);
+        ApproveRedundancySuggestionCommand = new RelayCommand(
+            p => ApproveRedundancySuggestion(p as RedundancySuggestionViewModel),
+            p => SelectedEpisode is not null && !IsBusy && !IsRedundancyCheckStale && p is RedundancySuggestionViewModel);
+        DismissRedundancySuggestionCommand = new RelayCommand(
+            p => DismissRedundancySuggestion(p as RedundancySuggestionViewModel),
+            p => p is RedundancySuggestionViewModel);
+        ApproveAllRedundancySuggestionsCommand = new RelayCommand(
+            () => ApproveAllRedundancySuggestions(),
+            () => SelectedEpisode is not null && !IsBusy && !IsRedundancyCheckStale && RedundancySuggestions.Count > 0);
+        DismissAllRedundancySuggestionsCommand = new RelayCommand(
+            DismissAllRedundancySuggestions,
+            () => RedundancySuggestions.Count > 0);
+        FocusRedundancySuggestionCommand = new RelayCommand(
+            p => FocusRedundancySuggestion(p as RedundancySuggestionViewModel),
+            p => SelectedEpisode is not null && p is RedundancySuggestionViewModel);
 
         InitializeExplorerCommands();
 

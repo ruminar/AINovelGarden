@@ -580,6 +580,33 @@ public sealed class CandidateItemViewModel : ObservableObject
     }
 }
 
+public sealed class RedundancySuggestionViewModel : ObservableObject
+{
+    public RedundancySuggestion Model { get; }
+
+    public RedundancySuggestionViewModel(RedundancySuggestion model)
+    {
+        Model = model;
+    }
+
+    public string Id => Model.Id;
+    public RedundancyCategory Category => Model.Category;
+    public string CategoryDisplayName => Model.CategoryDisplayName;
+    public string BeforeText => Model.BeforeText;
+    public string AfterText => Model.AfterText;
+    public string AfterDisplayText => Model.AfterDisplayText;
+    public bool IsDeletion => Model.IsDeletion;
+    public string Reason => Model.Reason;
+    public string ReferenceNote => Model.ReferenceNote;
+    public bool HasReferenceNote => !string.IsNullOrWhiteSpace(Model.ReferenceNote);
+
+    public void NotifyLanguageChanged()
+    {
+        OnPropertyChanged(nameof(CategoryDisplayName));
+        OnPropertyChanged(nameof(AfterDisplayText));
+    }
+}
+
 public sealed class ReferenceAssetViewModel : ObservableObject
 {
     private readonly PortablePathService _paths;

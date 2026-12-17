@@ -46,10 +46,27 @@ public partial class WritingStudioView : UserControl
         if (e.OldValue is MainViewModel oldVm)
         {
             oldVm.InsertTextAtCaretRequested -= OnInsertTextAtCaretRequested;
+            oldVm.SelectEditorRangeRequested -= OnSelectEditorRangeRequested;
         }
         if (e.NewValue is MainViewModel newVm)
         {
             newVm.InsertTextAtCaretRequested += OnInsertTextAtCaretRequested;
+            newVm.SelectEditorRangeRequested += OnSelectEditorRangeRequested;
+        }
+    }
+
+    private void OnSelectEditorRangeRequested(object? sender, (int Start, int Length) range)
+    {
+        if (BodyEditorTextBox is null) return;
+        var text = BodyEditorTextBox.Text ?? string.Empty;
+        if (range.Start < 0 || range.Start >= text.Length) return;
+        var len = Math.Min(Math.Max(0, range.Length), text.Length - range.Start);
+        BodyEditorTextBox.Focus();
+        BodyEditorTextBox.Select(range.Start, len);
+        var lineIndex = BodyEditorTextBox.GetLineIndexFromCharacterIndex(range.Start);
+        if (lineIndex >= 0)
+        {
+            BodyEditorTextBox.ScrollToLine(lineIndex);
         }
     }
 
