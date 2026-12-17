@@ -759,5 +759,11 @@
   "Bible.Lore.ManagementLabelTooltip": "Optionales Label zur Unterscheidung gleichnamiger Lore-Karten (z. B. Vor dem Fall / Wiederaufbau / Anfang / Finale). Beeinflusst nicht den Namen in der Geschichte.",
   "Status.LoreDuplicated": "Lore-Eintrag „{0}“ wurde dupliziert (zunächst deaktiviert).",
   "Status.LoreEnabled": "Lore-Eintrag „{0}“ aktiviert (wird im KI-Kontext berücksichtigt).",
-  "Status.LoreDisabled": "Lore-Eintrag „{0}“ deaktiviert (vorübergehend vom KI-Kontext ausgeschlossen)."
+  "Status.LoreDisabled": "Lore-Eintrag „{0}“ deaktiviert (vorübergehend vom KI-Kontext ausgeschlossen).",
+  "Bible.Rel.EnableTooltip": "Abwählen, um vorübergehend aus dem KI-Story-Bible-Kontext auszuschließen",
+  "Bible.Rel.MenuTooltip": "Beziehungsaktionen (Duplizieren, Aktivieren, Deaktivieren, Löschen)",
+  "Status.RelationshipDuplicated": "Beziehung „{0}“ dupliziert (startet deaktiviert).",
+  "Status.RelationshipEnabled": "Beziehung „{0}“ aktiviert (im KI-Story-Bible-Kontext enthalten).",
+  "Status.RelationshipDisabled": "Beziehung „{0}“ deaktiviert (vorübergehend aus dem KI-Story-Bible-Kontext ausgeschlossen).",
+  "Status.RelationshipDeleted": "Beziehung „{0}“ gelöscht."
 }

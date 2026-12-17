@@ -500,6 +500,159 @@ public sealed class CharacterCardManagementTests : IDisposable
         Assert.Equal("再建後", vmReloaded.SelectedLore!.ManagementLabel);
     }
 
+    [Fact]
+    public void RelationshipCard_LegacyJsonWithoutIsEnabled_DefaultsToEnabled()
+    {
+        const string legacyJson = """
+        {
+          "Id": "rel-legacy01",
+          "FromCharacterName": "アリス",
+          "ToCharacterName": "レオン",
+          "RelationType": "幼馴染",
+          "Description": "昔からの友人"
+        }
+        """;
+
+        var rel = JsonSerializer.Deserialize<CharacterRelationship>(legacyJson);
+        Assert.NotNull(rel);
+        Assert.True(rel!.IsEnabled);
+        Assert.Equal("アリス", rel.FromCharacterName);
+        Assert.Equal("レオン", rel.ToCharacterName);
+    }
+
+    [Fact]
+    public async Task RelationshipCard_DuplicateCheckBoxMenuSyncPersistenceAiFilterAndDelete()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        var novel = new NovelProject { Title = "人物関係カードテスト" };
+        novel.Bible.Relationships.Add(new CharacterRelationship
+        {
+            FromCharacterName = "アリス",
+            ToCharacterName = "レオン",
+            RelationType = "敵対",
+            Description = "REL_EARLY_HOSTILE_DESC"
+        });
+        var ep = new NovelEpisode { NovelId = novel.Id, EpisodeNumber = 1, Title = "第一話", BodyText = "本文" };
+        repo.SaveNovel(novel, [ep]);
+        repo.SaveEpisode(novel, ep);
+
+        var vm = new MainViewModel(paths);
+        vm.ActiveTab = "Bible";
+        vm.ActiveBibleTab = "Relationships";
+
+        var rel1 = Assert.Single(vm.BibleRelationships);
+        Assert.True(rel1.IsEnabled);
+        Assert.Equal(1.0, rel1.CardOpacity);
+        Assert.False(vm.EnableRelationshipCommand.CanExecute(rel1));
+        Assert.True(vm.DisableRelationshipCommand.CanExecute(rel1));
+
+        // 1. Duplicate -> exact copy without suffix, starts disabled, inserted immediately after source
+        vm.DuplicateRelationshipCommand.Execute(rel1);
+        Assert.Equal(2, vm.BibleRelationships.Count);
+        var rel2 = vm.BibleRelationships[1];
+        Assert.NotEqual(rel1.Id, rel2.Id);
+        Assert.Equal("アリス", rel2.FromCharacterName);
+        Assert.Equal("レオン", rel2.ToCharacterName);
+        Assert.Equal("敵対", rel2.RelationType);
+        Assert.Equal("REL_EARLY_HOSTILE_DESC", rel2.Description);
+        Assert.DoesNotContain("コピー", rel2.RelationType);
+        Assert.False(rel2.IsEnabled);
+        Assert.True(rel2.IsDisabled);
+        Assert.True(rel2.CardOpacity < 1.0);
+        Assert.True(vm.EnableRelationshipCommand.CanExecute(rel2));
+        Assert.False(vm.DisableRelationshipCommand.CanExecute(rel2));
+
+        // Edit disabled duplicate independently -> original untouched
+        rel2.RelationType = "共闘";
+        rel2.Description = "REL_ALLY_DESC";
+        Assert.Equal("敵対", rel1.RelationType);
+        Assert.Equal("REL_EARLY_HOSTILE_DESC", rel1.Description);
+
+        // Duplicate rel2 into rel3 for the same character pair
+        var rel3 = vm.DuplicateRelationship(rel2)!;
+        rel3.RelationType = "秘密の契約";
+        rel3.Description = "REL_SECRET_PACT_DESC";
+
+        // 2. CheckBox toggle (direct IsEnabled property setter) and menu command stay synchronized & persist immediately
+        rel2.IsEnabled = true; // simulates CheckBox checked
+        Assert.True(rel2.IsEnabled);
+        Assert.Equal(1.0, rel2.CardOpacity);
+        Assert.False(vm.EnableRelationshipCommand.CanExecute(rel2));
+        Assert.True(vm.DisableRelationshipCommand.CanExecute(rel2));
+
+        vm.EnableRelationshipCommand.Execute(rel3); // simulates ⋯ menu Enable
+        Assert.True(rel3.IsEnabled);
+
+        rel1.IsEnabled = false; // simulates CheckBox unchecked
+        Assert.False(rel1.IsEnabled);
+        Assert.True(vm.EnableRelationshipCommand.CanExecute(rel1));
+        Assert.False(vm.DisableRelationshipCommand.CanExecute(rel1));
+
+        // Both rel2 and rel3 remain enabled simultaneously for the same pair (no auto-disable or auto-merge)
+        Assert.False(rel1.IsEnabled);
+        Assert.True(rel2.IsEnabled);
+        Assert.True(rel3.IsEnabled);
+
+        // 3. Reload in fresh MainViewModel -> persisted states restored cleanly
+        var vmReloaded = new MainViewModel(paths);
+        vmReloaded.ActiveTab = "Bible";
+        Assert.Equal(3, vmReloaded.BibleRelationships.Count);
+        Assert.False(vmReloaded.BibleRelationships[0].IsEnabled);
+        Assert.Equal("敵対", vmReloaded.BibleRelationships[0].RelationType);
+        Assert.True(vmReloaded.BibleRelationships[1].IsEnabled);
+        Assert.Equal("共闘", vmReloaded.BibleRelationships[1].RelationType);
+        Assert.True(vmReloaded.BibleRelationships[2].IsEnabled);
+        Assert.Equal("秘密の契約", vmReloaded.BibleRelationships[2].RelationType);
+
+        // 4. AI prompt filtering (shared by Antigravity CLI & Ollama): includes rel2 & rel3, excludes rel1
+        var loadedNovel = vmReloaded.SelectedNovel!.Model;
+        var ctx = StoryBibleService.BuildPromptContext(loadedNovel);
+        Assert.DoesNotContain("REL_EARLY_HOSTILE_DESC", ctx);
+        Assert.Contains("REL_ALLY_DESC", ctx);
+        Assert.Contains("REL_SECRET_PACT_DESC", ctx);
+
+        string? capturedOllamaBody = null;
+        using var http = new HttpClient(new StubHandler(async (req, ct) =>
+        {
+            if (req.RequestUri!.AbsolutePath == "/api/show")
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"model_info":{"qwen2.context_length":32768}}""", Encoding.UTF8, "application/json") };
+            capturedOllamaBody = await req.Content!.ReadAsStringAsync(ct);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"model":"qwen2.5:14b","message":{"role":"assistant","content":"{\"reply\":\"ok\",\"suggestedOutlineSnippet\":\"\"}"},"done":true,"done_reason":"stop"}""" + "\n", Encoding.UTF8, "application/x-ndjson")
+            };
+        }));
+        var ai = new NovelAiService(new AntigravityCliRunner(paths), new DpapiSecretStore(paths.SecretsFilePath), ollamaClient: new OllamaClient(http));
+        var ollamaSettings = new AppSettings { TextAiProvider = TextAiProviderKind.Ollama, OllamaModel = "qwen2.5:14b" };
+        await ai.ConsultStoryAsync(new ConsultationRequest { Novel = loadedNovel, CurrentEpisode = ep, UserMessage = "相談" }, ollamaSettings);
+        Assert.NotNull(capturedOllamaBody);
+        Assert.DoesNotContain("REL_EARLY_HOSTILE_DESC", capturedOllamaBody);
+        Assert.Contains("REL_ALLY_DESC", capturedOllamaBody);
+        Assert.Contains("REL_SECRET_PACT_DESC", capturedOllamaBody);
+
+        // 5. AdoptCandidate prefers enabled relationship over disabled historical one
+        StoryBibleService.AdoptCandidate(loadedNovel.Bible, new SettingCandidate
+        {
+            Kind = SettingCandidateKind.Relationship,
+            Name = "アリス",
+            ExtraField1 = "レオン",
+            ExtraField2 = "信頼する相棒",
+            Details = "背を預け合う仲になった"
+        });
+        Assert.DoesNotContain("背を預け合う仲になった", loadedNovel.Bible.Relationships[0].Description);
+        Assert.Contains("背を預け合う仲になった", loadedNovel.Bible.Relationships[1].Description);
+
+        // 6. Delete removes only the targeted card and persists
+        vmReloaded.DeleteRelationship(vmReloaded.BibleRelationships[0]);
+        Assert.Equal(2, vmReloaded.BibleRelationships.Count);
+        Assert.DoesNotContain(vmReloaded.BibleRelationships, r => r.RelationType == "敵対");
+
+        var vmAfterDelete = new MainViewModel(paths);
+        vmAfterDelete.ActiveTab = "Bible";
+        Assert.Equal(2, vmAfterDelete.BibleRelationships.Count);
+    }
+
     private sealed class StubHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

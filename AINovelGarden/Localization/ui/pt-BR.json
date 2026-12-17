@@ -759,5 +759,11 @@
   "Bible.Lore.ManagementLabelTooltip": "Rótulo opcional para distinguir cartões de lore com o mesmo nome (ex.: Antes da queda / Reconstruído / Início / Final). Não altera o nome na história.",
   "Status.LoreDuplicated": "Item de lore \"{0}\" duplicado (inicia desativado).",
   "Status.LoreEnabled": "Item de lore \"{0}\" ativado (incluído no contexto da IA).",
-  "Status.LoreDisabled": "Item de lore \"{0}\" desativado (temporariamente excluído do contexto da IA)."
+  "Status.LoreDisabled": "Item de lore \"{0}\" desativado (temporariamente excluído do contexto da IA).",
+  "Bible.Rel.EnableTooltip": "Desmarque para excluir temporariamente do contexto da bíblia da IA",
+  "Bible.Rel.MenuTooltip": "Ações do relacionamento (Duplicar, Ativar, Desativar, Excluir)",
+  "Status.RelationshipDuplicated": "Relacionamento \"{0}\" duplicado (inicia desativado).",
+  "Status.RelationshipEnabled": "Relacionamento \"{0}\" ativado (incluído no contexto da bíblia da IA).",
+  "Status.RelationshipDisabled": "Relacionamento \"{0}\" desativado (excluído temporariamente do contexto da bíblia da IA).",
+  "Status.RelationshipDeleted": "Relacionamento \"{0}\" excluído."
 }

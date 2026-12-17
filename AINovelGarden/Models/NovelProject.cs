@@ -81,6 +81,7 @@ public sealed class CharacterProfile
 public sealed class CharacterRelationship
 {
     public string Id { get; set; } = $"rel-{Guid.NewGuid().ToString("N")[..8]}";
+    public bool IsEnabled { get; set; } = true;
     public string FromCharacterName { get; set; } = string.Empty;
     public string ToCharacterName { get; set; } = string.Empty;
     public string RelationType { get; set; } = string.Empty;

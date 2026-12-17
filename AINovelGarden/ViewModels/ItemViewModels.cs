@@ -314,6 +314,26 @@ public sealed class RelationshipItemViewModel : ReorderableBibleItemViewModel
         Model = model;
     }
 
+    public string Id => Model.Id;
+
+    public bool IsEnabled
+    {
+        get => Model.IsEnabled;
+        set
+        {
+            if (Model.IsEnabled != value)
+            {
+                Model.IsEnabled = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsDisabled));
+                OnPropertyChanged(nameof(CardOpacity));
+            }
+        }
+    }
+
+    public bool IsDisabled => !Model.IsEnabled;
+    public double CardOpacity => Model.IsEnabled ? 1.0 : 0.52;
+
     public string FromCharacterName
     {
         get => Model.FromCharacterName;

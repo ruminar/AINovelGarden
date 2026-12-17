@@ -759,5 +759,11 @@
   "Bible.Lore.ManagementLabelTooltip": "用於在清單中區分同名固有設定卡片的選填標籤（例如：崩壞前 / 重建後 / 初期 / 終盤）。不會影響作中的名稱。",
   "Status.LoreDuplicated": "已複製固有設定「{0}」（複製後預設為停用狀態）。",
   "Status.LoreEnabled": "已啟用固有設定「{0}」（將提供給 AI 參考）。",
-  "Status.LoreDisabled": "已停用固有設定「{0}」（已暫時從 AI 設定資料中排除）。"
+  "Status.LoreDisabled": "已停用固有設定「{0}」（已暫時從 AI 設定資料中排除）。",
+  "Bible.Rel.EnableTooltip": "取消勾選可暫時從 AI 設定資料中排除",
+  "Bible.Rel.MenuTooltip": "關係操作選單（複製、啟用、停用、刪除）",
+  "Status.RelationshipDuplicated": "已複製人物關係「{0}」（複製後預設為停用狀態）。",
+  "Status.RelationshipEnabled": "已啟用人物關係「{0}」（將反映至 AI 設定資料）。",
+  "Status.RelationshipDisabled": "已停用人物關係「{0}」（暫時從 AI 設定資料中排除）。",
+  "Status.RelationshipDeleted": "已刪除人物關係「{0}」。"
 }

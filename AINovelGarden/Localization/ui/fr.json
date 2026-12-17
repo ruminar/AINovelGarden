@@ -759,5 +759,11 @@
   "Bible.Lore.ManagementLabelTooltip": "Libellé optionnel pour distinguer les cartes de lore portant le même nom (ex. : Avant la chute / Reconstruit / Début / Final). N'affecte pas le nom dans le récit.",
   "Status.LoreDuplicated": "Élément de lore « {0} » dupliqué (désactivé par défaut).",
   "Status.LoreEnabled": "Élément de lore « {0} » activé (inclus dans le contexte IA).",
-  "Status.LoreDisabled": "Élément de lore « {0} » désactivé (temporairement exclu du contexte IA)."
+  "Status.LoreDisabled": "Élément de lore « {0} » désactivé (temporairement exclu du contexte IA).",
+  "Bible.Rel.EnableTooltip": "Décocher pour exclure temporairement du contexte de la bible IA",
+  "Bible.Rel.MenuTooltip": "Actions de relation (Dupliquer, Activer, Désactiver, Supprimer)",
+  "Status.RelationshipDuplicated": "Relation « {0} » dupliquée (désactivée par défaut).",
+  "Status.RelationshipEnabled": "Relation « {0} » activée (incluse dans le contexte de la bible IA).",
+  "Status.RelationshipDisabled": "Relation « {0} » désactivée (temporairement exclue du contexte de la bible IA).",
+  "Status.RelationshipDeleted": "Relation « {0} » supprimée."
 }

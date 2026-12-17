@@ -57,11 +57,12 @@ public static class StoryBibleService
             }
         }
 
-        if (bible.Relationships.Count > 0)
+        var activeRelationships = bible.Relationships.Where(r => r.IsEnabled).ToList();
+        if (activeRelationships.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine(loc.GetPrompt("Bible.Context.RelationshipsHeading"));
-            foreach (var r in bible.Relationships)
+            foreach (var r in activeRelationships)
             {
                 sb.AppendLine(loc.FormatPrompt("Bible.Context.RelationshipLine", r.FromCharacterName, r.ToCharacterName, r.RelationType, r.Description));
             }
@@ -193,7 +194,8 @@ public static class StoryBibleService
             sb.AppendLine(loc.Get("Service.BibleMdRelationships"));
             foreach (var r in novel.Bible.Relationships)
             {
-                sb.AppendLine($"- **{r.FromCharacterName} ⇔ {r.ToCharacterName}** ({r.RelationType}): {r.Description}");
+                var disabledTag = r.IsEnabled ? "" : $" ({loc.Get("Bible.Char.DisabledBadge")})";
+                sb.AppendLine($"- **{r.FromCharacterName} ⇔ {r.ToCharacterName}** ({r.RelationType}){disabledTag}: {r.Description}");
             }
             sb.AppendLine();
         }
@@ -356,10 +358,11 @@ public static class StoryBibleService
                 var relType = string.IsNullOrWhiteSpace(candidate.ExtraField2) ? candidate.SubCategory.Trim() : candidate.ExtraField2.Trim();
                 var desc = string.IsNullOrWhiteSpace(candidate.Details) ? candidate.Summary.Trim() : candidate.Details.Trim();
                 var existingRel = bible.Relationships.FirstOrDefault(r =>
-                    (string.Equals(r.FromCharacterName.Trim(), fromName, StringComparison.OrdinalIgnoreCase) &&
-                     string.Equals(r.ToCharacterName.Trim(), toName, StringComparison.OrdinalIgnoreCase)) ||
-                    (string.Equals(r.FromCharacterName.Trim(), toName, StringComparison.OrdinalIgnoreCase) &&
-                     string.Equals(r.ToCharacterName.Trim(), fromName, StringComparison.OrdinalIgnoreCase)));
+                    r.IsEnabled &&
+                    ((string.Equals(r.FromCharacterName.Trim(), fromName, StringComparison.OrdinalIgnoreCase) &&
+                      string.Equals(r.ToCharacterName.Trim(), toName, StringComparison.OrdinalIgnoreCase)) ||
+                     (string.Equals(r.FromCharacterName.Trim(), toName, StringComparison.OrdinalIgnoreCase) &&
+                      string.Equals(r.ToCharacterName.Trim(), fromName, StringComparison.OrdinalIgnoreCase))));
                 if (existingRel is not null)
                 {
                     if (!string.IsNullOrWhiteSpace(relType)) existingRel.RelationType = relType;

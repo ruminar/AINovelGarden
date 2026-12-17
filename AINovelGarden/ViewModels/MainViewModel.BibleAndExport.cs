@@ -205,7 +205,7 @@ public sealed partial class MainViewModel
         foreach (var r in novel.Bible.Relationships)
         {
             var vm = new RelationshipItemViewModel(r);
-            AttachBibleItemDirtyHandler(vm);
+            AttachRelationshipHandlers(vm);
             BibleRelationships.Add(vm);
         }
         foreach (var l in novel.Bible.LoreEntries)
@@ -1074,6 +1074,36 @@ public sealed partial class MainViewModel
 
     // --- Story Bible CRUD & Drag Reordering ---
 
+    private bool _suppressRelationshipEnabledHandler;
+
+    private void AttachRelationshipHandlers(RelationshipItemViewModel vm)
+    {
+        AttachBibleItemDirtyHandler(vm);
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (_suppressRelationshipEnabledHandler || e.PropertyName != nameof(RelationshipItemViewModel.IsEnabled))
+            {
+                return;
+            }
+            PersistRelationshipEnabledChange(vm);
+        };
+    }
+
+    private void PersistRelationshipEnabledChange(RelationshipItemViewModel target)
+    {
+        if (SelectedNovel is null) return;
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+        MarkNovelDirty();
+        SaveCurrentNovel(showStatus: false);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+        RelayCommand.RaiseCanExecuteChanged();
+        StatusMessage = LocalizationService.Instance.Format(
+            target.IsEnabled ? "Status.RelationshipEnabled" : "Status.RelationshipDisabled",
+            target.SummaryLine);
+    }
     private void AttachBibleItemDirtyHandler(ReorderableBibleItemViewModel vm)
     {
         vm.PropertyChanged += (_, e) =>
@@ -1374,22 +1404,86 @@ public sealed partial class MainViewModel
         {
             FromCharacterName = first,
             ToCharacterName = second,
-            RelationType = loc.Get("Default.RelationType")
+            RelationType = loc.Get("Default.RelationType"),
+            IsEnabled = true
         };
         SelectedNovel.Model.Bible.Relationships.Add(rel);
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
         var vm = new RelationshipItemViewModel(rel);
-        AttachBibleItemDirtyHandler(vm);
+        AttachRelationshipHandlers(vm);
         BibleRelationships.Add(vm);
         SaveCurrentNovel(showStatus: false);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+        RelayCommand.RaiseCanExecuteChanged();
         StatusMessage = loc.Get("Status.RelationshipAdded");
     }
 
-    private void DeleteRelationship(RelationshipItemViewModel? vm)
+    public RelationshipItemViewModel? DuplicateRelationship(RelationshipItemViewModel? source)
+    {
+        if (SelectedNovel is null || source is null) return null;
+        var src = source.Model;
+        var clone = new CharacterRelationship
+        {
+            FromCharacterName = src.FromCharacterName,
+            ToCharacterName = src.ToCharacterName,
+            RelationType = src.RelationType,
+            Description = src.Description,
+            IsEnabled = false
+        };
+
+        var vmIndex = BibleRelationships.IndexOf(source);
+        var modelIndex = SelectedNovel.Model.Bible.Relationships.IndexOf(src);
+        var insertVmAt = vmIndex >= 0 ? vmIndex + 1 : BibleRelationships.Count;
+        var insertModelAt = modelIndex >= 0 ? modelIndex + 1 : SelectedNovel.Model.Bible.Relationships.Count;
+
+        SelectedNovel.Model.Bible.Relationships.Insert(insertModelAt, clone);
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
+
+        var vm = new RelationshipItemViewModel(clone);
+        AttachRelationshipHandlers(vm);
+        BibleRelationships.Insert(insertVmAt, vm);
+
+        SaveCurrentNovel(showStatus: false);
+        RelayCommand.RaiseCanExecuteChanged();
+        StatusMessage = LocalizationService.Instance.Format("Status.RelationshipDuplicated", clone.SummaryLine);
+        return vm;
+    }
+
+    public bool SetRelationshipEnabled(RelationshipItemViewModel? target, bool isEnabled)
+    {
+        if (SelectedNovel is null || target is null) return false;
+        if (target.IsEnabled == isEnabled) return false;
+
+        _suppressRelationshipEnabledHandler = true;
+        try
+        {
+            target.IsEnabled = isEnabled;
+        }
+        finally
+        {
+            _suppressRelationshipEnabledHandler = false;
+        }
+
+        PersistRelationshipEnabledChange(target);
+        return true;
+    }
+
+    public void DeleteRelationship(RelationshipItemViewModel? vm)
     {
         if (SelectedNovel is null || vm is null) return;
         SelectedNovel.Model.Bible.Relationships.Remove(vm.Model);
+        SelectedNovel.Model.Bible.LastUpdatedAt = DateTimeOffset.Now;
         BibleRelationships.Remove(vm);
         SaveCurrentNovel(showStatus: false);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+        RelayCommand.RaiseCanExecuteChanged();
+        StatusMessage = LocalizationService.Instance.Format("Status.RelationshipDeleted", vm.SummaryLine);
     }
 
     private void AddLoreEntry()

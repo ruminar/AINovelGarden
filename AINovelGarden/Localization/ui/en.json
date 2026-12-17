@@ -759,5 +759,11 @@
   "Bible.Lore.ManagementLabelTooltip": "Optional label to distinguish lore cards with the same name (e.g., Before Fall / Rebuilt / Early Arc / Finale). Does not affect the in-story name.",
   "Status.LoreDuplicated": "Duplicated lore entry \"{0}\" (starts disabled).",
   "Status.LoreEnabled": "Enabled lore entry \"{0}\" (included in AI Story Bible context).",
-  "Status.LoreDisabled": "Disabled lore entry \"{0}\" (temporarily excluded from AI Story Bible context)."
+  "Status.LoreDisabled": "Disabled lore entry \"{0}\" (temporarily excluded from AI Story Bible context).",
+  "Bible.Rel.EnableTooltip": "Uncheck to temporarily exclude from AI Story Bible context",
+  "Bible.Rel.MenuTooltip": "Relationship actions (Duplicate, Enable, Disable, Delete)",
+  "Status.RelationshipDuplicated": "Duplicated relationship \"{0}\" (starts disabled).",
+  "Status.RelationshipEnabled": "Enabled relationship \"{0}\" (included in AI Story Bible context).",
+  "Status.RelationshipDisabled": "Disabled relationship \"{0}\" (temporarily excluded from AI Story Bible context).",
+  "Status.RelationshipDeleted": "Deleted relationship \"{0}\"."
 }

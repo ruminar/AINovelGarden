@@ -625,6 +625,9 @@ public sealed partial class MainViewModel : ObservableObject
     public ICommand DeleteCharacterCommand { get; }
     public ICommand ImportCharacterReferenceAssetCommand { get; }
     public ICommand AddRelationshipCommand { get; }
+    public ICommand DuplicateRelationshipCommand { get; }
+    public ICommand EnableRelationshipCommand { get; }
+    public ICommand DisableRelationshipCommand { get; }
     public ICommand DeleteRelationshipCommand { get; }
     public ICommand AddLoreEntryCommand { get; }
     public ICommand DuplicateLoreEntryCommand { get; }
@@ -770,6 +773,15 @@ public sealed partial class MainViewModel : ObservableObject
             p => SelectedNovel is not null && (p as CharacterItemViewModel ?? SelectedCharacter) is not null);
         ImportCharacterReferenceAssetCommand = new RelayCommand(ImportCharacterReferenceAsset, () => SelectedCharacter is not null);
         AddRelationshipCommand = new RelayCommand(AddRelationship, () => SelectedNovel is not null);
+        DuplicateRelationshipCommand = new RelayCommand(
+            p => DuplicateRelationship(p as RelationshipItemViewModel),
+            p => SelectedNovel is not null && p is RelationshipItemViewModel);
+        EnableRelationshipCommand = new RelayCommand(
+            p => SetRelationshipEnabled(p as RelationshipItemViewModel, true),
+            p => SelectedNovel is not null && p is RelationshipItemViewModel { IsEnabled: false });
+        DisableRelationshipCommand = new RelayCommand(
+            p => SetRelationshipEnabled(p as RelationshipItemViewModel, false),
+            p => SelectedNovel is not null && p is RelationshipItemViewModel { IsEnabled: true });
         DeleteRelationshipCommand = new RelayCommand(p => DeleteRelationship(p as RelationshipItemViewModel));
         AddLoreEntryCommand = new RelayCommand(AddLoreEntry, () => SelectedNovel is not null);
         DuplicateLoreEntryCommand = new RelayCommand(

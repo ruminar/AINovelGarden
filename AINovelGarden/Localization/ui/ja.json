@@ -759,5 +759,11 @@
   "Bible.Lore.ManagementLabelTooltip": "同名カードを一覧で識別するための任意ラベル（例: 崩壊前 / 再建後 / 初期設定 / 終盤）。作中の固有設定名には影響しません。",
   "Status.LoreDuplicated": "固有設定「{0}」を複製しました（複製直後は無効状態です）。",
   "Status.LoreEnabled": "固有設定「{0}」を有効化しました（AI設定資料へ反映されます）。",
-  "Status.LoreDisabled": "固有設定「{0}」を無効化しました（AI設定資料から一時除外されます）。"
+  "Status.LoreDisabled": "固有設定「{0}」を無効化しました（AI設定資料から一時除外されます）。",
+  "Bible.Rel.EnableTooltip": "チェックを外すとAI設定資料から一時除外されます",
+  "Bible.Rel.MenuTooltip": "関係の操作メニュー（複製・有効化・無効化・削除）",
+  "Status.RelationshipDuplicated": "人物関係「{0}」を複製しました（複製直後は無効状態です）。",
+  "Status.RelationshipEnabled": "人物関係「{0}」を有効化しました（AI設定資料へ反映されます）。",
+  "Status.RelationshipDisabled": "人物関係「{0}」を無効化しました（AI設定資料から一時除外されます）。",
+  "Status.RelationshipDeleted": "人物関係「{0}」を削除しました。"
 }

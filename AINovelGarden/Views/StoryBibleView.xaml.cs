@@ -104,6 +104,54 @@ public partial class StoryBibleView : UserControl
         menu.Items.Add(deleteItem);
     }
 
+    private void RelationshipMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button ||
+            button.DataContext is not RelationshipItemViewModel target ||
+            DataContext is not MainViewModel vm)
+        {
+            return;
+        }
+
+        var loc = LocalizationService.Instance;
+        var menu = new ContextMenu
+        {
+            PlacementTarget = button,
+            Placement = PlacementMode.Bottom,
+            HorizontalOffset = 0,
+            VerticalOffset = 2
+        };
+
+        var duplicateItem = new MenuItem { Header = loc.Get("Bible.Char.Context.Duplicate") };
+        duplicateItem.Click += (_, _) => vm.DuplicateRelationship(target);
+        menu.Items.Add(duplicateItem);
+
+        var enableItem = new MenuItem
+        {
+            Header = loc.Get("Bible.Char.Context.Enable"),
+            IsEnabled = !target.IsEnabled
+        };
+        enableItem.Click += (_, _) => vm.SetRelationshipEnabled(target, true);
+        menu.Items.Add(enableItem);
+
+        var disableItem = new MenuItem
+        {
+            Header = loc.Get("Bible.Char.Context.Disable"),
+            IsEnabled = target.IsEnabled
+        };
+        disableItem.Click += (_, _) => vm.SetRelationshipEnabled(target, false);
+        menu.Items.Add(disableItem);
+
+        menu.Items.Add(new Separator());
+
+        var deleteItem = new MenuItem { Header = loc.Get("Bible.Char.Context.Delete") };
+        deleteItem.Click += (_, _) => vm.DeleteRelationship(target);
+        menu.Items.Add(deleteItem);
+
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
     private void BibleItem_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         _dragCandidate = null;
