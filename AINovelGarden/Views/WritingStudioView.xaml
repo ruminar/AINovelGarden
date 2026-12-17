@@ -6,8 +6,8 @@
         <!-- Empty state if no episode selected -->
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                     Visibility="{Binding HasSelectedEpisode, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}">
-            <TextBlock Text="✍ 執筆するエピソードを選択するか、新しく作成してください" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,8" />
-            <Button Content="＋ 新しいエピソードを作成" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding NewEpisodeCommand}" HorizontalAlignment="Center" />
+            <TextBlock Text="✍ 執筆する話を選択するか、新しく作成してください" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,8" />
+            <Button Content="＋ 新規話を作成" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding NewEpisodeCommand}" HorizontalAlignment="Center" />
         </StackPanel>
 
         <!-- Main Resizable Writing Workspace -->
@@ -38,18 +38,29 @@
                                 <ColumnDefinition Width="105" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="所属章" Style="{StaticResource FieldLabelStyle}" />
-                                <ComboBox ItemsSource="{Binding CurrentChapters}"
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right"
+                                            Content="変更"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Padding="5,1"
+                                            FontSize="10"
+                                            Command="{Binding AssignEpisodeCommand}"
+                                            ToolTip="作品・章・未分類・未所属の所属を変更" />
+                                    <TextBlock Text="所属章" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ComboBox ItemsSource="{Binding EpisodeChapterChoices}"
                                           DisplayMemberPath="DisplayTitle"
                                           SelectedValuePath="Id"
-                                          SelectedValue="{Binding EpisodeChapterId, Mode=TwoWay}" />
+                                          SelectedValue="{Binding EpisodeChapterId, Mode=TwoWay}"
+                                          IsEnabled="{Binding CanChangeEpisodeChapter}"
+                                          ToolTip="{Binding EpisodeAssignmentBadgeText}" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="話数" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBox Text="{Binding EpisodeNumber, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
                             <StackPanel Grid.Column="4">
-                                <TextBlock Text="エピソードタイトル" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="話タイトル" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBox Text="{Binding EpisodeTitle, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold" />
                             </StackPanel>
                             <StackPanel Grid.Column="6">
@@ -118,10 +129,13 @@
                         </UniformGrid>
                     </Border>
 
-                    <!-- Panel A: AI Drafting, Continuing, Revising, Extracting -->
-                    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                  Visibility="{Binding IsAiWriteSideActive, Converter={StaticResource BoolToVis}}">
-                        <StackPanel>
+                    <!-- Side Panel Stack (single Grid fills full card width & height) -->
+                    <Grid>
+                        <!-- Panel A: AI Drafting, Continuing, Revising, Extracting -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Visibility="{Binding IsAiWriteSideActive, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Margin="0,0,6,0">
                             <!-- Pending candidates notice -->
                             <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10"
                                     Visibility="{Binding HasPendingCandidates, Converter={StaticResource BoolToVis}}">
@@ -287,6 +301,7 @@
                                  Background="{DynamicResource SurfaceSubtleBrush}"
                                  PreviewMouseWheel="ConsultationArea_PreviewMouseWheel" />
                     </DockPanel>
+                    </Grid>
                 </DockPanel>
             </Border>
         </infra:SplitPanelGrid>

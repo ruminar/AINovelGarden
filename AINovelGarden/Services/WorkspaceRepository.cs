@@ -1,6 +1,5 @@
 using System.IO;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using AINovelGarden.Models;
 
@@ -9,17 +8,11 @@ namespace AINovelGarden.Services;
 /// <summary>
 /// Persists all settings, reference assets, novels, Story Bibles (story-bible.md),
 /// and episodes (human-readable UTF-8 body.txt + episode.json + images/) strictly inside <AppDir>/data/.
-/// No proprietary database is used; all manuscripts and images remain accessible without the app.
+/// Uses source-generated System.Text.Json serialization for fast startup and supports lazy body.txt loading.
 /// </summary>
 public sealed class WorkspaceRepository
 {
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        PropertyNameCaseInsensitive = true
-    };
 
     private readonly PortablePathService _paths;
 
@@ -43,14 +36,14 @@ public sealed class WorkspaceRepository
         if (readOnly)
         {
             var raw = File.ReadAllText(_paths.SettingsFilePath, Encoding.UTF8);
-            return JsonSerializer.Deserialize<AppSettings>(raw, JsonOptions)
+            return JsonSerializer.Deserialize(raw, AppJsonContext.Pretty.AppSettings)
                    ?? throw new InvalidDataException("設定ファイル (settings.json) の形式が不正です。");
         }
 
         try
         {
             var json = File.ReadAllText(_paths.SettingsFilePath, Encoding.UTF8);
-            return JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
+            return JsonSerializer.Deserialize(json, AppJsonContext.Pretty.AppSettings) ?? new AppSettings();
         }
         catch
         {
@@ -61,7 +54,7 @@ public sealed class WorkspaceRepository
     public void SaveSettings(AppSettings settings)
     {
         _paths.EnsureDirectories();
-        var json = JsonSerializer.Serialize(settings, JsonOptions);
+        var json = JsonSerializer.Serialize(settings, AppJsonContext.Pretty.AppSettings);
         File.WriteAllText(_paths.SettingsFilePath, json, Utf8NoBom);
     }
 
@@ -75,7 +68,7 @@ public sealed class WorkspaceRepository
         try
         {
             var json = File.ReadAllText(_paths.AssetsIndexFilePath, Encoding.UTF8);
-            return JsonSerializer.Deserialize<List<ReferenceAsset>>(json, JsonOptions) ?? [];
+            return JsonSerializer.Deserialize(json, AppJsonContext.Pretty.ListReferenceAsset) ?? [];
         }
         catch
         {
@@ -86,7 +79,7 @@ public sealed class WorkspaceRepository
     public void SaveReferenceAssets(IEnumerable<ReferenceAsset> assets)
     {
         _paths.EnsureDirectories();
-        var json = JsonSerializer.Serialize(assets.ToList(), JsonOptions);
+        var json = JsonSerializer.Serialize(assets.ToList(), AppJsonContext.Pretty.ListReferenceAsset);
         File.WriteAllText(_paths.AssetsIndexFilePath, json, Utf8NoBom);
     }
 
@@ -172,7 +165,7 @@ public sealed class WorkspaceRepository
             try
             {
                 var json = File.ReadAllText(metaPath, Encoding.UTF8);
-                var novel = JsonSerializer.Deserialize<NovelProject>(json, JsonOptions);
+                var novel = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.NovelProject);
                 if (novel is not null)
                 {
                     novel.FolderName = Path.GetFileName(dir);
@@ -180,8 +173,9 @@ public sealed class WorkspaceRepository
                     novel.Chapters ??= [];
                     if (novel.Chapters.Count == 0)
                     {
-                        novel.Chapters.Add(new NovelChapter { Order = 0, Title = "第一章" });
+                        novel.Chapters.Add(new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" });
                     }
+                    NovelStructureOrder.EnsureChapterNumbersInitialized(novel);
                     result.Add(novel);
                 }
             }
@@ -205,8 +199,9 @@ public sealed class WorkspaceRepository
 
         if (novel.Chapters.Count == 0)
         {
-            novel.Chapters.Add(new NovelChapter { Order = 0, Title = "第一章" });
+            novel.Chapters.Add(new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" });
         }
+        NovelStructureOrder.EnsureChapterNumbersInitialized(novel);
 
         novel.UpdatedAt = DateTimeOffset.Now;
         var novelDir = _paths.GetNovelDirectory(novel.FolderName);
@@ -214,11 +209,11 @@ public sealed class WorkspaceRepository
         Directory.CreateDirectory(_paths.GetNovelEpisodesDirectory(novel.FolderName));
         Directory.CreateDirectory(_paths.GetNovelExportsDirectory(novel.FolderName));
 
-        var json = JsonSerializer.Serialize(novel, JsonOptions);
+        var json = JsonSerializer.Serialize(novel, AppJsonContext.Pretty.NovelProject);
         File.WriteAllText(Path.Combine(novelDir, "novel.json"), json, Utf8NoBom);
 
         // Always keep an app-independent human-readable Story Bible Markdown file
-        var loadedEpisodes = episodes ?? LoadEpisodesForNovel(novel, readOnly: true);
+        var loadedEpisodes = episodes ?? LoadEpisodesForNovel(novel, readOnly: true, loadBodies: false);
         var bibleMd = StoryBibleService.BuildStandaloneBibleMarkdown(novel, loadedEpisodes);
         File.WriteAllText(Path.Combine(novelDir, "story-bible.md"), bibleMd, Utf8NoBom);
     }
@@ -237,7 +232,7 @@ public sealed class WorkspaceRepository
         }
     }
 
-    public List<NovelEpisode> LoadEpisodesForNovel(NovelProject novel, bool readOnly = false)
+    public List<NovelEpisode> LoadEpisodesForNovel(NovelProject novel, bool readOnly = false, bool loadBodies = true)
     {
         if (string.IsNullOrWhiteSpace(novel.FolderName))
         {
@@ -262,16 +257,25 @@ public sealed class WorkspaceRepository
             try
             {
                 var json = File.ReadAllText(metaPath, Encoding.UTF8);
-                var ep = JsonSerializer.Deserialize<NovelEpisode>(json, JsonOptions);
+                var ep = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.NovelEpisode);
                 if (ep is not null)
                 {
                     ep.FolderName = Path.GetFileName(dir);
                     ep.NovelId = novel.Id;
 
-                    var bodyPath = Path.Combine(dir, "body.txt");
-                    if (File.Exists(bodyPath))
+                    if (loadBodies)
                     {
-                        ep.BodyText = File.ReadAllText(bodyPath, Encoding.UTF8);
+                        var bodyPath = Path.Combine(dir, "body.txt");
+                        ep.BodyText = File.Exists(bodyPath)
+                            ? File.ReadAllText(bodyPath, Encoding.UTF8)
+                            : string.Empty;
+                        ep.IsBodyLoaded = true;
+                        ep.CachedWordCount ??= NovelExportService.CountReadableChars(ep.BodyText);
+                    }
+                    else
+                    {
+                        ep.BodyText = string.Empty;
+                        ep.IsBodyLoaded = false;
                     }
 
                     result.Add(ep);
@@ -283,54 +287,213 @@ public sealed class WorkspaceRepository
             }
         }
 
-        var chapterOrderMap = novel.Chapters
-            .Select((ch, idx) => (ch.Id, Order: idx))
-            .ToDictionary(x => x.Id, x => x.Order, StringComparer.Ordinal);
+        return NovelStructureOrder.OrderEpisodes(novel, result);
+    }
+
+    public List<NovelEpisode> LoadStandaloneEpisodes(bool readOnly = false, bool loadBodies = false)
+    {
+        if (!readOnly)
+        {
+            _paths.EnsureDirectories();
+        }
+
+        if (!Directory.Exists(_paths.StandaloneEpisodesDirectory))
+        {
+            return [];
+        }
+
+        var result = new List<NovelEpisode>();
+        foreach (var dir in Directory.GetDirectories(_paths.StandaloneEpisodesDirectory))
+        {
+            var folderName = Path.GetFileName(dir);
+            if (string.Equals(folderName, "_exports", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var metaPath = Path.Combine(dir, "episode.json");
+            if (!File.Exists(metaPath))
+            {
+                continue;
+            }
+
+            try
+            {
+                var json = File.ReadAllText(metaPath, Encoding.UTF8);
+                var ep = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.NovelEpisode);
+                if (ep is not null)
+                {
+                    ep.FolderName = folderName;
+                    ep.NovelId = string.Empty;
+                    ep.ChapterId = string.Empty;
+
+                    if (loadBodies)
+                    {
+                        var bodyPath = Path.Combine(dir, "body.txt");
+                        ep.BodyText = File.Exists(bodyPath)
+                            ? File.ReadAllText(bodyPath, Encoding.UTF8)
+                            : string.Empty;
+                        ep.IsBodyLoaded = true;
+                        ep.CachedWordCount ??= NovelExportService.CountReadableChars(ep.BodyText);
+                    }
+                    else
+                    {
+                        ep.BodyText = string.Empty;
+                        ep.IsBodyLoaded = false;
+                    }
+
+                    result.Add(ep);
+                }
+            }
+            catch
+            {
+                // Skip malformed entry
+            }
+        }
 
         return result
-            .OrderBy(e => chapterOrderMap.TryGetValue(e.ChapterId, out var chOrder) ? chOrder : int.MaxValue)
+            .OrderBy(e => e.SortOrder ?? int.MaxValue)
+            .ThenByDescending(e => e.UpdatedAt)
             .ThenBy(e => e.EpisodeNumber)
-            .ThenBy(e => e.CreatedAt)
             .ToList();
     }
 
-    public void SaveEpisode(NovelProject novel, NovelEpisode episode)
+    public void EnsureEpisodeBodyLoaded(NovelProject? novel, NovelEpisode episode)
     {
-        _paths.EnsureDirectories();
-        if (string.IsNullOrWhiteSpace(novel.FolderName))
-        {
-            SaveNovel(novel, []);
-        }
-
-        if (string.IsNullOrWhiteSpace(episode.FolderName))
-        {
-            var slug = PortablePathService.SanitizePathSegment(episode.Title, $"ep{episode.EpisodeNumber:D3}");
-            episode.FolderName = $"ep{episode.EpisodeNumber:D3}_{slug}_{episode.Id[..6]}";
-        }
-
-        episode.NovelId = novel.Id;
-        episode.UpdatedAt = DateTimeOffset.Now;
-
-        var epDir = _paths.GetEpisodeDirectory(novel.FolderName, episode.FolderName);
-        var imagesDir = _paths.GetEpisodeImagesDirectory(novel.FolderName, episode.FolderName);
-        Directory.CreateDirectory(epDir);
-        Directory.CreateDirectory(imagesDir);
-
-        // Save plain UTF-8 manuscript file directly so it can be edited/read without the app
-        File.WriteAllText(Path.Combine(epDir, "body.txt"), episode.BodyText ?? string.Empty, Utf8NoBom);
-
-        var json = JsonSerializer.Serialize(episode, JsonOptions);
-        File.WriteAllText(Path.Combine(epDir, "episode.json"), json, Utf8NoBom);
-    }
-
-    public void DeleteEpisode(NovelProject novel, NovelEpisode episode)
-    {
-        if (string.IsNullOrWhiteSpace(novel.FolderName) || string.IsNullOrWhiteSpace(episode.FolderName))
+        if (episode.IsBodyLoaded)
         {
             return;
         }
 
-        var dir = _paths.GetEpisodeDirectory(novel.FolderName, episode.FolderName);
+        var novelFolder = novel?.FolderName;
+        if (!string.IsNullOrWhiteSpace(episode.FolderName) &&
+            (novel is null || !string.IsNullOrWhiteSpace(novelFolder)))
+        {
+            var bodyPath = Path.Combine(_paths.GetEpisodeDirectory(novelFolder, episode.FolderName), "body.txt");
+            if (File.Exists(bodyPath))
+            {
+                episode.BodyText = File.ReadAllText(bodyPath, Encoding.UTF8);
+            }
+        }
+
+        episode.IsBodyLoaded = true;
+        episode.CachedWordCount = NovelExportService.CountReadableChars(episode.BodyText);
+    }
+
+    public void EnsureEpisodeBodiesLoaded(NovelProject? novel, IEnumerable<NovelEpisode> episodes)
+    {
+        foreach (var ep in episodes)
+        {
+            EnsureEpisodeBodyLoaded(novel, ep);
+        }
+    }
+
+    public void SaveEpisode(NovelProject? novel, NovelEpisode episode)
+    {
+        _paths.EnsureDirectories();
+        if (novel is not null && string.IsNullOrWhiteSpace(novel.FolderName))
+        {
+            SaveNovel(novel, []);
+        }
+
+        var novelFolder = novel?.FolderName;
+        if (string.IsNullOrWhiteSpace(episode.FolderName))
+        {
+            episode.FolderName = GenerateUniqueEpisodeFolderName(novelFolder, episode);
+        }
+
+        episode.NovelId = novel?.Id ?? string.Empty;
+        if (novel is null)
+        {
+            episode.ChapterId = string.Empty;
+        }
+        episode.UpdatedAt = DateTimeOffset.Now;
+
+        var epDir = _paths.GetEpisodeDirectory(novelFolder, episode.FolderName);
+        var imagesDir = _paths.GetEpisodeImagesDirectory(novelFolder, episode.FolderName);
+        Directory.CreateDirectory(epDir);
+        Directory.CreateDirectory(imagesDir);
+
+        // Only write body.txt when the body is actually loaded, never overwriting an unloaded episode with empty text.
+        if (episode.IsBodyLoaded)
+        {
+            episode.CachedWordCount = NovelExportService.CountReadableChars(episode.BodyText);
+            File.WriteAllText(Path.Combine(epDir, "body.txt"), episode.BodyText ?? string.Empty, Utf8NoBom);
+        }
+
+        var json = JsonSerializer.Serialize(episode, AppJsonContext.Pretty.NovelEpisode);
+        File.WriteAllText(Path.Combine(epDir, "episode.json"), json, Utf8NoBom);
+    }
+
+    /// <summary>
+    /// Safely changes an episode's assignment (novel, chapter, uncategorized, or standalone/unassigned)
+    /// while preserving body.txt, illustrations/images, preview files, and all episode metadata.
+    /// </summary>
+    public void MoveEpisode(
+        NovelEpisode episode,
+        NovelProject? sourceNovel,
+        NovelProject? targetNovel,
+        string? targetChapterId)
+    {
+        _paths.EnsureDirectories();
+
+        var normalizedChapterId = string.Empty;
+        if (targetNovel is not null && !string.IsNullOrWhiteSpace(targetChapterId) &&
+            targetNovel.Chapters.Any(c => string.Equals(c.Id, targetChapterId, StringComparison.Ordinal)))
+        {
+            normalizedChapterId = targetChapterId;
+        }
+
+        var sameContainer = string.Equals(sourceNovel?.Id ?? string.Empty, targetNovel?.Id ?? string.Empty, StringComparison.Ordinal);
+        if (sameContainer)
+        {
+            episode.ChapterId = normalizedChapterId;
+            SaveEpisode(targetNovel, episode);
+            return;
+        }
+
+        if (targetNovel is not null && string.IsNullOrWhiteSpace(targetNovel.FolderName))
+        {
+            SaveNovel(targetNovel, []);
+        }
+
+        var sourceFolder = sourceNovel?.FolderName;
+        var targetFolder = targetNovel?.FolderName;
+        var targetParentDir = targetNovel is null
+            ? _paths.StandaloneEpisodesDirectory
+            : _paths.GetNovelEpisodesDirectory(targetFolder!);
+        Directory.CreateDirectory(targetParentDir);
+
+        var sourceDir = !string.IsNullOrWhiteSpace(episode.FolderName) &&
+                        (sourceNovel is null || !string.IsNullOrWhiteSpace(sourceFolder))
+            ? _paths.GetEpisodeDirectory(sourceFolder, episode.FolderName)
+            : null;
+
+        var destFolderName = ResolveCollisionFreeEpisodeFolderName(targetFolder, episode);
+        var destDir = _paths.GetEpisodeDirectory(targetFolder, destFolderName);
+
+        if (sourceDir is not null && Directory.Exists(sourceDir) &&
+            !string.Equals(sourceDir, destDir, StringComparison.OrdinalIgnoreCase))
+        {
+            MoveDirectorySafely(sourceDir, destDir);
+        }
+
+        episode.NovelId = targetNovel?.Id ?? string.Empty;
+        episode.ChapterId = normalizedChapterId;
+        episode.FolderName = destFolderName;
+
+        SaveEpisode(targetNovel, episode);
+    }
+
+    public void DeleteEpisode(NovelProject? novel, NovelEpisode episode)
+    {
+        if (string.IsNullOrWhiteSpace(episode.FolderName) ||
+            (novel is not null && string.IsNullOrWhiteSpace(novel.FolderName)))
+        {
+            return;
+        }
+
+        var dir = _paths.GetEpisodeDirectory(novel?.FolderName, episode.FolderName);
         if (Directory.Exists(dir))
         {
             Directory.Delete(dir, recursive: true);
@@ -338,7 +501,7 @@ public sealed class WorkspaceRepository
     }
 
     public IllustrationVersion ImportLocalImageForSlot(
-        NovelProject novel,
+        NovelProject? novel,
         NovelEpisode episode,
         IllustrationSlot slot,
         string sourceFilePath)
@@ -348,7 +511,8 @@ public sealed class WorkspaceRepository
             SaveEpisode(novel, episode);
         }
 
-        var imagesDir = _paths.GetEpisodeImagesDirectory(novel.FolderName, episode.FolderName);
+        var novelFolder = novel?.FolderName;
+        var imagesDir = _paths.GetEpisodeImagesDirectory(novelFolder, episode.FolderName);
         Directory.CreateDirectory(imagesDir);
 
         var ext = Path.GetExtension(sourceFilePath);
@@ -362,7 +526,7 @@ public sealed class WorkspaceRepository
         var destFullPath = Path.Combine(imagesDir, fileName);
         File.Copy(sourceFilePath, destFullPath, overwrite: true);
 
-        var epDir = _paths.GetEpisodeDirectory(novel.FolderName, episode.FolderName);
+        var epDir = _paths.GetEpisodeDirectory(novelFolder, episode.FolderName);
         var relPath = _paths.ToPortableRelativePath(epDir, destFullPath);
 
         var version = new IllustrationVersion
@@ -378,5 +542,76 @@ public sealed class WorkspaceRepository
         slot.Status = IllustrationStatus.Generated;
         slot.LastError = null;
         return version;
+    }
+
+    private string GenerateUniqueEpisodeFolderName(string? novelFolderName, NovelEpisode episode)
+    {
+        var slug = PortablePathService.SanitizePathSegment(episode.Title, $"ep{episode.EpisodeNumber:D3}");
+        var idSuffix = episode.Id.Length >= 6 ? episode.Id[..6] : episode.Id;
+        var candidate = $"ep{episode.EpisodeNumber:D3}_{slug}_{idSuffix}";
+        var full = _paths.GetEpisodeDirectory(novelFolderName, candidate);
+        if (!Directory.Exists(full))
+        {
+            return candidate;
+        }
+
+        return $"{candidate}_{Guid.NewGuid().ToString("N")[..4]}";
+    }
+
+    private string ResolveCollisionFreeEpisodeFolderName(string? targetNovelFolder, NovelEpisode episode)
+    {
+        if (!string.IsNullOrWhiteSpace(episode.FolderName) &&
+            !string.Equals(episode.FolderName, "_exports", StringComparison.OrdinalIgnoreCase))
+        {
+            var candidateDir = _paths.GetEpisodeDirectory(targetNovelFolder, episode.FolderName);
+            if (!Directory.Exists(candidateDir))
+            {
+                return episode.FolderName;
+            }
+        }
+
+        return GenerateUniqueEpisodeFolderName(targetNovelFolder, episode);
+    }
+
+    private static void MoveDirectorySafely(string sourceDir, string destDir)
+    {
+        try
+        {
+            Directory.Move(sourceDir, destDir);
+            return;
+        }
+        catch (IOException)
+        {
+            // Fallback to verified copy-then-delete if a file handle or cross-volume move blocks atomic rename.
+        }
+
+        CopyDirectoryVerified(sourceDir, destDir);
+        try
+        {
+            Directory.Delete(sourceDir, recursive: true);
+        }
+        catch
+        {
+            // Destination has already been verified intact; leave any locked temp file behind rather than failing the move.
+        }
+    }
+
+    private static void CopyDirectoryVerified(string sourceDir, string destDir)
+    {
+        Directory.CreateDirectory(destDir);
+        foreach (var file in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(sourceDir, file);
+            var target = Path.Combine(destDir, rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, overwrite: true);
+
+            var srcLen = new FileInfo(file).Length;
+            var dstLen = new FileInfo(target).Length;
+            if (srcLen != dstLen)
+            {
+                throw new IOException($"エピソードファイルのコピー検証に失敗しました: {rel}");
+            }
+        }
     }
 }

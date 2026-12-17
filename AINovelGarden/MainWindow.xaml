@@ -70,77 +70,119 @@
 
             <GridSplitter Style="{StaticResource PanelSplitterStyle}" />
 
-            <!-- Left Sidebar: Novel Switcher + Episode List -->
+            <!-- Left Sidebar: 3-Level Explorer TreeView (作品 -> 章 / 未分類 -> 話 + 未所属の話) -->
             <Border Grid.Column="0" Background="{DynamicResource SidebarBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" Padding="10">
                 <DockPanel>
-                    <!-- Novel Switcher Card -->
-                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                    <!-- Top Explorer Header & Global Visibility Manager Button -->
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <DockPanel Margin="0,0,0,4">
-                            <Button DockPanel.Dock="Right" Content="＋ 新規作品" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11" Command="{Binding NewNovelCommand}" />
-                            <TextBlock Text="📚 作品切替" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0" />
+                            <Button DockPanel.Dock="Right"
+                                    Content="👁 表示管理"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Padding="8,3"
+                                    FontSize="11"
+                                    Command="{Binding OpenNovelVisibilityManagerCommand}"
+                                    ToolTip="{Binding VisibilityButtonTooltip}" />
+                            <TextBlock Text="📚 作品・章・話" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0" />
                         </DockPanel>
-                        <ComboBox ItemsSource="{Binding Novels}"
-                                  DisplayMemberPath="DisplayTitle"
-                                  SelectedItem="{Binding SelectedNovel, Mode=TwoWay}"
-                                  Margin="0,0,0,6" />
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <Button Content="フォルダ" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11" Command="{Binding OpenNovelFolderCommand}" Margin="0,0,5,0" />
-                            <Button Content="設定資料" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11" Command="{Binding NavigateCommand}" CommandParameter="Bible" Margin="0,0,5,0" />
-                            <Button Content="作品削除" Style="{StaticResource DangerButtonStyle}" Padding="8,3" FontSize="11" Command="{Binding DeleteNovelCommand}" />
-                        </StackPanel>
-
-                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,10" />
-
-                        <Button Content="＋ 新しいエピソードを書く" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding NewEpisodeCommand}" Margin="0,0,0,4" />
-                        <TextBlock Text="章・エピソード一覧" Style="{StaticResource FieldLabelStyle}" Margin="2,6,0,0" />
+                        <TextBlock Text="右クリックで管理・ドラッグで章や話を並べ替え" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" Margin="2,0,0,6" />
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" />
                     </StackPanel>
 
-                    <!-- Bottom Episode Actions -->
-                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Content="複製" Style="{StaticResource SecondaryButtonStyle}" Padding="9,4" FontSize="11.5" Command="{Binding DuplicateEpisodeCommand}" Margin="0,0,6,0" />
-                        <Button Content="フォルダ" Style="{StaticResource SecondaryButtonStyle}" Padding="9,4" FontSize="11.5" Command="{Binding OpenEpisodeFolderCommand}" Margin="0,0,6,0" />
-                        <Button Content="削除" Style="{StaticResource DangerButtonStyle}" Padding="9,4" FontSize="11.5" Command="{Binding DeleteEpisodeCommand}" />
-                    </StackPanel>
-
-                    <!-- Episode List -->
-                    <ListBox ItemsSource="{Binding CurrentEpisodes}"
-                             SelectedItem="{Binding SelectedEpisode, Mode=TwoWay}"
-                             BorderThickness="0"
-                             Background="Transparent"
-                             HorizontalContentAlignment="Stretch">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,8" Margin="0,0,0,6" Background="{DynamicResource CardBgBrush}">
-                                    <StackPanel>
-                                        <DockPanel>
-                                            <TextBlock DockPanel.Dock="Left" Text="{Binding ChapterDisplayName}" FontSize="10" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="150" />
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding WordCountText}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <!-- 3-Level Explorer TreeView -->
+                    <TreeView x:Name="ExplorerTreeView"
+                              ItemsSource="{Binding ExplorerTreeRoots}"
+                              ItemContainerStyle="{StaticResource ExplorerTreeViewItemStyle}"
+                              BorderThickness="0"
+                              Background="{DynamicResource SidebarBgBrush}"
+                              Foreground="{DynamicResource TextPrimaryBrush}"
+                              AllowDrop="True"
+                              SelectedItemChanged="ExplorerTreeView_SelectedItemChanged"
+                              PreviewMouseLeftButtonDown="ExplorerTreeView_PreviewMouseLeftButtonDown"
+                              PreviewMouseLeftButtonUp="ExplorerTreeView_PreviewMouseLeftButtonUp"
+                              PreviewMouseMove="ExplorerTreeView_PreviewMouseMove"
+                              DragOver="ExplorerTreeView_DragOver"
+                              DragLeave="ExplorerTreeView_DragLeave"
+                              Drop="ExplorerTreeView_Drop"
+                              PreviewMouseRightButtonDown="ExplorerTreeView_PreviewMouseRightButtonDown"
+                              ContextMenuOpening="ExplorerTreeView_ContextMenuOpening"
+                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <TreeView.ContextMenu>
+                            <ContextMenu x:Name="ExplorerNodeContextMenu" Closed="ExplorerNodeContextMenu_Closed" />
+                        </TreeView.ContextMenu>
+                        <TreeView.ItemTemplate>
+                            <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                <Border Padding="3,3" Background="Transparent" ToolTip="{Binding ToolTipText}">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <DockPanel Grid.Row="0">
+                                            <TextBlock DockPanel.Dock="Right"
+                                                       Text="{Binding BadgeText}"
+                                                       FontSize="10"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="6,0,2,0" />
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Icon}" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding DisplayTitle}"
+                                                           FontSize="12"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="FontWeight" Value="Normal" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsNovelNode}" Value="True">
+                                                                    <Setter Property="FontWeight" Value="Bold" />
+                                                                    <Setter Property="FontSize" Value="12.5" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsStandaloneRootNode}" Value="True">
+                                                                    <Setter Property="FontWeight" Value="Bold" />
+                                                                    <Setter Property="FontSize" Value="12.5" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsChapterNode}" Value="True">
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsUncategorizedNode}" Value="True">
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsEditingCurrent}" Value="True">
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
                                         </DockPanel>
-                                        <TextBlock Margin="0,2,0,0" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis">
-                                            <Run Text="{Binding EpisodeLabel, Mode=OneWay}" />
-                                            <Run Text=" " />
-                                            <Run Text="{Binding DisplayTitle, Mode=OneWay}" />
-                                        </TextBlock>
-                                        <DockPanel Margin="0,4,0,0">
-                                            <TextBlock DockPanel.Dock="Left" Text="{Binding StatusDisplayName}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding UpdatedAt, StringFormat='MM/dd HH:mm'}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                        </DockPanel>
-                                    </StackPanel>
+                                        <TextBlock Grid.Row="1"
+                                                   Text="{Binding SecondaryText}"
+                                                   Visibility="{Binding HasSecondaryText, Converter={StaticResource BoolToVis}}"
+                                                   FontSize="10"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   Margin="18,1,0,0"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </Grid>
                                 </Border>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                            </HierarchicalDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
                 </DockPanel>
             </Border>
 
-            <!-- Active Workspace View Stack (keeps WebView2 alive across tab switches) -->
+            <!-- Active Workspace View Stack (initializes only WritingStudioView on startup; lazy-creates and caches others on first visit) -->
             <Grid Grid.Column="2">
                 <views:WritingStudioView Visibility="{Binding IsWritingActive, Converter={StaticResource BoolToVis}}" />
-                <views:StoryBibleView Visibility="{Binding IsBibleActive, Converter={StaticResource BoolToVis}}" />
-                <views:IllustrationsView Visibility="{Binding IsIllustrationsActive, Converter={StaticResource BoolToVis}}" />
-                <views:PreviewExportView Visibility="{Binding IsPreviewActive, Converter={StaticResource BoolToVis}}" />
-                <views:ReferenceAssetsView Visibility="{Binding IsAssetsActive, Converter={StaticResource BoolToVis}}" />
-                <views:SettingsView Visibility="{Binding IsSettingsActive, Converter={StaticResource BoolToVis}}" />
+                <ContentControl x:Name="BibleHost" Visibility="{Binding IsBibleActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
+                <ContentControl x:Name="IllustrationsHost" Visibility="{Binding IsIllustrationsActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
+                <ContentControl x:Name="PreviewHost" Visibility="{Binding IsPreviewActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
+                <ContentControl x:Name="AssetsHost" Visibility="{Binding IsAssetsActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
+                <ContentControl x:Name="SettingsHost" Visibility="{Binding IsSettingsActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
             </Grid>
         </infra:SplitPanelGrid>
 

@@ -51,7 +51,7 @@ public sealed class IllustrationSlot
     public bool IsCoverOrFrontispiece { get; set; }
     public List<string> ReferenceAssetIds { get; set; } = [];
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<IllustrationStatus>))]
     public IllustrationStatus Status { get; set; } = IllustrationStatus.Proposed;
 
     /// <summary>

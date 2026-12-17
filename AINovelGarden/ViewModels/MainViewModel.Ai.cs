@@ -32,7 +32,7 @@ public sealed partial class MainViewModel
         }
     }
 
-    public bool CanSendConsultation => SelectedNovel is not null && !IsBusy && !IsSendingConsultation;
+    public bool CanSendConsultation => (SelectedNovel is not null || SelectedEpisode is not null) && !IsBusy && !IsSendingConsultation;
 
     private IllustrationSlotViewModel? _selectedIllustration;
     public IllustrationSlotViewModel? SelectedIllustration
@@ -43,7 +43,10 @@ public sealed partial class MainViewModel
             if (SetProperty(ref _selectedIllustration, value))
             {
                 OnPropertyChanged(nameof(HasSelectedIllustration));
-                RebuildSelectedSlotReferenceOptions();
+                if (IsIllustrationsActive)
+                {
+                    RebuildSelectedSlotReferenceOptions();
+                }
             }
         }
     }
@@ -52,18 +55,25 @@ public sealed partial class MainViewModel
 
     private List<NovelEpisode> GetPreviousEpisodesForCurrent()
     {
-        if (SelectedEpisode is null) return [];
-        var currentNum = SelectedEpisode.EpisodeNumber;
-        return CurrentEpisodes
-            .Select(e => e.Model)
-            .Where(e => e.Id != SelectedEpisode.Id && e.EpisodeNumber < currentNum)
-            .OrderBy(e => e.EpisodeNumber)
-            .ToList();
+        if (SelectedNovel is null || SelectedEpisode is null || SelectedEpisode.Model.IsStandalone) return [];
+        var ordered = NovelStructureOrder.OrderEpisodes(SelectedNovel.Model, CurrentEpisodes.Select(e => e.Model));
+        var currentIndex = ordered.FindIndex(e => string.Equals(e.Id, SelectedEpisode.Id, StringComparison.Ordinal));
+        var previous = currentIndex > 0
+            ? ordered.Take(currentIndex).ToList()
+            : new List<NovelEpisode>();
+        foreach (var ep in previous)
+        {
+            if (string.IsNullOrWhiteSpace(ep.Summary))
+            {
+                Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, ep);
+            }
+        }
+        return previous;
     }
 
     private async Task DraftEpisodeWithAiAsync()
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
+        if (SelectedEpisode is null) return;
         if (string.IsNullOrWhiteSpace(EpisodeOutlineMemo))
         {
             MessageBox.Show("まずは「今回の展開メモ・箇条書き指示」に書きたい場面や流れを入力してください。", "AI小説執筆", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -82,10 +92,11 @@ public sealed partial class MainViewModel
 
         await RunBusyAsync("Antigravity CLI (AI) が設定資料とこれまでの流れを踏まえて小説本文を執筆しています...", async ct =>
         {
-            var chapter = SelectedNovel.Model.Chapters.FirstOrDefault(c => c.Id == SelectedEpisode.ChapterId);
+            var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
+            var chapter = effectiveNovel.Chapters.FirstOrDefault(c => c.Id == SelectedEpisode.ChapterId);
             var req = new EpisodeDraftRequest
             {
-                Novel = SelectedNovel.Model,
+                Novel = effectiveNovel,
                 Chapter = chapter,
                 EpisodeNumber = EpisodeNumber,
                 EpisodeTitleHint = EpisodeTitle,
@@ -104,17 +115,23 @@ public sealed partial class MainViewModel
 
             if (res.NewSettingCandidates.Count > 0)
             {
-                var epLabel = $"{SelectedEpisode.EpisodeLabel}『{EpisodeTitle}』";
+                var epLabel = SelectedEpisode.Model.IsStandalone
+                    ? $"『{EpisodeTitle}』"
+                    : $"{SelectedEpisode.EpisodeLabel}『{EpisodeTitle}』";
                 foreach (var c in res.NewSettingCandidates)
                 {
                     c.SourceEpisodeTitle = epLabel;
                     SelectedEpisode.Model.ExtractedCandidates.Add(c);
                 }
-                RefreshPendingCandidates();
+                UpdatePendingCandidatesCountFast();
+                if (IsBibleActive) RefreshPendingCandidates();
             }
 
             SaveCurrentEpisode(showStatus: false);
-            SaveCurrentNovel(showStatus: false);
+            if (SelectedNovel is not null && !SelectedEpisode.Model.IsStandalone)
+            {
+                SaveCurrentNovelIfDirty();
+            }
 
             var candNote = res.NewSettingCandidates.Count > 0
                 ? $"（新設定候補 {res.NewSettingCandidates.Count} 件を抽出しました）"
@@ -125,7 +142,7 @@ public sealed partial class MainViewModel
 
     private async Task ContinueEpisodeWithAiAsync()
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
+        if (SelectedEpisode is null) return;
         if (string.IsNullOrWhiteSpace(EpisodeBodyText))
         {
             MessageBox.Show("本文がまだ空です。「✨ メモから本文を執筆」を使うか、書き出しを入力してからお試しください。", "続きの執筆", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -134,10 +151,11 @@ public sealed partial class MainViewModel
 
         await RunBusyAsync("現在の本文の続きをAIが執筆しています...", async ct =>
         {
-            var chapter = SelectedNovel.Model.Chapters.FirstOrDefault(c => c.Id == SelectedEpisode.ChapterId);
+            var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
+            var chapter = effectiveNovel.Chapters.FirstOrDefault(c => c.Id == SelectedEpisode.ChapterId);
             var req = new EpisodeContinueRequest
             {
-                Novel = SelectedNovel.Model,
+                Novel = effectiveNovel,
                 Episode = SelectedEpisode.Model,
                 Chapter = chapter,
                 ContinuationGuidance = ContinuationGuidance,
@@ -159,7 +177,7 @@ public sealed partial class MainViewModel
 
     private async Task ReviseSelectedExcerptAsync()
     {
-        if (SelectedNovel is null || SelectedEpisode is null || !HasEditorSelection) return;
+        if (SelectedEpisode is null || !HasEditorSelection) return;
         if (string.IsNullOrWhiteSpace(RevisionInstruction))
         {
             MessageBox.Show("修正指示を入力してください（例: 緊張感を高める / キャラの口調を丁寧にする）。", "部分修正", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -172,9 +190,10 @@ public sealed partial class MainViewModel
 
         await RunBusyAsync("選択箇所をAIがリライトしています...", async ct =>
         {
+            var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             var req = new EpisodeRevisionRequest
             {
-                Novel = SelectedNovel.Model,
+                Novel = effectiveNovel,
                 Episode = SelectedEpisode.Model,
                 SelectedExcerpt = selectedCopy,
                 RevisionInstruction = RevisionInstruction,
@@ -208,7 +227,7 @@ public sealed partial class MainViewModel
 
     private async Task ReviseWholeEpisodeAsync()
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
+        if (SelectedEpisode is null) return;
         if (string.IsNullOrWhiteSpace(EpisodeBodyText))
         {
             MessageBox.Show("修正対象の本文が空です。", "全体修正", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -220,11 +239,12 @@ public sealed partial class MainViewModel
             return;
         }
 
-        await RunBusyAsync("エピソード本文全体をAIが推敲・修正しています...", async ct =>
+        await RunBusyAsync("話の本文全体をAIが推敲・修正しています...", async ct =>
         {
+            var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             var req = new EpisodeRevisionRequest
             {
-                Novel = SelectedNovel.Model,
+                Novel = effectiveNovel,
                 Episode = SelectedEpisode.Model,
                 SelectedExcerpt = null,
                 RevisionInstruction = RevisionInstruction,
@@ -240,40 +260,85 @@ public sealed partial class MainViewModel
         });
     }
 
+    internal void EnsureConsultationMessagesLoaded()
+    {
+        if (_consultationSynced) return;
+        ConsultationMessages.Clear();
+        var history = SelectedNovel is not null
+            ? SelectedNovel.Model.ConsultationHistory
+            : _standaloneConsultationHistory;
+        foreach (var m in history)
+        {
+            ConsultationMessages.Add(m);
+        }
+        _consultationSynced = true;
+    }
+
     internal async Task SendConsultationAsync()
     {
-        if (SelectedNovel is null || IsSendingConsultation || IsBusy) return;
+        if ((SelectedNovel is null && SelectedEpisode is null) || IsSendingConsultation || IsBusy) return;
         var text = ConsultationInput.Trim();
         if (string.IsNullOrWhiteSpace(text))
         {
             return;
         }
 
+        EnsureConsultationMessagesLoaded();
         IsSendingConsultation = true;
         try
         {
             await RunBusyAsync("AI創作パートナーと考えています...", async ct =>
             {
+                var isStandalone = SelectedNovel is null || SelectedEpisode?.Model.IsStandalone == true;
+                var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode?.Model);
+                var historyTarget = isStandalone
+                    ? _standaloneConsultationHistory
+                    : SelectedNovel!.Model.ConsultationHistory;
+
                 var userMsg = new ConsultationMessage { Role = "user", Content = text };
-                SelectedNovel.Model.ConsultationHistory.Add(userMsg);
+                historyTarget.Add(userMsg);
                 ConsultationMessages.Add(userMsg);
                 ConsultationInput = string.Empty;
 
+                var allEpisodes = isStandalone
+                    ? (SelectedEpisode is not null ? [SelectedEpisode.Model] : new List<NovelEpisode>())
+                    : CurrentEpisodes.Select(e => e.Model).ToList();
+                var ownerNovel = isStandalone ? null : SelectedNovel!.Model;
+                foreach (var ep in allEpisodes)
+                {
+                    if (string.IsNullOrWhiteSpace(ep.Summary))
+                    {
+                        Repository.EnsureEpisodeBodyLoaded(ownerNovel, ep);
+                    }
+                }
+                if (SelectedEpisode is not null)
+                {
+                    Repository.EnsureEpisodeBodyLoaded(GetRealOwnerNovel(SelectedEpisode.Model), SelectedEpisode.Model);
+                }
+
+                if (isStandalone)
+                {
+                    effectiveNovel.ConsultationHistory = _standaloneConsultationHistory;
+                }
+
                 var req = new ConsultationRequest
                 {
-                    Novel = SelectedNovel.Model,
+                    Novel = effectiveNovel,
                     CurrentEpisode = SelectedEpisode?.Model,
-                    AllEpisodes = CurrentEpisodes.Select(e => e.Model).ToList(),
+                    AllEpisodes = allEpisodes,
                     UserMessage = text
                 };
 
                 var res = await AiService.ConsultStoryAsync(req, Settings, ct);
                 var aiMsg = new ConsultationMessage { Role = "assistant", Content = res.Reply };
-                SelectedNovel.Model.ConsultationHistory.Add(aiMsg);
+                historyTarget.Add(aiMsg);
                 ConsultationMessages.Add(aiMsg);
                 LastSuggestedOutlineSnippet = res.SuggestedOutlineSnippet?.Trim() ?? string.Empty;
 
-                SaveCurrentNovel(showStatus: false);
+                if (!isStandalone)
+                {
+                    SaveCurrentNovel(showStatus: false);
+                }
                 StatusMessage = "AI創作パートナーから返答が届きました。";
             });
         }
@@ -296,29 +361,37 @@ public sealed partial class MainViewModel
 
     private void ClearConsultationHistory()
     {
-        if (SelectedNovel is null) return;
-        var confirm = MessageBox.Show("この作品のAI相談履歴をクリアしますか？", "相談履歴のクリア", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (SelectedNovel is null && !IsSelectedEpisodeStandalone) return;
+        var confirm = MessageBox.Show("AI相談履歴をクリアしますか？", "相談履歴のクリア", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 
-        SelectedNovel.Model.ConsultationHistory.Clear();
+        if (SelectedNovel is not null)
+        {
+            SelectedNovel.Model.ConsultationHistory.Clear();
+            SaveCurrentNovel(showStatus: false);
+        }
+        else
+        {
+            _standaloneConsultationHistory.Clear();
+        }
         ConsultationMessages.Clear();
         LastSuggestedOutlineSnippet = string.Empty;
-        SaveCurrentNovel(showStatus: false);
         StatusMessage = "AI相談履歴をクリアしました。";
     }
 
     private async Task AnalyzeAndExtractSettingsAsync()
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
+        if (SelectedEpisode is null) return;
         if (string.IsNullOrWhiteSpace(EpisodeBodyText))
         {
-            MessageBox.Show("先にエピソード本文を入力または執筆してください。", "あらすじ・設定抽出", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("先に本文を入力または執筆してください。", "あらすじ・設定抽出", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         await RunBusyAsync("本文からあらすじ・重要な出来事・新設定候補を抽出しています...", async ct =>
         {
-            var res = await AiService.AnalyzeEpisodeAndExtractSettingsAsync(SelectedNovel.Model, SelectedEpisode.Model, Settings, ct);
+            var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
+            var res = await AiService.AnalyzeEpisodeAndExtractSettingsAsync(effectiveNovel, SelectedEpisode.Model, Settings, ct);
             if (!string.IsNullOrWhiteSpace(res.Summary))
                 EpisodeSummary = res.Summary;
             if (!string.IsNullOrWhiteSpace(res.KeyEventsAndChanges))
@@ -339,10 +412,16 @@ public sealed partial class MainViewModel
             }
 
             SaveCurrentEpisode(showStatus: false);
-            SaveCurrentNovel(showStatus: false);
-            RefreshPendingCandidates();
+            if (SelectedNovel is not null && !SelectedEpisode.Model.IsStandalone)
+            {
+                SaveCurrentNovelIfDirty();
+            }
+            UpdatePendingCandidatesCountFast();
+            if (IsBibleActive) RefreshPendingCandidates();
 
-            StatusMessage = $"あらすじ・出来事を更新し、新設定候補を {added} 件抽出しました（「設定資料 → AI新設定候補」で確認できます）。";
+            StatusMessage = SelectedEpisode.Model.IsStandalone
+                ? $"あらすじ・出来事を更新し、新設定候補を {added} 件抽出しました（作品へ所属させると設定資料へ反映できます）。"
+                : $"あらすじ・出来事を更新し、新設定候補を {added} 件抽出しました（「設定資料 → AI新設定候補」で確認できます）。";
         });
     }
 
@@ -351,6 +430,15 @@ public sealed partial class MainViewModel
         if (SelectedNovel is null) return;
         SaveCurrentEpisode(showStatus: false);
         SaveCurrentNovel(showStatus: false);
+
+        if (allEpisodes)
+        {
+            Repository.EnsureEpisodeBodiesLoaded(SelectedNovel.Model, CurrentEpisodes.Select(e => e.Model));
+        }
+        else if (SelectedEpisode is not null)
+        {
+            Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, SelectedEpisode.Model);
+        }
 
         var targets = allEpisodes
             ? CurrentEpisodes.Select(e => e.Model).Where(e => !string.IsNullOrWhiteSpace(e.BodyText)).ToList()
@@ -401,18 +489,19 @@ public sealed partial class MainViewModel
 
     private async Task ProposeIllustrationsAsync()
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
+        if (SelectedEpisode is null) return;
         if (string.IsNullOrWhiteSpace(EpisodeBodyText))
         {
-            MessageBox.Show("挿絵を提案するには、先にエピソード本文を入力または執筆してください。", "挿絵提案", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("挿絵を提案するには、先に本文を入力または執筆してください。", "挿絵提案", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         await RunBusyAsync("本文と設定資料からAIが挿絵案と挿入位置を提案しています...", async ct =>
         {
+            var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             var scopedAssets = GetRelevantReferenceAssetsForCurrentNovel();
             var proposalRes = await AiService.ProposeIllustrationsAsync(
-                SelectedNovel.Model,
+                effectiveNovel,
                 SelectedEpisode.Model,
                 scopedAssets.Select(a => a.Model).ToList(),
                 Settings,
@@ -447,9 +536,9 @@ public sealed partial class MainViewModel
                 }
 
                 // Fallback to novel default reference assets if none matched
-                if (slot.ReferenceAssetIds.Count == 0 && SelectedNovel.Model.DefaultReferenceAssetIds.Count > 0)
+                if (slot.ReferenceAssetIds.Count == 0 && effectiveNovel.DefaultReferenceAssetIds.Count > 0)
                 {
-                    slot.ReferenceAssetIds.AddRange(SelectedNovel.Model.DefaultReferenceAssetIds);
+                    slot.ReferenceAssetIds.AddRange(effectiveNovel.DefaultReferenceAssetIds);
                 }
 
                 SelectedEpisode.Model.Illustrations.Add(slot);
@@ -471,7 +560,7 @@ public sealed partial class MainViewModel
 
     private void AddManualIllustrationSlot()
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
+        if (SelectedEpisode is null) return;
         var slot = new IllustrationSlot
         {
             Order = SelectedEpisode.Model.Illustrations.Count,
@@ -480,7 +569,7 @@ public sealed partial class MainViewModel
             AspectRatio = "16:9",
             Status = IllustrationStatus.Proposed
         };
-        if (SelectedNovel.Model.DefaultReferenceAssetIds.Count > 0)
+        if (SelectedNovel is not null && !SelectedEpisode.Model.IsStandalone && SelectedNovel.Model.DefaultReferenceAssetIds.Count > 0)
         {
             slot.ReferenceAssetIds.AddRange(SelectedNovel.Model.DefaultReferenceAssetIds);
         }
@@ -545,7 +634,7 @@ public sealed partial class MainViewModel
 
     private async Task GenerateSelectedIllustrationAsync()
     {
-        if (SelectedNovel is null || SelectedEpisode is null || SelectedIllustration is null) return;
+        if (SelectedEpisode is null || SelectedIllustration is null) return;
         SaveCurrentEpisode(showStatus: false);
         await RunBusyAsync($"Nano Banana で「{SelectedIllustration.Title}」を生成しています...", async ct =>
         {
@@ -555,7 +644,7 @@ public sealed partial class MainViewModel
 
     private async Task GenerateAllApprovedIllustrationsAsync()
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
+        if (SelectedEpisode is null) return;
         var targets = CurrentIllustrations.Where(s => s.IsApproved).ToList();
         if (targets.Count == 0)
         {
@@ -582,7 +671,7 @@ public sealed partial class MainViewModel
 
     private async Task<bool> GenerateSlotCoreAsync(IllustrationSlotViewModel slotVm, CancellationToken ct)
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return false;
+        if (SelectedEpisode is null) return false;
         slotVm.Model.Status = IllustrationStatus.Generating;
         slotVm.Model.LastError = null;
         slotVm.RefreshVersions();
@@ -597,9 +686,11 @@ public sealed partial class MainViewModel
             }
         }
 
-        var epDir = Paths.GetEpisodeDirectory(SelectedNovel.Model.FolderName, SelectedEpisode.Model.FolderName);
-        var artStyle = !string.IsNullOrWhiteSpace(SelectedNovel.Model.Bible.ArtStyleHint)
-            ? SelectedNovel.Model.Bible.ArtStyleHint
+        var ownerNovel = GetRealOwnerNovel(SelectedEpisode.Model);
+        var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
+        var epDir = Paths.GetEpisodeDirectory(ownerNovel?.FolderName, SelectedEpisode.Model.FolderName);
+        var artStyle = !string.IsNullOrWhiteSpace(effectiveNovel.Bible.ArtStyleHint)
+            ? effectiveNovel.Bible.ArtStyleHint
             : Settings.DefaultArtStyleHint;
 
         var req = new IllustrationGenerationRequest
@@ -641,7 +732,7 @@ public sealed partial class MainViewModel
 
     private void ReplaceSelectedIllustrationImage()
     {
-        if (SelectedNovel is null || SelectedEpisode is null || SelectedIllustration is null) return;
+        if (SelectedEpisode is null || SelectedIllustration is null) return;
         var dlg = new OpenFileDialog
         {
             Title = "差し替える画像ファイルを選択",
@@ -649,7 +740,8 @@ public sealed partial class MainViewModel
         };
         if (dlg.ShowDialog() != true) return;
 
-        Repository.ImportLocalImageForSlot(SelectedNovel.Model, SelectedEpisode.Model, SelectedIllustration.Model, dlg.FileName);
+        var ownerNovel = GetRealOwnerNovel(SelectedEpisode.Model);
+        Repository.ImportLocalImageForSlot(ownerNovel, SelectedEpisode.Model, SelectedIllustration.Model, dlg.FileName);
         SelectedIllustration.RefreshVersions();
         SaveCurrentEpisode(showStatus: false);
         StatusMessage = $"「{SelectedIllustration.Title}」の画像を差し替えました。";

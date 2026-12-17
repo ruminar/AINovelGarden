@@ -24,11 +24,18 @@ public sealed class NovelChapter
 {
     public string Id { get; set; } = $"ch-{Guid.NewGuid().ToString("N")[..8]}";
     public int Order { get; set; }
+    public int? ChapterNumber { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Summary { get; set; } = string.Empty;
 
     [JsonIgnore]
-    public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? $"第{Order + 1}章" : Title;
+    public int EffectiveChapterNumber => ChapterNumber ?? (Order + 1);
+
+    [JsonIgnore]
+    public string ChapterLabel => $"第{EffectiveChapterNumber}章";
+
+    [JsonIgnore]
+    public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? ChapterLabel : Title;
 }
 
 public sealed class CharacterProfile
@@ -69,7 +76,7 @@ public sealed class LoreEntry
     public string Id { get; set; } = $"lore-{Guid.NewGuid().ToString("N")[..8]}";
     public string Name { get; set; } = string.Empty;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<LoreCategory>))]
     public LoreCategory Category { get; set; } = LoreCategory.Location;
 
     public string Summary { get; set; } = string.Empty;
@@ -95,7 +102,7 @@ public sealed class ForeshadowingEntry
     public string Description { get; set; } = string.Empty;
     public string PlantedInEpisode { get; set; } = string.Empty;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<ForeshadowingStatus>))]
     public ForeshadowingStatus Status { get; set; } = ForeshadowingStatus.Unresolved;
 
     public string ResolutionNotes { get; set; } = string.Empty;
@@ -163,4 +170,22 @@ public sealed class NovelProject
 
     [JsonIgnore]
     public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? "(無題の作品)" : Title;
+
+    /// <summary>
+    /// Creates an in-memory virtual NovelProject context for standalone (unassigned) episodes
+    /// so AI writing, illustration generation, preview, and export work cleanly without creating a novel on disk.
+    /// </summary>
+    public static NovelProject CreateStandaloneContext(NovelEpisode episode, AppSettings? settings = null) =>
+        new()
+        {
+            Id = string.Empty,
+            FolderName = string.Empty,
+            Title = episode.DisplayTitle,
+            Chapters = [],
+            Bible = new StoryBible
+            {
+                StyleGuide = settings?.DefaultNovelStyle ?? string.Empty,
+                ArtStyleHint = settings?.DefaultArtStyleHint ?? string.Empty
+            }
+        };
 }

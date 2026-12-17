@@ -99,15 +99,26 @@ public sealed partial class MainViewModel : ObservableObject
                 }
                 else if (value == "Writing")
                 {
-                    OnPropertyChanged(nameof(QuickStoryBibleText));
+                    if (IsQuickBibleSideActive)
+                    {
+                        OnPropertyChanged(nameof(QuickStoryBibleText));
+                    }
+                    if (IsConsultSideActive)
+                    {
+                        EnsureConsultationMessagesLoaded();
+                    }
                 }
                 else if (value == "Bible")
                 {
-                    RefreshPendingCandidates();
+                    EnsureBibleCollectionsLoaded();
+                }
+                else if (value == "Illustrations")
+                {
+                    RebuildSelectedSlotReferenceOptions();
                 }
                 else if (value == "Assets")
                 {
-                    RefreshFilteredReferenceAssets();
+                    EnsureAssetsCollectionsLoaded();
                 }
             }
         }
@@ -134,6 +145,10 @@ public sealed partial class MainViewModel : ObservableObject
                 if (value == "QuickBible")
                 {
                     OnPropertyChanged(nameof(QuickStoryBibleText));
+                }
+                else if (value == "Consult")
+                {
+                    EnsureConsultationMessagesLoaded();
                 }
             }
         }
@@ -193,7 +208,56 @@ public sealed partial class MainViewModel : ObservableObject
         set => SetProperty(ref _busyMessage, value);
     }
 
+    private bool _isWorkspaceLoaded;
+    public bool IsWorkspaceLoaded
+    {
+        get => _isWorkspaceLoaded;
+        private set => SetProperty(ref _isWorkspaceLoaded, value);
+    }
+
+    private bool _isCurrentEpisodeDirty;
+    private bool _isCurrentNovelDirty;
+    internal bool IsCurrentEpisodeDirty => _isCurrentEpisodeDirty;
+    internal bool IsCurrentNovelDirty => _isCurrentNovelDirty;
+
+    private string? _bibleSyncedNovelId;
+    private bool _assetsCollectionsDirty = true;
+    private bool _consultationSynced;
+    private bool _isUpdatingChapterChoices;
+
     private CancellationTokenSource? _busyCts;
+
+    internal void MarkEpisodeDirty()
+    {
+        if (!_suppressAutoSave)
+        {
+            _isCurrentEpisodeDirty = true;
+        }
+    }
+
+    internal void MarkNovelDirty()
+    {
+        if (!_suppressAutoSave)
+        {
+            _isCurrentNovelDirty = true;
+        }
+    }
+
+    public void SaveCurrentEpisodeIfDirty()
+    {
+        if (_isCurrentEpisodeDirty)
+        {
+            SaveCurrentEpisode(showStatus: false);
+        }
+    }
+
+    public void SaveCurrentNovelIfDirty()
+    {
+        if (_isCurrentNovelDirty)
+        {
+            SaveCurrentNovel(showStatus: false);
+        }
+    }
 
     private NovelItemViewModel? _selectedNovel;
     public NovelItemViewModel? SelectedNovel
@@ -204,14 +268,21 @@ public sealed partial class MainViewModel : ObservableObject
             if (_selectedNovel == value) return;
             if (_selectedNovel is not null && !_suppressAutoSave)
             {
-                SaveCurrentEpisode(showStatus: false);
-                SaveCurrentNovel(showStatus: false);
+                SaveCurrentEpisodeIfDirty();
+                SaveCurrentNovelIfDirty();
             }
 
             if (SetProperty(ref _selectedNovel, value))
             {
+                _isCurrentNovelDirty = false;
+                _bibleSyncedNovelId = null;
+                _assetsCollectionsDirty = true;
+                _consultationSynced = false;
+
                 LoadSelectedNovelWorkspace();
                 OnPropertyChanged(nameof(HasSelectedNovel));
+                OnPropertyChanged(nameof(CanSendConsultation));
+                OnPropertyChanged(nameof(CanExportFullNovel));
                 OnPropertyChanged(nameof(NovelTitle));
                 OnPropertyChanged(nameof(NovelAuthor));
                 OnPropertyChanged(nameof(NovelGenre));
@@ -219,8 +290,23 @@ public sealed partial class MainViewModel : ObservableObject
                 OnPropertyChanged(nameof(BibleWorldSetting));
                 OnPropertyChanged(nameof(BibleStyleGuide));
                 OnPropertyChanged(nameof(BibleArtStyleHint));
-                OnPropertyChanged(nameof(QuickStoryBibleText));
-                RefreshFilteredReferenceAssets();
+                OnPropertyChanged(nameof(EpisodeAssignmentBadgeText));
+                if (IsWritingActive && IsQuickBibleSideActive)
+                {
+                    OnPropertyChanged(nameof(QuickStoryBibleText));
+                }
+                if (IsBibleActive)
+                {
+                    EnsureBibleCollectionsLoaded();
+                }
+                if (IsAssetsActive)
+                {
+                    EnsureAssetsCollectionsLoaded();
+                }
+                if (IsWritingActive && IsConsultSideActive)
+                {
+                    EnsureConsultationMessagesLoaded();
+                }
             }
         }
     }
@@ -236,13 +322,25 @@ public sealed partial class MainViewModel : ObservableObject
             if (_selectedEpisode == value) return;
             if (_selectedEpisode is not null && !_suppressAutoSave)
             {
-                SaveCurrentEpisode(showStatus: false);
+                SaveCurrentEpisodeIfDirty();
             }
 
             if (SetProperty(ref _selectedEpisode, value))
             {
+                _isCurrentEpisodeDirty = false;
                 LoadSelectedEpisodeIntoEditor();
+                RecordLastWorkedEpisode(value?.Model);
+                UpdateEditingCurrentTreeNode();
                 OnPropertyChanged(nameof(HasSelectedEpisode));
+                OnPropertyChanged(nameof(IsSelectedEpisodeStandalone));
+                OnPropertyChanged(nameof(CanChangeEpisodeChapter));
+                OnPropertyChanged(nameof(CanExportFullNovel));
+                OnPropertyChanged(nameof(CanSendConsultation));
+                OnPropertyChanged(nameof(EpisodeAssignmentBadgeText));
+                if (IsSelectedEpisodeStandalone && ExportFullNovel)
+                {
+                    ExportFullNovel = false;
+                }
             }
         }
     }
@@ -266,8 +364,10 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (SelectedEpisode is null || SelectedEpisode.Model.Title == value) return;
             SelectedEpisode.Model.Title = value;
+            MarkEpisodeDirty();
             OnPropertyChanged();
             SelectedEpisode.NotifyChanged();
+            NotifyTreeNodeUpdatedForEpisode(SelectedEpisode.Model);
         }
     }
 
@@ -276,23 +376,39 @@ public sealed partial class MainViewModel : ObservableObject
         get => SelectedEpisode?.Model.EpisodeNumber ?? 1;
         set
         {
-            if (SelectedEpisode is null || SelectedEpisode.Model.EpisodeNumber == value) return;
-            SelectedEpisode.Model.EpisodeNumber = Math.Max(1, value);
+            var clamped = Math.Max(1, value);
+            if (SelectedEpisode is null || SelectedEpisode.Model.EpisodeNumber == clamped) return;
+            SelectedEpisode.Model.EpisodeNumber = clamped;
+            MarkEpisodeDirty();
             OnPropertyChanged();
             SelectedEpisode.NotifyChanged();
+            NotifyTreeNodeUpdatedForEpisode(SelectedEpisode.Model);
         }
     }
 
     public string? EpisodeChapterId
     {
-        get => SelectedEpisode?.Model.ChapterId;
+        get => SelectedEpisode?.Model.ChapterId ?? string.Empty;
         set
         {
-            if (SelectedEpisode is null || value is null || SelectedEpisode.Model.ChapterId == value) return;
+            // Ignore null pushed by WPF ComboBox when ItemsSource is temporarily cleared/rebuilt.
+            if (value is null || _suppressAutoSave || _isUpdatingChapterChoices)
+            {
+                return;
+            }
+            if (SelectedEpisode is null || SelectedEpisode.Model.IsStandalone || (SelectedEpisode.Model.ChapterId ?? string.Empty) == value)
+            {
+                return;
+            }
             SelectedEpisode.Model.ChapterId = value;
+            MarkEpisodeDirty();
             OnPropertyChanged();
-            var chTitle = SelectedNovel?.Model.Chapters.FirstOrDefault(c => c.Id == value)?.DisplayTitle ?? "未分類";
+            var chTitle = string.IsNullOrWhiteSpace(value)
+                ? "未分類"
+                : SelectedNovel?.Model.Chapters.FirstOrDefault(c => c.Id == value)?.DisplayTitle ?? "未分類";
             SelectedEpisode.NotifyChanged(chTitle);
+            OnPropertyChanged(nameof(EpisodeAssignmentBadgeText));
+            RebuildExplorerTree(ExplorerTreeNodeViewModel.BuildEpisodeKey(SelectedEpisode.Model));
         }
     }
 
@@ -303,8 +419,10 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (SelectedEpisode is null || SelectedEpisode.Model.Status == value) return;
             SelectedEpisode.Model.Status = value;
+            MarkEpisodeDirty();
             OnPropertyChanged();
             SelectedEpisode.NotifyChanged();
+            NotifyTreeNodeUpdatedForEpisode(SelectedEpisode.Model);
         }
     }
 
@@ -315,6 +433,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (SelectedEpisode is null || SelectedEpisode.Model.OutlineMemo == value) return;
             SelectedEpisode.Model.OutlineMemo = value;
+            MarkEpisodeDirty();
             OnPropertyChanged();
         }
     }
@@ -326,9 +445,11 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (SelectedEpisode is null || SelectedEpisode.Model.BodyText == value) return;
             SelectedEpisode.Model.BodyText = value;
+            MarkEpisodeDirty();
             OnPropertyChanged();
             OnPropertyChanged(nameof(CurrentWordCountText));
             SelectedEpisode.NotifyChanged();
+            NotifyTreeNodeUpdatedForEpisode(SelectedEpisode.Model);
         }
     }
 
@@ -339,6 +460,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (SelectedEpisode is null || SelectedEpisode.Model.Summary == value) return;
             SelectedEpisode.Model.Summary = value;
+            MarkEpisodeDirty();
             OnPropertyChanged();
             SelectedEpisode.NotifyChanged();
         }
@@ -351,6 +473,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (SelectedEpisode is null || SelectedEpisode.Model.KeyEventsAndChanges == value) return;
             SelectedEpisode.Model.KeyEventsAndChanges = value;
+            MarkEpisodeDirty();
             OnPropertyChanged();
         }
     }
@@ -360,8 +483,10 @@ public sealed partial class MainViewModel : ObservableObject
         get => SelectedEpisode?.Model.TargetWordCount ?? Settings.DefaultEpisodeWordCount;
         set
         {
-            if (SelectedEpisode is null || SelectedEpisode.Model.TargetWordCount == value) return;
-            SelectedEpisode.Model.TargetWordCount = Math.Clamp(value, 300, 30000);
+            var clamped = Math.Clamp(value, 300, 30000);
+            if (SelectedEpisode is null || SelectedEpisode.Model.TargetWordCount == clamped) return;
+            SelectedEpisode.Model.TargetWordCount = clamped;
+            MarkEpisodeDirty();
             OnPropertyChanged();
         }
     }
@@ -433,11 +558,29 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool HasSuggestedOutlineSnippet => !string.IsNullOrWhiteSpace(LastSuggestedOutlineSnippet);
 
-    public string QuickStoryBibleText => SelectedNovel is null
-        ? string.Empty
-        : StoryBibleService.BuildPromptContext(
-            SelectedNovel.Model,
-            CurrentEpisodes.Select(e => e.Model).Where(e => e.Id != SelectedEpisode?.Id).ToList());
+    public string QuickStoryBibleText
+    {
+        get
+        {
+            if (SelectedNovel is null || !IsQuickBibleSideActive)
+            {
+                return string.Empty;
+            }
+
+            var otherEpisodes = NovelStructureOrder.OrderEpisodes(
+                SelectedNovel.Model,
+                CurrentEpisodes.Select(e => e.Model).Where(e => e.Id != SelectedEpisode?.Id));
+            foreach (var ep in otherEpisodes)
+            {
+                if (string.IsNullOrWhiteSpace(ep.Summary))
+                {
+                    Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, ep);
+                }
+            }
+
+            return StoryBibleService.BuildPromptContext(SelectedNovel.Model, otherEpisodes);
+        }
+    }
 
     // Commands
     public ICommand NavigateCommand { get; }
@@ -529,7 +672,9 @@ public sealed partial class MainViewModel : ObservableObject
         INovelAiService? aiService = null,
         INanoBananaImageService? imageService = null,
         ISecretStore? secretStore = null,
-        bool readOnlyProbe = false)
+        bool readOnlyProbe = false,
+        AppSettings? preloadedSettings = null,
+        bool deferWorkspaceLoad = false)
     {
         _readOnlyProbe = readOnlyProbe;
         Paths = paths;
@@ -540,7 +685,7 @@ public sealed partial class MainViewModel : ObservableObject
         AiService = aiService ?? new NovelAiService(CliRunner, SecretStore);
         ImageService = imageService ?? new NanoBananaImageService(paths, CliRunner, SecretStore);
 
-        Settings = Repository.LoadSettings(readOnly: readOnlyProbe);
+        Settings = preloadedSettings ?? Repository.LoadSettings(readOnly: readOnlyProbe);
 
         NavigateCommand = new RelayCommand(p => { if (p is string tab) ActiveTab = tab; });
         SwitchEditorSideTabCommand = new RelayCommand(p => { if (p is string tab) ActiveEditorSideTab = tab; });
@@ -550,14 +695,14 @@ public sealed partial class MainViewModel : ObservableObject
         NewNovelCommand = new RelayCommand(CreateNewNovel);
         SaveNovelCommand = new RelayCommand(() => SaveCurrentNovel(showStatus: true), () => SelectedNovel is not null);
         DeleteNovelCommand = new RelayCommand(DeleteCurrentNovel, () => SelectedNovel is not null);
-        OpenNovelFolderCommand = new RelayCommand(OpenCurrentNovelFolder, () => SelectedNovel is not null);
+        OpenNovelFolderCommand = new RelayCommand(OpenCurrentNovelFolder, () => SelectedNovel is not null || IsSelectedEpisodeStandalone);
 
         AddChapterCommand = new RelayCommand(AddChapter, () => SelectedNovel is not null);
         DeleteChapterCommand = new RelayCommand(DeleteSelectedChapter, () => SelectedNovel is not null && SelectedChapterForManagement is not null);
         MoveChapterUpCommand = new RelayCommand(() => MoveSelectedChapter(-1), () => SelectedChapterForManagement is not null);
         MoveChapterDownCommand = new RelayCommand(() => MoveSelectedChapter(1), () => SelectedChapterForManagement is not null);
 
-        NewEpisodeCommand = new RelayCommand(CreateNewEpisode, () => SelectedNovel is not null);
+        NewEpisodeCommand = new RelayCommand(CreateNewEpisode);
         SaveEpisodeCommand = new RelayCommand(() => SaveCurrentEpisode(showStatus: true), () => SelectedEpisode is not null);
         DuplicateEpisodeCommand = new RelayCommand(DuplicateCurrentEpisode, () => SelectedEpisode is not null);
         DeleteEpisodeCommand = new RelayCommand(DeleteCurrentEpisode, () => SelectedEpisode is not null);
@@ -569,13 +714,15 @@ public sealed partial class MainViewModel : ObservableObject
         ContinueEpisodeCommand = new AsyncRelayCommand(ContinueEpisodeWithAiAsync, () => SelectedEpisode is not null && !IsBusy, HandleAsyncError);
         ReviseSelectedExcerptCommand = new AsyncRelayCommand(ReviseSelectedExcerptAsync, () => SelectedEpisode is not null && HasEditorSelection && !IsBusy, HandleAsyncError);
         ReviseWholeEpisodeCommand = new AsyncRelayCommand(ReviseWholeEpisodeAsync, () => SelectedEpisode is not null && !IsBusy, HandleAsyncError);
-        SendConsultationCommand = new AsyncRelayCommand(SendConsultationAsync, () => SelectedNovel is not null && !IsBusy && !IsSendingConsultation, HandleAsyncError);
+        SendConsultationCommand = new AsyncRelayCommand(SendConsultationAsync, () => (SelectedNovel is not null || SelectedEpisode is not null) && !IsBusy && !IsSendingConsultation, HandleAsyncError);
         AppendConsultationSnippetToOutlineCommand = new RelayCommand(AppendConsultationSnippetToOutline, () => SelectedEpisode is not null && HasSuggestedOutlineSnippet);
-        ClearConsultationHistoryCommand = new RelayCommand(ClearConsultationHistory, () => SelectedNovel is not null);
+        ClearConsultationHistoryCommand = new RelayCommand(ClearConsultationHistory, () => SelectedNovel is not null || IsSelectedEpisodeStandalone);
         AnalyzeAndExtractSettingsCommand = new AsyncRelayCommand(AnalyzeAndExtractSettingsAsync, () => SelectedEpisode is not null && !IsBusy, HandleAsyncError);
-        CheckConsistencyCurrentCommand = new AsyncRelayCommand(() => CheckConsistencyAsync(allEpisodes: false), () => SelectedEpisode is not null && !IsBusy, HandleAsyncError);
+        CheckConsistencyCurrentCommand = new AsyncRelayCommand(() => CheckConsistencyAsync(allEpisodes: false), () => SelectedNovel is not null && SelectedEpisode is not null && !IsSelectedEpisodeStandalone && !IsBusy, HandleAsyncError);
         CheckConsistencyAllCommand = new AsyncRelayCommand(() => CheckConsistencyAsync(allEpisodes: true), () => SelectedNovel is not null && CurrentEpisodes.Count > 0 && !IsBusy, HandleAsyncError);
         JumpToConsistencyIssueCommand = new RelayCommand(p => { if (p is ConsistencyIssue issue) JumpToConsistencyIssue(issue); });
+
+        InitializeExplorerCommands();
 
         AddCharacterCommand = new RelayCommand(AddCharacter, () => SelectedNovel is not null);
         DeleteCharacterCommand = new RelayCommand(DeleteSelectedCharacter, () => SelectedCharacter is not null);
@@ -625,7 +772,165 @@ public sealed partial class MainViewModel : ObservableObject
             NotifyPreviewAppearanceChanged();
         };
 
-        LoadInitialData(readOnlyProbe);
+        if (deferWorkspaceLoad)
+        {
+            StatusMessage = "作品データを読み込んでいます...";
+        }
+        else
+        {
+            LoadInitialData(readOnlyProbe);
+            IsWorkspaceLoaded = true;
+        }
+    }
+
+    private sealed record WorkspaceLoadSnapshot(
+        List<ReferenceAsset> Assets,
+        List<NovelProject> Novels,
+        Dictionary<string, List<NovelEpisode>> VisibleNovelEpisodes,
+        List<NovelEpisode> StandaloneEpisodes,
+        bool HasGeminiKey,
+        bool HasNanoBananaKey);
+
+    public async Task LoadWorkspaceAsync(CancellationToken ct = default)
+    {
+        if (IsWorkspaceLoaded)
+        {
+            return;
+        }
+
+        LoadTreeNavigationSettingsIntoMemory();
+        var hiddenSnapshot = new HashSet<string>(_hiddenNovelIds, StringComparer.Ordinal);
+        var savedSelectedKey = Settings.TreeNavigation.HasSavedState ? Settings.TreeNavigation.SelectedNodeKey : null;
+
+        WorkspaceLoadSnapshot snapshot = await Task.Run(() =>
+        {
+            ct.ThrowIfCancellationRequested();
+            var assets = Repository.LoadReferenceAssets();
+            var novels = SortNovelsBySavedDisplayOrder(Repository.LoadAllNovels(readOnly: _readOnlyProbe));
+            var standalone = Repository.LoadStandaloneEpisodes(readOnly: _readOnlyProbe, loadBodies: false);
+            var episodesByNovel = new Dictionary<string, List<NovelEpisode>>(StringComparer.Ordinal);
+
+            if (novels.Count == 0 && standalone.Count == 0 && !_readOnlyProbe)
+            {
+                var (starterNovel, starterEpisode) = CreateStarterNovelData();
+                novels.Add(starterNovel);
+                episodesByNovel[starterNovel.Id] = [starterEpisode];
+            }
+            else
+            {
+                foreach (var novel in novels)
+                {
+                    if (!hiddenSnapshot.Contains(novel.Id))
+                    {
+                        episodesByNovel[novel.Id] = Repository.LoadEpisodesForNovel(novel, readOnly: _readOnlyProbe, loadBodies: false);
+                    }
+                }
+            }
+
+            PreloadInitialEpisodeBody(novels, episodesByNovel, standalone, hiddenSnapshot, savedSelectedKey);
+
+            bool hasGemini = SecretStore.HasSecret(SecretKeys.GeminiApiKey);
+            bool hasNano = SecretStore.HasSecret(SecretKeys.NanoBananaApiKey);
+            return new WorkspaceLoadSnapshot(assets, novels, episodesByNovel, standalone, hasGemini, hasNano);
+        }, ct);
+
+        if (ct.IsCancellationRequested || IsWorkspaceLoaded)
+        {
+            return;
+        }
+
+        _suppressAutoSave = true;
+        try
+        {
+            ReferenceAssets.Clear();
+            foreach (var asset in snapshot.Assets)
+            {
+                ReferenceAssets.Add(new ReferenceAssetViewModel(asset, Paths));
+            }
+
+            Novels.Clear();
+            foreach (var novel in snapshot.Novels)
+            {
+                Novels.Add(new NovelItemViewModel(novel));
+            }
+
+            _episodesByNovelId.Clear();
+            foreach (var kv in snapshot.VisibleNovelEpisodes)
+            {
+                _episodesByNovelId[kv.Key] = kv.Value;
+            }
+
+            _standaloneEpisodes.Clear();
+            _standaloneEpisodes.AddRange(snapshot.StandaloneEpisodes);
+
+            RebuildExplorerTree();
+            RestoreInitialSelectionFromTreeState();
+            ApplySecretStatuses(snapshot.HasGeminiKey, snapshot.HasNanoBananaKey);
+            _assetsCollectionsDirty = true;
+            if (IsAssetsActive)
+            {
+                EnsureAssetsCollectionsLoaded();
+            }
+            IsWorkspaceLoaded = true;
+            StatusMessage = "準備完了 — ツリーから作品や話を選んで執筆を始めましょう。";
+        }
+        finally
+        {
+            _suppressAutoSave = false;
+        }
+
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void PreloadInitialEpisodeBody(
+        List<NovelProject> novels,
+        Dictionary<string, List<NovelEpisode>> episodesByNovel,
+        List<NovelEpisode> standalone,
+        HashSet<string> hiddenIds,
+        string? savedSelectedKey)
+    {
+        if (!string.IsNullOrWhiteSpace(savedSelectedKey))
+        {
+            if (savedSelectedKey.StartsWith("standalone:", StringComparison.Ordinal))
+            {
+                var epId = savedSelectedKey["standalone:".Length..];
+                var ep = standalone.FirstOrDefault(e => e.Id == epId);
+                if (ep is not null)
+                {
+                    Repository.EnsureEpisodeBodyLoaded(null, ep);
+                    return;
+                }
+            }
+            else if (savedSelectedKey.StartsWith("episode:", StringComparison.Ordinal))
+            {
+                var parts = savedSelectedKey.Split(':', 3);
+                if (parts.Length == 3 &&
+                    episodesByNovel.TryGetValue(parts[1], out var list))
+                {
+                    var owner = novels.FirstOrDefault(n => n.Id == parts[1]);
+                    var ep = list.FirstOrDefault(e => e.Id == parts[2]);
+                    if (owner is not null && ep is not null)
+                    {
+                        Repository.EnsureEpisodeBodyLoaded(owner, ep);
+                        return;
+                    }
+                }
+            }
+        }
+
+        var firstVisible = novels.FirstOrDefault(n => !hiddenIds.Contains(n.Id));
+        if (firstVisible is not null &&
+            episodesByNovel.TryGetValue(firstVisible.Id, out var firstList) &&
+            firstList.Count > 0)
+        {
+            Repository.EnsureEpisodeBodyLoaded(firstVisible, firstList[0]);
+            return;
+        }
+
+        if (standalone.Count > 0)
+        {
+            Repository.EnsureEpisodeBodyLoaded(null, standalone[0]);
+        }
     }
 
     private void LoadInitialData(bool readOnlyProbe)
@@ -633,6 +938,8 @@ public sealed partial class MainViewModel : ObservableObject
         _suppressAutoSave = true;
         try
         {
+            LoadTreeNavigationSettingsIntoMemory();
+
             ReferenceAssets.Clear();
             foreach (var asset in Repository.LoadReferenceAssets())
             {
@@ -640,19 +947,32 @@ public sealed partial class MainViewModel : ObservableObject
             }
 
             Novels.Clear();
-            var loadedNovels = Repository.LoadAllNovels(readOnly: readOnlyProbe);
+            var loadedNovels = SortNovelsBySavedDisplayOrder(Repository.LoadAllNovels(readOnly: readOnlyProbe));
+            var standalone = Repository.LoadStandaloneEpisodes(readOnly: readOnlyProbe, loadBodies: false);
+
+            _episodesByNovelId.Clear();
+            _standaloneEpisodes.Clear();
+            _standaloneEpisodes.AddRange(standalone);
+
             foreach (var novel in loadedNovels)
             {
                 Novels.Add(new NovelItemViewModel(novel));
+                if (!_hiddenNovelIds.Contains(novel.Id))
+                {
+                    _episodesByNovelId[novel.Id] = Repository.LoadEpisodesForNovel(novel, readOnly: readOnlyProbe, loadBodies: false);
+                }
             }
 
-            if (Novels.Count == 0 && !readOnlyProbe)
+            if (Novels.Count == 0 && _standaloneEpisodes.Count == 0 && !readOnlyProbe)
             {
-                CreateStarterNovel();
+                var (starterNovel, starterEpisode) = CreateStarterNovelData();
+                Novels.Add(new NovelItemViewModel(starterNovel));
+                _episodesByNovelId[starterNovel.Id] = [starterEpisode];
             }
 
-            SelectedNovel = Novels.FirstOrDefault();
-            RefreshFilteredReferenceAssets();
+            RebuildExplorerTree();
+            RestoreInitialSelectionFromTreeState();
+            _assetsCollectionsDirty = true;
             RefreshSecretStatuses();
         }
         finally
@@ -661,9 +981,9 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private void CreateStarterNovel()
+    private (NovelProject Novel, NovelEpisode FirstEpisode) CreateStarterNovelData()
     {
-        var chapter1 = new NovelChapter { Order = 0, Title = "第一章　はじまりの庭" };
+        var chapter1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = "はじまりの庭" };
         var novel = new NovelProject
         {
             Title = "新しい物語",
@@ -688,74 +1008,94 @@ public sealed partial class MainViewModel : ObservableObject
             OutlineMemo = "・舞台となる街の朝の情景\n・主人公が不思議な手紙（または出来事）に出会う\n・物語が動き出す予感で締めくくる"
         };
         Repository.SaveEpisode(novel, ep1);
-        Novels.Add(new NovelItemViewModel(novel));
+        return (novel, ep1);
     }
 
     private void LoadSelectedNovelWorkspace()
     {
         CurrentChapters.Clear();
         CurrentEpisodes.Clear();
-        BibleCharacters.Clear();
-        BibleRelationships.Clear();
-        BibleLoreEntries.Clear();
-        BibleForeshadowings.Clear();
-        BibleTimelineEvents.Clear();
-        ConsultationMessages.Clear();
         ConsistencyIssues.Clear();
         ConsistencySummary = string.Empty;
 
         if (SelectedNovel is null)
         {
-            SelectedEpisode = null;
+            BibleCharacters.Clear();
+            BibleRelationships.Clear();
+            BibleLoreEntries.Clear();
+            BibleForeshadowings.Clear();
+            BibleTimelineEvents.Clear();
+            PendingSettingCandidates.Clear();
+            SelectedChapterForManagement = null;
+            SelectedCharacter = null;
+            SelectedLore = null;
+            SelectedForeshadowing = null;
+            UpdatePendingCandidatesCountFast();
+            RebuildEpisodeChapterChoices();
+            if (SelectedEpisode is not null && !SelectedEpisode.Model.IsStandalone)
+            {
+                SelectedEpisode = null;
+            }
             return;
         }
 
         var novel = SelectedNovel.Model;
         foreach (var ch in novel.Chapters.OrderBy(c => c.Order))
         {
-            CurrentChapters.Add(new ChapterItemViewModel(ch));
+            var chVm = new ChapterItemViewModel(ch);
+            chVm.PropertyChanged += (_, _) =>
+            {
+                MarkNovelDirty();
+                RebuildEpisodeChapterChoices();
+            };
+            CurrentChapters.Add(chVm);
         }
         SelectedChapterForManagement = CurrentChapters.FirstOrDefault();
+        RebuildEpisodeChapterChoices();
 
-        var episodes = Repository.LoadEpisodesForNovel(novel, readOnly: false);
+        var episodes = GetOrLoadCachedEpisodes(novel);
         foreach (var ep in episodes)
         {
-            var chName = novel.Chapters.FirstOrDefault(c => c.Id == ep.ChapterId)?.DisplayTitle ?? "未分類";
+            var chName = string.IsNullOrWhiteSpace(ep.ChapterId)
+                ? "未分類"
+                : novel.Chapters.FirstOrDefault(c => c.Id == ep.ChapterId)?.DisplayTitle ?? "未分類";
             CurrentEpisodes.Add(new EpisodeItemViewModel(ep, chName));
         }
-
-        foreach (var c in novel.Bible.Characters) BibleCharacters.Add(new CharacterItemViewModel(c));
-        foreach (var r in novel.Bible.Relationships) BibleRelationships.Add(new RelationshipItemViewModel(r));
-        foreach (var l in novel.Bible.LoreEntries) BibleLoreEntries.Add(new LoreItemViewModel(l));
-        foreach (var f in novel.Bible.Foreshadowings) BibleForeshadowings.Add(new ForeshadowingItemViewModel(f));
-        foreach (var ev in novel.Bible.TimelineEvents) BibleTimelineEvents.Add(new TimelineEventItemViewModel(ev));
-        foreach (var m in novel.ConsultationHistory) ConsultationMessages.Add(m);
-
-        SelectedCharacter = BibleCharacters.FirstOrDefault();
-        SelectedLore = BibleLoreEntries.FirstOrDefault();
-        SelectedForeshadowing = BibleForeshadowings.FirstOrDefault();
 
         var prevSuppress = _suppressAutoSave;
         _suppressAutoSave = true;
         try
         {
-            SelectedEpisode = CurrentEpisodes.FirstOrDefault();
+            var preferred = _pendingEpisodeToSelectOnNovelSwitch ?? ResolveLastWorkedEpisodeForNovel(novel);
+            if (preferred is not null)
+            {
+                SelectedEpisode = CurrentEpisodes.FirstOrDefault(e => ReferenceEquals(e.Model, preferred) || e.Id == preferred.Id)
+                    ?? CurrentEpisodes.FirstOrDefault();
+            }
+            else
+            {
+                SelectedEpisode = CurrentEpisodes.FirstOrDefault();
+            }
         }
         finally
         {
             _suppressAutoSave = prevSuppress;
         }
 
-        RefreshPendingCandidates();
-        RebuildNovelScopeOptions();
+        UpdatePendingCandidatesCountFast();
     }
 
     private void LoadSelectedEpisodeIntoEditor()
     {
         CurrentIllustrations.Clear();
+        EnsureEpisodeChapterChoicesUpToDate();
 
-        if (SelectedEpisode is not null && SelectedNovel is not null)
+        if (SelectedEpisode is not null)
         {
+            var ownerNovel = GetRealOwnerNovel(SelectedEpisode.Model);
+            Repository.EnsureEpisodeBodyLoaded(ownerNovel, SelectedEpisode.Model);
+            SelectedEpisode.NotifyChanged();
+            NotifyTreeNodeUpdatedForEpisode(SelectedEpisode.Model);
             foreach (var slot in SelectedEpisode.Model.Illustrations.OrderBy(s => s.Order))
             {
                 CurrentIllustrations.Add(CreateSlotViewModel(slot));
@@ -775,7 +1115,10 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(EpisodeKeyEventsAndChanges));
         OnPropertyChanged(nameof(EpisodeTargetWordCount));
         OnPropertyChanged(nameof(CurrentWordCountText));
-        OnPropertyChanged(nameof(QuickStoryBibleText));
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
 
         if (IsPreviewActive)
         {
@@ -783,22 +1126,23 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private IllustrationSlotViewModel CreateSlotViewModel(IllustrationSlot slot) =>
-        new(
+    private IllustrationSlotViewModel CreateSlotViewModel(IllustrationSlot slot)
+    {
+        var vm = new IllustrationSlotViewModel(
             slot,
             Paths,
-            () => SelectedNovel?.Model.FolderName ?? string.Empty,
+            () => SelectedEpisode?.Model.IsStandalone == true ? null : GetRealOwnerNovel(SelectedEpisode?.Model)?.FolderName,
             () => SelectedEpisode?.Model.FolderName ?? string.Empty);
+        vm.PropertyChanged += (_, _) => MarkEpisodeDirty();
+        return vm;
+    }
 
     public void CreateNewNovel()
     {
-        if (SelectedNovel is not null)
-        {
-            SaveCurrentEpisode(showStatus: false);
-            SaveCurrentNovel(showStatus: false);
-        }
+        SaveCurrentEpisodeIfDirty();
+        SaveCurrentNovelIfDirty();
 
-        var ch1 = new NovelChapter { Order = 0, Title = "第一章" };
+        var ch1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = string.Empty };
         var novel = new NovelProject
         {
             Title = $"新しい小説 {Novels.Count + 1}",
@@ -820,19 +1164,29 @@ public sealed partial class MainViewModel : ObservableObject
             TargetWordCount = Settings.DefaultEpisodeWordCount
         };
         Repository.SaveEpisode(novel, ep1);
+        _episodesByNovelId[novel.Id] = [ep1];
 
         var vm = new NovelItemViewModel(novel);
         Novels.Insert(0, vm);
         SelectedNovel = vm;
+        RebuildExplorerTree(ExplorerTreeNodeViewModel.BuildEpisodeKey(ep1));
         StatusMessage = $"新しい作品「{novel.DisplayTitle}」を作成しました。";
     }
 
     public void SaveCurrentNovel(bool showStatus)
     {
         if (SelectedNovel is null) return;
-        Repository.SaveNovel(SelectedNovel.Model, CurrentEpisodes.Select(e => e.Model).ToList());
+        var episodes = _episodesByNovelId.TryGetValue(SelectedNovel.Id, out var cached)
+            ? cached
+            : CurrentEpisodes.Select(e => e.Model).ToList();
+        Repository.SaveNovel(SelectedNovel.Model, episodes);
+        _isCurrentNovelDirty = false;
         SelectedNovel.NotifyChanged();
-        OnPropertyChanged(nameof(QuickStoryBibleText));
+        NotifyTreeNodeUpdatedForNovel(SelectedNovel.Model);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
         if (showStatus)
         {
             StatusMessage = $"作品・設定資料を保存しました（story-bible.md も更新済み）: {SelectedNovel.DisplayTitle}";
@@ -842,71 +1196,89 @@ public sealed partial class MainViewModel : ObservableObject
     private void DeleteCurrentNovel()
     {
         if (SelectedNovel is null) return;
-        var res = MessageBox.Show(
-            $"作品「{SelectedNovel.DisplayTitle}」と全エピソード・挿絵を削除しますか？\n（この操作は元に戻せません）",
-            "作品の削除",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (res != MessageBoxResult.Yes) return;
-
-        var target = SelectedNovel;
-        Repository.DeleteNovel(target.Model);
-        _suppressAutoSave = true;
-        try
-        {
-            Novels.Remove(target);
-            SelectedNovel = Novels.FirstOrDefault();
-        }
-        finally
-        {
-            _suppressAutoSave = false;
-        }
-        StatusMessage = $"作品「{target.DisplayTitle}」を削除しました。";
+        DeleteNovel(SelectedNovel);
     }
 
     private void OpenCurrentNovelFolder()
     {
+        if (IsSelectedEpisodeStandalone)
+        {
+            OpenFolderInExplorer(Paths.StandaloneEpisodesDirectory);
+            return;
+        }
         if (SelectedNovel is null) return;
-        SaveCurrentNovel(showStatus: false);
+        SaveCurrentNovelIfDirty();
         OpenFolderInExplorer(Paths.GetNovelDirectory(SelectedNovel.Model.FolderName));
     }
 
     public void CreateNewEpisode()
     {
-        if (SelectedNovel is null) return;
-        SaveCurrentEpisode(showStatus: false);
+        if (SelectedNovel is null)
+        {
+            CreateStandaloneEpisode();
+            return;
+        }
 
-        var targetChapterId = SelectedEpisode?.ChapterId
-                              ?? SelectedChapterForManagement?.Id
-                              ?? SelectedNovel.Model.Chapters.First().Id;
-        var nextNum = CurrentEpisodes.Count == 0 ? 1 : CurrentEpisodes.Max(e => e.EpisodeNumber) + 1;
+        var targetChapterId = SelectedEpisode is not null && !SelectedEpisode.Model.IsStandalone
+            ? SelectedEpisode.ChapterId
+            : SelectedChapterForManagement?.Id
+              ?? SelectedNovel.Model.Chapters.FirstOrDefault()?.Id
+              ?? string.Empty;
+        CreateNewEpisodeInChapter(targetChapterId);
+    }
+
+    public void CreateNewEpisodeInChapter(string targetChapterId)
+    {
+        if (SelectedNovel is null)
+        {
+            CreateStandaloneEpisode();
+            return;
+        }
+
+        SaveCurrentEpisodeIfDirty();
+
+        var cached = GetOrLoadCachedEpisodes(SelectedNovel.Model);
+        var nextNum = cached.Count == 0 ? 1 : cached.Max(e => e.EpisodeNumber) + 1;
+        var normalizedChapterId = targetChapterId ?? string.Empty;
+        var sameGroup = cached.Where(e => string.Equals(e.ChapterId ?? string.Empty, normalizedChapterId, StringComparison.Ordinal)).ToList();
+        var nextSortOrder = sameGroup.Count == 0 ? 0 : sameGroup.Max(e => e.SortOrder ?? (sameGroup.Count - 1)) + 1;
 
         var ep = new NovelEpisode
         {
             NovelId = SelectedNovel.Id,
-            ChapterId = targetChapterId,
+            ChapterId = normalizedChapterId,
             EpisodeNumber = nextNum,
+            SortOrder = nextSortOrder,
             Title = $"第{nextNum}話",
             TargetWordCount = Settings.DefaultEpisodeWordCount
         };
         Repository.SaveEpisode(SelectedNovel.Model, ep);
-        var chTitle = SelectedNovel.Model.Chapters.FirstOrDefault(c => c.Id == targetChapterId)?.DisplayTitle ?? "未分類";
+        cached.Add(ep);
+
+        var chTitle = string.IsNullOrWhiteSpace(ep.ChapterId)
+            ? "未分類"
+            : SelectedNovel.Model.Chapters.FirstOrDefault(c => c.Id == ep.ChapterId)?.DisplayTitle ?? "未分類";
         var vm = new EpisodeItemViewModel(ep, chTitle);
         CurrentEpisodes.Add(vm);
         SelectedEpisode = vm;
+        RebuildExplorerTree(ExplorerTreeNodeViewModel.BuildEpisodeKey(ep));
         ActiveTab = "Writing";
-        StatusMessage = $"新しいエピソード「{ep.DisplayTitle}」を作成しました。";
+        StatusMessage = $"新しい話「{ep.DisplayTitle}」を作成しました。";
     }
 
     public void SaveCurrentEpisode(bool showStatus)
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
-        Repository.SaveEpisode(SelectedNovel.Model, SelectedEpisode.Model);
+        if (SelectedEpisode is null) return;
+        var ownerNovel = GetRealOwnerNovel(SelectedEpisode.Model);
+        Repository.SaveEpisode(ownerNovel, SelectedEpisode.Model);
+        _isCurrentEpisodeDirty = false;
         SelectedEpisode.NotifyChanged();
-        if (Settings.AutoExportPreviewOnSave)
+        NotifyTreeNodeUpdatedForEpisode(SelectedEpisode.Model);
+        if (Settings.AutoExportPreviewOnSave && (IsPreviewActive || showStatus))
         {
+            var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             ExportService.WriteEpisodePreviewHtml(
-                SelectedNovel.Model,
+                effectiveNovel,
                 SelectedEpisode.Model,
                 Settings.PreviewVerticalWriting,
                 Settings.BodyFontFamily,
@@ -916,81 +1288,49 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (showStatus)
         {
-            StatusMessage = $"エピソード「{SelectedEpisode.DisplayTitle}」を保存しました（body.txt 更新済み）。";
+            StatusMessage = $"話「{SelectedEpisode.DisplayTitle}」を保存しました（body.txt 更新済み）。";
         }
     }
 
     private void DuplicateCurrentEpisode()
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
-        SaveCurrentEpisode(showStatus: false);
-
-        var src = SelectedEpisode.Model;
-        var nextNum = CurrentEpisodes.Max(e => e.EpisodeNumber) + 1;
-        var copy = new NovelEpisode
-        {
-            NovelId = SelectedNovel.Id,
-            ChapterId = src.ChapterId,
-            EpisodeNumber = nextNum,
-            Title = $"{src.DisplayTitle} (コピー)",
-            OutlineMemo = src.OutlineMemo,
-            BodyText = src.BodyText,
-            Summary = src.Summary,
-            KeyEventsAndChanges = src.KeyEventsAndChanges,
-            TargetWordCount = src.TargetWordCount,
-            Status = EpisodeStatus.Drafting
-        };
-        Repository.SaveEpisode(SelectedNovel.Model, copy);
-        var chTitle = SelectedNovel.Model.Chapters.FirstOrDefault(c => c.Id == copy.ChapterId)?.DisplayTitle ?? "未分類";
-        var vm = new EpisodeItemViewModel(copy, chTitle);
-        CurrentEpisodes.Add(vm);
-        SelectedEpisode = vm;
-        StatusMessage = $"エピソードを複製しました: {copy.DisplayTitle}";
+        if (SelectedEpisode is null) return;
+        DuplicateEpisode(SelectedEpisode);
     }
 
     private void DeleteCurrentEpisode()
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
-        var res = MessageBox.Show(
-            $"エピソード「{SelectedEpisode.EpisodeLabel} {SelectedEpisode.DisplayTitle}」を削除しますか？",
-            "エピソードの削除",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (res != MessageBoxResult.Yes) return;
-
-        var target = SelectedEpisode;
-        Repository.DeleteEpisode(SelectedNovel.Model, target.Model);
-        _suppressAutoSave = true;
-        try
-        {
-            CurrentEpisodes.Remove(target);
-            SelectedEpisode = CurrentEpisodes.FirstOrDefault();
-        }
-        finally
-        {
-            _suppressAutoSave = false;
-        }
-        RefreshPendingCandidates();
-        StatusMessage = $"エピソード「{target.DisplayTitle}」を削除しました。";
+        if (SelectedEpisode is null) return;
+        DeleteEpisode(SelectedEpisode);
     }
 
     private void OpenCurrentEpisodeFolder()
     {
-        if (SelectedNovel is null || SelectedEpisode is null) return;
-        SaveCurrentEpisode(showStatus: false);
-        OpenFolderInExplorer(Paths.GetEpisodeDirectory(SelectedNovel.Model.FolderName, SelectedEpisode.Model.FolderName));
+        if (SelectedEpisode is null) return;
+        SaveCurrentEpisodeIfDirty();
+        var ownerNovel = GetRealOwnerNovel(SelectedEpisode.Model);
+        OpenFolderInExplorer(Paths.GetEpisodeDirectory(ownerNovel?.FolderName, SelectedEpisode.Model.FolderName));
     }
 
     private void AddChapter()
     {
         if (SelectedNovel is null) return;
+        NovelStructureOrder.EnsureChapterNumbersInitialized(SelectedNovel.Model);
         var nextOrder = SelectedNovel.Model.Chapters.Count;
-        var ch = new NovelChapter { Order = nextOrder, Title = $"第{nextOrder + 1}章" };
+        var nextChapterNum = SelectedNovel.Model.Chapters.Count == 0 ? 1 : SelectedNovel.Model.Chapters.Max(c => c.EffectiveChapterNumber) + 1;
+        var ch = new NovelChapter { Order = nextOrder, ChapterNumber = nextChapterNum, Title = string.Empty };
         SelectedNovel.Model.Chapters.Add(ch);
         var vm = new ChapterItemViewModel(ch);
+        vm.PropertyChanged += (_, _) =>
+        {
+            MarkNovelDirty();
+            RebuildEpisodeChapterChoices();
+        };
         CurrentChapters.Add(vm);
         SelectedChapterForManagement = vm;
+        RebuildEpisodeChapterChoices();
         SaveCurrentNovel(showStatus: false);
+        RebuildExplorerTree(ExplorerTreeNodeViewModel.BuildChapterKey(SelectedNovel.Id, ch.Id));
         StatusMessage = $"章「{ch.DisplayTitle}」を追加しました。";
     }
 
@@ -1016,7 +1356,9 @@ public sealed partial class MainViewModel : ObservableObject
         CurrentChapters.Remove(target);
         ReorderChapters();
         SelectedChapterForManagement = CurrentChapters.FirstOrDefault();
+        RebuildEpisodeChapterChoices();
         SaveCurrentNovel(showStatus: false);
+        RebuildExplorerTree();
         StatusMessage = $"章「{target.DisplayTitle}」を削除しました（配下の話は「{fallback.DisplayTitle}」へ移動しました）。";
     }
 
@@ -1034,7 +1376,9 @@ public sealed partial class MainViewModel : ObservableObject
             CurrentChapters[i].Order = i;
             SelectedNovel.Model.Chapters.Add(CurrentChapters[i].Model);
         }
+        RebuildEpisodeChapterChoices();
         SaveCurrentNovel(showStatus: false);
+        RebuildExplorerTree();
     }
 
     private void ReorderChapters()

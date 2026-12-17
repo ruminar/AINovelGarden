@@ -23,7 +23,7 @@ public sealed class SettingCandidate
 {
     public string Id { get; set; } = $"cand-{Guid.NewGuid().ToString("N")[..8]}";
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<SettingCandidateKind>))]
     public SettingCandidateKind Kind { get; set; } = SettingCandidateKind.Lore;
 
     public string Name { get; set; } = string.Empty;
@@ -57,6 +57,13 @@ public sealed class NovelEpisode
     public string ChapterId { get; set; } = string.Empty;
     public string FolderName { get; set; } = string.Empty;
     public int EpisodeNumber { get; set; } = 1;
+
+    /// <summary>
+    /// Structural display order within the chapter (or uncategorized/standalone group),
+    /// managed independently from EpisodeNumber so drag-and-drop reordering does not alter episode numbers.
+    /// </summary>
+    public int? SortOrder { get; set; }
+
     public string Title { get; set; } = string.Empty;
 
     /// <summary>
@@ -72,6 +79,18 @@ public sealed class NovelEpisode
     public string BodyText { get; set; } = string.Empty;
 
     /// <summary>
+    /// Tracks whether body.txt has been loaded into BodyText (false when loaded in lazy metadata-only mode).
+    /// </summary>
+    [JsonIgnore]
+    public bool IsBodyLoaded { get; set; } = true;
+
+    /// <summary>
+    /// Cached readable character count persisted in episode.json so episode lists display word counts
+    /// without reading every episode's body.txt on startup.
+    /// </summary>
+    public int? CachedWordCount { get; set; }
+
+    /// <summary>
     /// Episode synopsis carried forward into subsequent chapters.
     /// </summary>
     public string Summary { get; set; } = string.Empty;
@@ -83,7 +102,7 @@ public sealed class NovelEpisode
 
     public int TargetWordCount { get; set; } = 3000;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<EpisodeStatus>))]
     public EpisodeStatus Status { get; set; } = EpisodeStatus.Drafting;
 
     public List<IllustrationSlot> Illustrations { get; set; } = [];
@@ -95,6 +114,12 @@ public sealed class NovelEpisode
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
+
+    [JsonIgnore]
+    public bool IsStandalone => string.IsNullOrWhiteSpace(NovelId);
+
+    [JsonIgnore]
+    public bool IsUncategorized => !IsStandalone && string.IsNullOrWhiteSpace(ChapterId);
 
     [JsonIgnore]
     public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? $"第{EpisodeNumber}話（無題）" : Title;

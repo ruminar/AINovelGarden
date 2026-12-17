@@ -110,7 +110,7 @@ public static class StoryBibleService
         {
             sb.AppendLine();
             sb.AppendLine("### 過去エピソードのあらすじ（話の流れ・出来事を必ず引き継ぐこと）");
-            foreach (var ep in previousEpisodes.OrderBy(e => e.EpisodeNumber).ThenBy(e => e.CreatedAt))
+            foreach (var ep in NovelStructureOrder.OrderEpisodes(novel, previousEpisodes))
             {
                 var summary = !string.IsNullOrWhiteSpace(ep.Summary)
                     ? ep.Summary
@@ -235,7 +235,7 @@ public static class StoryBibleService
         if (episodes.Count > 0)
         {
             sb.AppendLine("## 各エピソードのあらすじ");
-            foreach (var ep in episodes.OrderBy(e => e.EpisodeNumber))
+            foreach (var ep in NovelStructureOrder.OrderEpisodes(novel, episodes))
             {
                 sb.AppendLine($"### {ep.EpisodeLabel} {ep.DisplayTitle}");
                 if (!string.IsNullOrWhiteSpace(ep.Summary)) sb.AppendLine(ep.Summary);

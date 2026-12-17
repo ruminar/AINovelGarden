@@ -157,7 +157,7 @@ public sealed partial class NovelExportService
             : PortablePathService.SanitizePathSegment($"{ordered[0].EpisodeLabel}_{ordered[0].DisplayTitle}", $"ep{ordered[0].EpisodeNumber:D3}");
 
         var outDir = string.IsNullOrWhiteSpace(customOutputDirectory)
-            ? Path.Combine(_paths.GetNovelExportsDirectory(novel.FolderName), formatFolder, baseName)
+            ? Path.Combine(_paths.GetExportsDirectory(novel.FolderName), formatFolder, baseName)
             : customOutputDirectory;
 
         Directory.CreateDirectory(outDir);
@@ -1278,18 +1278,8 @@ public sealed partial class NovelExportService
         return null;
     }
 
-    private static List<NovelEpisode> OrderEpisodes(NovelProject novel, IReadOnlyList<NovelEpisode> episodes)
-    {
-        var chapterOrder = novel.Chapters
-            .Select((c, idx) => (c.Id, idx))
-            .ToDictionary(x => x.Id, x => x.idx, StringComparer.Ordinal);
-
-        return episodes
-            .OrderBy(e => chapterOrder.TryGetValue(e.ChapterId, out var ch) ? ch : int.MaxValue)
-            .ThenBy(e => e.EpisodeNumber)
-            .ThenBy(e => e.CreatedAt)
-            .ToList();
-    }
+    private static List<NovelEpisode> OrderEpisodes(NovelProject novel, IReadOnlyList<NovelEpisode> episodes) =>
+        NovelStructureOrder.OrderEpisodes(novel, episodes);
 
     private static string SanitizeAozoraNote(string s) =>
         s.Replace("［", "（").Replace("］", "）").Replace("（", "(").Replace("）", ")").Trim();
