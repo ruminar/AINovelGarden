@@ -261,17 +261,22 @@ public sealed class NovelVisibilityItemViewModel : ObservableObject
     public NovelItemViewModel Novel { get; }
     public int EpisodeCount { get; }
     public bool IsEpisodeCountKnown { get; }
+    public bool IsDetached { get; }
+    public bool CanToggleVisibility => !IsDetached;
 
-    public NovelVisibilityItemViewModel(NovelItemViewModel novel, bool isVisible, int? episodeCount)
+    public NovelVisibilityItemViewModel(NovelItemViewModel novel, bool isVisible, int? episodeCount, bool isDetached = false)
     {
         Novel = novel;
         _isVisible = isVisible;
         IsEpisodeCountKnown = episodeCount.HasValue;
         EpisodeCount = episodeCount ?? 0;
+        IsDetached = isDetached;
     }
 
     public string NovelId => Novel.Id;
-    public string DisplayTitle => Novel.DisplayTitle;
+    public string DisplayTitle => IsDetached
+        ? LocalizationService.Instance.Format("Dialog.Visibility.DetachedTitleFormat", Novel.DisplayTitle)
+        : Novel.DisplayTitle;
     public string Genre => string.IsNullOrWhiteSpace(Novel.Genre)
         ? LocalizationService.Instance.Get("Dialog.Visibility.GenreUnset")
         : Novel.Genre;

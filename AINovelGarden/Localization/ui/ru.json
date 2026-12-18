@@ -810,5 +810,18 @@
   "Status.RedundancyAppliedBatch": "Пакетно применено правок: {0}.",
   "Status.RedundancyAppliedBatchWithSkipped": "Применено правок: {0} (пропущено из-за пересечений: {1}).",
   "Status.RedundancyDismissedOne": "1 предложение отклонено.",
-  "Status.RedundancyDismissedAll": "Все предложения отклонены."
+  "Status.RedundancyDismissedAll": "Все предложения отклонены.",
+  "App.AlreadyRunningTitle": "AINovelGarden уже запущен",
+  "App.AlreadyRunningBody": "Запуск нескольких копий AINovelGarden запрещён. Используйте уже открытое окно.",
+  "App.DetachedWindowTitle": "«{0}» — {1}",
+  "Explorer.Context.OpenInNewWindow": "Открыть в отдельном окне",
+  "Dialog.Visibility.DetachedTitleFormat": "{0} (Открыто в другом окне)",
+  "Dialog.DetachBlockedBusy.Body": "Невозможно открыть произведение в отдельном окне, пока для него выполняется задача ИИ.",
+  "Dialog.DetachFailed.Title": "Не удалось открыть в отдельном окне",
+  "Dialog.DetachFailed.Body": "Ошибка сохранения или инициализации перед открытием в отдельном окне.\n\n{0}",
+  "Dialog.CloseBlockedBusy.Body": "Нельзя закрыть окно во время выполнения задачи ИИ. Дождитесь завершения или отмените её.",
+  "Dialog.CloseSaveFailed.Title": "Закрытие отменено: ошибка сохранения",
+  "Dialog.CloseSaveFailed.Body": "Не удалось сохранить данные, поэтому окно оставлено открытым для сохранности работы.\n\nПодробности: {0}",
+  "Status.NovelOpenedInNewWindow": "Произведение «{0}» открыто в отдельном окне.",
+  "Status.NovelReturnedFromWindow": "Произведение «{0}» возвращено в главное окно."
 }

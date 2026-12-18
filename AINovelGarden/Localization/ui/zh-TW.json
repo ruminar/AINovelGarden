@@ -810,5 +810,18 @@
   "Status.RedundancyAppliedBatch": "已批次套用 {0} 筆核准的修改至本文。",
   "Status.RedundancyAppliedBatchWithSkipped": "已套用 {0} 筆修改（因範圍重疊等略過 {1} 筆）。",
   "Status.RedundancyDismissedOne": "已略過 1 筆冗餘檢查建議。",
-  "Status.RedundancyDismissedAll": "已略過所有冗餘檢查建議。"
+  "Status.RedundancyDismissedAll": "已略過所有冗餘檢查建議。",
+  "App.AlreadyRunningTitle": "AINovelGarden 已在執行中",
+  "App.AlreadyRunningBody": "不允許同時啟動多個 AINovelGarden 執行個體。請使用已開啟的視窗。",
+  "App.DetachedWindowTitle": "《{0}》 — {1}",
+  "Explorer.Context.OpenInNewWindow": "在新視窗中開啟",
+  "Dialog.Visibility.DetachedTitleFormat": "{0}（正於其他視窗開啟）",
+  "Dialog.DetachBlockedBusy.Body": "此作品正在執行 AI 處理，無法於新視窗開啟。請待完成或取消後再試。",
+  "Dialog.DetachFailed.Title": "無法在新視窗中開啟",
+  "Dialog.DetachFailed.Body": "於新視窗開啟前儲存或初始化作品失敗。\n\n{0}",
+  "Dialog.CloseBlockedBusy.Body": "正在執行 AI 處理，暫時無法關閉視窗。請待完成或取消後再關閉。",
+  "Dialog.CloseSaveFailed.Title": "儲存失敗，無法關閉視窗",
+  "Dialog.CloseSaveFailed.Body": "儲存資料失敗，為保護資料已維持視窗開啟。請排除原因後再次儲存。\n\n詳細資訊: {0}",
+  "Status.NovelOpenedInNewWindow": "已於新視窗開啟作品「{0}」。",
+  "Status.NovelReturnedFromWindow": "已將作品「{0}」返回主視窗樹狀清單。"
 }

@@ -11,11 +11,14 @@ using AINovelGarden.Views;
 
 namespace AINovelGarden;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IManagedNovelWindow
 {
+    private readonly PortablePathService _paths;
+    private readonly WindowWorkspaceCoordinator? _windowCoordinator;
     private readonly MainViewModel _viewModel;
     private readonly CancellationTokenSource _windowLifetime = new();
     private bool _postRenderStarted;
+    private bool _closedAfterSave;
     private ExplorerTreeNodeViewModel? _contextMenuTargetNode;
     private Point _dragStartPoint;
     private ExplorerTreeNodeViewModel? _dragCandidateNode;
@@ -26,13 +29,25 @@ public partial class MainWindow : Window
 
     internal bool ProbeSucceeded { get; private set; }
 
-    public MainWindow() : this(null, null)
+    public Guid WindowId => _viewModel.WindowId;
+    public bool IsDetachedWindow => _viewModel.IsDetachedNovelWindow;
+    public string? DetachedNovelId => _viewModel.DetachedNovelId;
+    public MainViewModel ViewModel => _viewModel;
+
+    public MainWindow() : this(null, null, null, null)
     {
     }
 
-    public MainWindow(PortablePathService? paths, AppSettings? preloadedSettings)
+    public MainWindow(
+        PortablePathService? paths,
+        AppSettings? preloadedSettings,
+        WindowWorkspaceCoordinator? windowCoordinator = null,
+        string? detachedNovelId = null)
     {
         paths ??= new PortablePathService(App.PortableRootDirectory, readOnly: App.IsProbe);
+        _paths = paths;
+        _windowCoordinator = windowCoordinator;
+
         if (preloadedSettings is null)
         {
             preloadedSettings = new WorkspaceRepository(paths).LoadSettings(readOnly: App.IsProbe);
@@ -46,7 +61,9 @@ public partial class MainWindow : Window
             paths,
             preloadedSettings: preloadedSettings,
             readOnlyProbe: App.IsProbe,
-            deferWorkspaceLoad: !App.IsProbe);
+            deferWorkspaceLoad: !App.IsProbe,
+            windowCoordinator: windowCoordinator,
+            detachedNovelId: detachedNovelId);
         _viewModel.CheckForUpdatesHandlerAsync = () => CheckForAppUpdateAsync(automatic: false);
         _viewModel.ShowNovelVisibilityDialogHandler = items =>
         {
@@ -65,11 +82,17 @@ public partial class MainWindow : Window
             var dlg = new RenameItemWindow(title, currentName) { Owner = this };
             return dlg.ShowDialog() == true ? dlg.NewName : null;
         };
+        _viewModel.OpenNovelInNewWindowHandler = OpenNovelInNewWindow;
         _viewModel.ConfirmLanguageChangeHandler = (title, body) =>
             MessageBox.Show(this, body, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         LocalizationService.Instance.LanguageChanged += OnWindowLanguageChanged;
         DataContext = _viewModel;
+
+        if (!IsDetachedWindow && _windowCoordinator is not null)
+        {
+            _windowCoordinator.RegisterMainWindow(this);
+        }
 
         SourceInitialized += (_, _) => ThemeService.ApplyWindowChrome(this);
 
@@ -82,6 +105,68 @@ public partial class MainWindow : Window
         Loaded += OnWindowLoaded;
         ContentRendered += OnContentRendered;
         Closing += OnWindowClosing;
+        Closed += OnWindowClosed;
+    }
+
+    public void BringToFront()
+    {
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Show();
+        Activate();
+        Topmost = true;
+        Topmost = false;
+        Focus();
+    }
+
+    public bool RequestCloseWithSave()
+    {
+        _closedAfterSave = false;
+        Close();
+        return _closedAfterSave;
+    }
+
+    private void OpenNovelInNewWindow(NovelItemViewModel novelVm)
+    {
+        if (_windowCoordinator is null || IsDetachedWindow)
+        {
+            return;
+        }
+
+        var opened = _windowCoordinator.TryOpenNovelInNewWindow(
+            novelVm.Id,
+            id =>
+            {
+                var settingsCopy = _viewModel.Repository.LoadSettings(readOnly: true);
+                var detachedWindow = new MainWindow(_paths, settingsCopy, _windowCoordinator, detachedNovelId: id)
+                {
+                    Title = App.FormatDetachedWindowTitle(novelVm.DisplayTitle),
+                    WindowStartupLocation = WindowStartupLocation.CenterScreen
+                };
+                detachedWindow.Show();
+                return detachedWindow;
+            },
+            out var errorMessage);
+
+        if (!opened && !string.IsNullOrWhiteSpace(errorMessage))
+        {
+            MessageBox.Show(
+                this,
+                LocalizationService.Instance.Format("Dialog.DetachFailed.Body", errorMessage),
+                LocalizationService.Instance.Get("Dialog.DetachFailed.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void UpdateWindowTitle()
+    {
+        Title = IsDetachedWindow
+            ? App.FormatDetachedWindowTitle(_viewModel.SelectedNovel?.DisplayTitle ?? LocalizationService.Instance.Get("Common.UntitledNovel"))
+            : App.FormatMainWindowTitle();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -89,6 +174,10 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(MainViewModel.ActiveTab))
         {
             EnsureViewCreated(_viewModel.ActiveTab);
+        }
+        else if (IsDetachedWindow && e.PropertyName is nameof(MainViewModel.SelectedNovel) or nameof(MainViewModel.NovelTitle))
+        {
+            UpdateWindowTitle();
         }
     }
 
@@ -131,8 +220,9 @@ public partial class MainWindow : Window
         try
         {
             await _viewModel.LoadWorkspaceAsync(token);
+            UpdateWindowTitle();
 
-            if (_viewModel.Settings.CheckUpdatesOnStartup && !token.IsCancellationRequested)
+            if (_viewModel.IsMainWindow && _viewModel.Settings.CheckUpdatesOnStartup && !token.IsCancellationRequested)
             {
                 await Task.Delay(1500, token);
                 _ = CheckForAppUpdateAsync(automatic: true);
@@ -145,7 +235,7 @@ public partial class MainWindow : Window
 
     private void OnWindowLanguageChanged(object? sender, string newLangCode)
     {
-        Title = App.FormatMainWindowTitle();
+        UpdateWindowTitle();
     }
 
     private void OnWindowClosing(object? sender, CancelEventArgs e)
@@ -153,31 +243,56 @@ public partial class MainWindow : Window
         if (App.IsProbe)
         {
             LocalizationService.Instance.LanguageChanged -= OnWindowLanguageChanged;
-        _windowLifetime.Cancel();
+            _windowLifetime.Cancel();
             return;
         }
 
-        try
+        // Main window must safely save and close all detached windows first.
+        if (!IsDetachedWindow && _windowCoordinator is not null)
         {
-            if (_viewModel.IsWorkspaceLoaded)
-            {
-                _viewModel.SaveCurrentEpisodeIfDirty();
-                _viewModel.SaveCurrentNovelIfDirty();
-                _viewModel.SyncTreeStateToSettings();
-            }
-            _viewModel.Repository.SaveSettings(_viewModel.Settings);
-        }
-        catch
-        {
-            if (App.ExitForUpdate)
+            if (!_windowCoordinator.TryCloseAllDetachedWindows())
             {
                 e.Cancel = true;
                 return;
             }
         }
 
+        if (!_viewModel.TrySaveBeforeClose(out var errorMessage))
+        {
+            var loc = LocalizationService.Instance;
+            MessageBox.Show(
+                this,
+                loc.Format("Dialog.CloseSaveFailed.Body", errorMessage ?? string.Empty),
+                loc.Get("Dialog.CloseSaveFailed.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            e.Cancel = true;
+            return;
+        }
+
+        _closedAfterSave = true;
         LocalizationService.Instance.LanguageChanged -= OnWindowLanguageChanged;
         _windowLifetime.Cancel();
+    }
+
+    private void OnWindowClosed(object? sender, EventArgs e)
+    {
+        if (App.IsProbe || _windowCoordinator is null)
+        {
+            return;
+        }
+
+        if (IsDetachedWindow && !string.IsNullOrWhiteSpace(DetachedNovelId))
+        {
+            _windowCoordinator.NotifyDetachedWindowClosed(
+                DetachedNovelId,
+                WindowId,
+                _viewModel.GetLastWorkedEpisodeIdForDetachedNovel());
+        }
+        else if (!IsDetachedWindow)
+        {
+            _windowCoordinator.UnregisterMainWindow(WindowId);
+        }
     }
 
     private void ExplorerTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -228,10 +343,13 @@ public partial class MainWindow : Window
         if (node is null)
         {
             // Blank space menu
-            AddContextMenuItem($"＋ {loc.Get("Explorer.Context.NewNovel")}", _viewModel.NewNovelCommand, null);
-            AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStandaloneStory")}", _viewModel.NewStandaloneEpisodeCommand, null);
-            ExplorerNodeContextMenu.Items.Add(new Separator());
-            AddContextMenuItem($"👁 {loc.Get("Explorer.Context.VisibilityManager")}", _viewModel.OpenNovelVisibilityManagerCommand, null);
+            if (_viewModel.IsMainWindow)
+            {
+                AddContextMenuItem($"＋ {loc.Get("Explorer.Context.NewNovel")}", _viewModel.NewNovelCommand, null);
+                AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStandaloneStory")}", _viewModel.NewStandaloneEpisodeCommand, null);
+                ExplorerNodeContextMenu.Items.Add(new Separator());
+                AddContextMenuItem($"👁 {loc.Get("Explorer.Context.VisibilityManager")}", _viewModel.OpenNovelVisibilityManagerCommand, null);
+            }
             AddContextMenuItem($"📁 {loc.Get("Settings.Section4.OpenDataButton")}", _viewModel.OpenDataFolderCommand, null);
             return;
         }
@@ -244,7 +362,10 @@ public partial class MainWindow : Window
                 AddContextMenuItem($"✏ {loc.Get("Explorer.Context.RenameStory")}...", _viewModel.RenameTreeNodeCommand, node);
                 AddContextMenuItem($"📂 {loc.Get("Explorer.Context.ChangeAssignment")}", _viewModel.AssignEpisodeCommand, node);
                 AddContextMenuItem($"📑 {loc.Get("Explorer.Context.UnassignChapter")}", _viewModel.UnassignEpisodeChapterCommand, node, enabled: node.CanUnassignChapter);
-                AddContextMenuItem($"📄 {loc.Get("Explorer.Context.UnassignNovel")}", _viewModel.UnassignEpisodeNovelCommand, node, enabled: node.CanUnassignNovel);
+                if (_viewModel.IsMainWindow)
+                {
+                    AddContextMenuItem($"📄 {loc.Get("Explorer.Context.UnassignNovel")}", _viewModel.UnassignEpisodeNovelCommand, node, enabled: node.CanUnassignNovel);
+                }
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem($"📋 {loc.Get("Explorer.Context.DuplicateStory")}", _viewModel.DuplicateEpisodeNodeCommand, node);
                 AddContextMenuItem($"📁 {loc.Get("Explorer.Context.OpenInExplorer")}", _viewModel.OpenTreeNodeFolderCommand, node);
@@ -275,11 +396,18 @@ public partial class MainWindow : Window
                 AddContextMenuItem($"↩ {loc.Get("Explorer.Context.RestoreChaptersByNumber")}", _viewModel.RestoreChaptersByNumberCommand, node);
                 AddContextMenuItem($"↩ {loc.Get("Explorer.Context.RestoreStoriesByNumber")}", _viewModel.RestoreEpisodesByNumberInNovelCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
+                if (_viewModel.IsMainWindow)
+                {
+                    AddContextMenuItem($"🪟 {loc.Get("Explorer.Context.OpenInNewWindow")}", _viewModel.OpenNovelInNewWindowCommand, node);
+                }
                 AddContextMenuItem($"📚 {loc.Get("Explorer.Context.OpenBible")}", _viewModel.OpenNovelBibleNodeCommand, node);
                 AddContextMenuItem($"📁 {loc.Get("Explorer.Context.OpenInExplorer")}", _viewModel.OpenTreeNodeFolderCommand, node);
-                ExplorerNodeContextMenu.Items.Add(new Separator());
-                AddContextMenuItem($"👁 {loc.Get("Explorer.Context.HideNovel")}", _viewModel.HideNovelFromTreeCommand, node);
-                AddContextMenuItem($"🗑 {loc.Get("Explorer.Context.DeleteNovel")}...", _viewModel.DeleteNovelNodeCommand, node);
+                if (_viewModel.IsMainWindow)
+                {
+                    ExplorerNodeContextMenu.Items.Add(new Separator());
+                    AddContextMenuItem($"👁 {loc.Get("Explorer.Context.HideNovel")}", _viewModel.HideNovelFromTreeCommand, node);
+                    AddContextMenuItem($"🗑 {loc.Get("Explorer.Context.DeleteNovel")}...", _viewModel.DeleteNovelNodeCommand, node);
+                }
                 break;
 
             case ExplorerNodeKind.StandaloneRoot:

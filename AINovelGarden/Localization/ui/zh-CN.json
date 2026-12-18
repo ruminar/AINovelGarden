@@ -810,5 +810,18 @@
   "Status.RedundancyAppliedBatch": "已批量应用 {0} 条批准的修改到正文。",
   "Status.RedundancyAppliedBatchWithSkipped": "已应用 {0} 条修改（因区间重叠等跳过 {1} 条）。",
   "Status.RedundancyDismissedOne": "已忽略 1 条冗余检查建议。",
-  "Status.RedundancyDismissedAll": "已忽略全部冗余检查建议。"
+  "Status.RedundancyDismissedAll": "已忽略全部冗余检查建议。",
+  "App.AlreadyRunningTitle": "AINovelGarden 已在运行中",
+  "App.AlreadyRunningBody": "不允许同时启动多个 AINovelGarden 实例。请使用已经打开的窗口。",
+  "App.DetachedWindowTitle": "《{0}》 — {1}",
+  "Explorer.Context.OpenInNewWindow": "在新窗口中打开",
+  "Dialog.Visibility.DetachedTitleFormat": "{0}（正在其他窗口中打开）",
+  "Dialog.DetachBlockedBusy.Body": "当前作品正在执行 AI 任务，无法在新窗口中打开。请等待完成或取消后再试。",
+  "Dialog.DetachFailed.Title": "无法在新窗口中打开",
+  "Dialog.DetachFailed.Body": "在新窗口打开前保存或初始化作品失败。\n\n{0}",
+  "Dialog.CloseBlockedBusy.Body": "正在执行 AI 任务，暂时无法关闭窗口。请等待完成或取消后再关闭。",
+  "Dialog.CloseSaveFailed.Title": "保存失败，无法关闭窗口",
+  "Dialog.CloseSaveFailed.Body": "保存数据失败，为保护数据窗口未关闭。请排查原因后重试保存。\n\n详情: {0}",
+  "Status.NovelOpenedInNewWindow": "已在新窗口中打开作品「{0}」。",
+  "Status.NovelReturnedFromWindow": "已将作品「{0}」恢复到主窗口列表。"
 }

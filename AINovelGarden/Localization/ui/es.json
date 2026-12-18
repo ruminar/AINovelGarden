@@ -810,5 +810,18 @@
   "Status.RedundancyAppliedBatch": "Se aplicaron {0} corrección(es) aprobada(s) al texto.",
   "Status.RedundancyAppliedBatchWithSkipped": "Se aplicaron {0} corrección(es) ({1} omitida(s) por superposición).",
   "Status.RedundancyDismissedOne": "Se descartó 1 sugerencia de redundancia.",
-  "Status.RedundancyDismissedAll": "Se descartaron todas las sugerencias de redundancia."
+  "Status.RedundancyDismissedAll": "Se descartaron todas las sugerencias de redundancia.",
+  "App.AlreadyRunningTitle": "AINovelGarden ya está en ejecución",
+  "App.AlreadyRunningBody": "No se permiten múltiples instancias de AINovelGarden. Utiliza la ventana que ya está abierta.",
+  "App.DetachedWindowTitle": "«{0}» — {1}",
+  "Explorer.Context.OpenInNewWindow": "Abrir en una ventana nueva",
+  "Dialog.Visibility.DetachedTitleFormat": "{0} (Abierta en otra ventana)",
+  "Dialog.DetachBlockedBusy.Body": "No se puede abrir esta obra en otra ventana mientras hay una tarea de IA en curso.",
+  "Dialog.DetachFailed.Title": "No se pudo abrir en una ventana nueva",
+  "Dialog.DetachFailed.Body": "Error al guardar o inicializar la obra antes de abrirla en una ventana nueva.\n\n{0}",
+  "Dialog.CloseBlockedBusy.Body": "No se puede cerrar la ventana mientras hay una tarea de IA en curso. Espera a que termine o cancélala primero.",
+  "Dialog.CloseSaveFailed.Title": "No se puede cerrar: error al guardar",
+  "Dialog.CloseSaveFailed.Body": "El guardado falló, por lo que la ventana permaneció abierta para proteger tus datos.\n\nDetalles: {0}",
+  "Status.NovelOpenedInNewWindow": "Se abrió «{0}» en una ventana independiente.",
+  "Status.NovelReturnedFromWindow": "Se devolvió «{0}» al árbol de la ventana principal."
 }

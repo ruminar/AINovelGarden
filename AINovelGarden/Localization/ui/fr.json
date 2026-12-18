@@ -810,5 +810,18 @@
   "Status.RedundancyAppliedBatch": "{0} correction(s) approuvée(s) appliquée(s) au texte.",
   "Status.RedundancyAppliedBatchWithSkipped": "{0} correction(s) appliquée(s) ({1} ignorée(s) pour chevauchement).",
   "Status.RedundancyDismissedOne": "1 suggestion ignorée.",
-  "Status.RedundancyDismissedAll": "Toutes les suggestions ont été ignorées."
+  "Status.RedundancyDismissedAll": "Toutes les suggestions ont été ignorées.",
+  "App.AlreadyRunningTitle": "AINovelGarden est déjà en cours d'exécution",
+  "App.AlreadyRunningBody": "L'exécution de plusieurs instances d'AINovelGarden n'est pas autorisée. Veuillez utiliser la fenêtre déjà ouverte.",
+  "App.DetachedWindowTitle": "« {0} » — {1}",
+  "Explorer.Context.OpenInNewWindow": "Ouvrir dans une nouvelle fenêtre",
+  "Dialog.Visibility.DetachedTitleFormat": "{0} (Ouvert dans une autre fenêtre)",
+  "Dialog.DetachBlockedBusy.Body": "Impossible d'ouvrir cette œuvre dans une nouvelle fenêtre pendant qu'une tâche IA est en cours.",
+  "Dialog.DetachFailed.Title": "Impossible d'ouvrir dans une nouvelle fenêtre",
+  "Dialog.DetachFailed.Body": "Échec de l'enregistrement ou de l'initialisation avant l'ouverture dans une nouvelle fenêtre.\n\n{0}",
+  "Dialog.CloseBlockedBusy.Body": "Impossible de fermer la fenêtre pendant qu'une tâche IA est en cours. Veuillez attendre ou annuler d'abord.",
+  "Dialog.CloseSaveFailed.Title": "Fermeture annulée : échec de l'enregistrement",
+  "Dialog.CloseSaveFailed.Body": "L'enregistrement a échoué ; la fenêtre reste ouverte pour protéger vos données.\n\nDétails : {0}",
+  "Status.NovelOpenedInNewWindow": "Œuvre « {0} » ouverte dans une fenêtre séparée.",
+  "Status.NovelReturnedFromWindow": "Œuvre « {0} » replacée dans la fenêtre principale."
 }

@@ -41,12 +41,19 @@ public partial class EpisodeAssignmentWindow : Window
 
         var hiddenSet = viewModel.Settings.TreeNavigation.HiddenNovelIds.ToHashSet(StringComparer.Ordinal);
         _novelChoices = viewModel.Novels
+            .Where(n => !viewModel.IsNovelDetached(n.Id))
             .Select(n => new NovelChoice(
                 n,
                 hiddenSet.Contains(n.Id) ? loc.Format("Common.HiddenSuffix", n.DisplayTitle) : n.DisplayTitle))
             .ToList();
 
         NovelComboBox.ItemsSource = _novelChoices;
+
+        if (viewModel.IsDetachedNovelWindow)
+        {
+            StandaloneRadio.IsEnabled = false;
+            NovelComboBox.IsEnabled = false;
+        }
 
         if (_novelChoices.Count == 0)
         {

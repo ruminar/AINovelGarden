@@ -810,5 +810,18 @@
   "Status.RedundancyAppliedBatch": "{0} genehmigte Änderung(en) wurden auf den Text angewendet.",
   "Status.RedundancyAppliedBatchWithSkipped": "{0} Änderung(en) angewendet ({1} wegen Überschneidung übersprungen).",
   "Status.RedundancyDismissedOne": "1 Redundanzvorschlag verworfen.",
-  "Status.RedundancyDismissedAll": "Alle Redundanzvorschläge verworfen."
+  "Status.RedundancyDismissedAll": "Alle Redundanzvorschläge verworfen.",
+  "App.AlreadyRunningTitle": "AINovelGarden läuft bereits",
+  "App.AlreadyRunningBody": "Mehrfache Instanzen von AINovelGarden sind nicht erlaubt. Bitte verwenden Sie das bereits geöffnete Fenster.",
+  "App.DetachedWindowTitle": "„{0}“ — {1}",
+  "Explorer.Context.OpenInNewWindow": "In neuem Fenster öffnen",
+  "Dialog.Visibility.DetachedTitleFormat": "{0} (In anderem Fenster geöffnet)",
+  "Dialog.DetachBlockedBusy.Body": "Dieses Werk kann nicht in einem neuen Fenster geöffnet werden, solange eine KI-Aufgabe dafür läuft.",
+  "Dialog.DetachFailed.Title": "Konnte nicht in neuem Fenster geöffnet werden",
+  "Dialog.DetachFailed.Body": "Speichern oder Initialisieren vor dem Öffnen im neuen Fenster ist fehlgeschlagen.\n\n{0}",
+  "Dialog.CloseBlockedBusy.Body": "Das Fenster kann nicht geschlossen werden, solange eine KI-Aufgabe läuft. Bitte warten Sie oder brechen Sie ab.",
+  "Dialog.CloseSaveFailed.Title": "Schließen abgebrochen: Speichern fehlgeschlagen",
+  "Dialog.CloseSaveFailed.Body": "Das Speichern ist fehlgeschlagen; das Fenster bleibt zum Schutz Ihrer Daten geöffnet.\n\nDetails: {0}",
+  "Status.NovelOpenedInNewWindow": "Werk „{0}“ in einem separaten Fenster geöffnet.",
+  "Status.NovelReturnedFromWindow": "Werk „{0}“ in das Hauptfenster zurückgeführt."
 }

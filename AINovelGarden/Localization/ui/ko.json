@@ -810,5 +810,18 @@
   "Status.RedundancyAppliedBatch": "{0}건의 수정을 일괄로 본문에 적용했습니다.",
   "Status.RedundancyAppliedBatchWithSkipped": "{0}건의 수정을 적용했습니다(범위 겹침 등으로 {1}건 건너뜀).",
   "Status.RedundancyDismissedOne": "후보 1건을 무시했습니다.",
-  "Status.RedundancyDismissedAll": "모든 후보를 무시했습니다."
+  "Status.RedundancyDismissedAll": "모든 후보를 무시했습니다.",
+  "App.AlreadyRunningTitle": "AINovelGarden이 이미 실행 중입니다",
+  "App.AlreadyRunningBody": "AINovelGarden은 다중 실행할 수 없습니다. 이미 실행 중인 창을 사용해 주세요.",
+  "App.DetachedWindowTitle": "『{0}』 — {1}",
+  "Explorer.Context.OpenInNewWindow": "새 창에서 열기",
+  "Dialog.Visibility.DetachedTitleFormat": "{0} (다른 창에서 열림)",
+  "Dialog.DetachBlockedBusy.Body": "이 작품에서 AI 작업이 실행 중이라 새 창으로 열 수 없습니다. 완료되거나 취소한 뒤 다시 시도해 주세요.",
+  "Dialog.DetachFailed.Title": "새 창에서 열 수 없음",
+  "Dialog.DetachFailed.Body": "새 창으로 열기 전 저장 또는 초기화에 실패했습니다.\n\n{0}",
+  "Dialog.CloseBlockedBusy.Body": "AI 작업이 실행 중이라 창을 닫을 수 없습니다. 완료되거나 취소한 뒤 닫아 주세요.",
+  "Dialog.CloseSaveFailed.Title": "저장 실패로 창을 닫을 수 없음",
+  "Dialog.CloseSaveFailed.Body": "데이터 저장에 실패하여 보호를 위해 창을 닫지 않았습니다. 원인을 확인한 뒤 다시 저장해 주세요.\n\n상세: {0}",
+  "Status.NovelOpenedInNewWindow": "작품 \"{0}\"을(를) 새 창에서 열었습니다.",
+  "Status.NovelReturnedFromWindow": "작품 \"{0}\"을(를) 메인 창 트리로 되돌렸습니다."
 }

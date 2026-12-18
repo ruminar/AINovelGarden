@@ -269,6 +269,7 @@ public sealed partial class MainViewModel : ObservableObject
         set
         {
             if (_selectedNovel == value) return;
+            if (value is not null && IsNovelDetached(value.Id)) return;
             if (_selectedNovel is not null && !_suppressAutoSave)
             {
                 SaveCurrentEpisodeIfDirty();
@@ -692,6 +693,29 @@ public sealed partial class MainViewModel : ObservableObject
     public ICommand CheckForUpdatesCommand { get; }
 
     private readonly bool _readOnlyProbe;
+    private readonly WindowWorkspaceCoordinator? _windowCoordinator;
+    private readonly string? _detachedNovelId;
+
+    public Guid WindowId { get; } = Guid.NewGuid();
+    public WindowWorkspaceCoordinator? WindowCoordinator => _windowCoordinator;
+    public string? DetachedNovelId => _detachedNovelId;
+    public bool IsDetachedNovelWindow => !string.IsNullOrWhiteSpace(_detachedNovelId);
+    public bool IsMainWindow => !IsDetachedNovelWindow;
+
+    public bool IsNovelDetached(string? novelId)
+    {
+        if (string.IsNullOrWhiteSpace(novelId) || _windowCoordinator is null)
+        {
+            return false;
+        }
+
+        if (IsDetachedNovelWindow && string.Equals(novelId, _detachedNovelId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return _windowCoordinator.IsNovelDetached(novelId);
+    }
 
     public MainViewModel(
         PortablePathService paths,
@@ -701,9 +725,13 @@ public sealed partial class MainViewModel : ObservableObject
         bool readOnlyProbe = false,
         AppSettings? preloadedSettings = null,
         bool deferWorkspaceLoad = false,
-        IOllamaClient? ollamaClient = null)
+        IOllamaClient? ollamaClient = null,
+        WindowWorkspaceCoordinator? windowCoordinator = null,
+        string? detachedNovelId = null)
     {
         _readOnlyProbe = readOnlyProbe;
+        _windowCoordinator = windowCoordinator;
+        _detachedNovelId = string.IsNullOrWhiteSpace(detachedNovelId) ? null : detachedNovelId.Trim();
         Paths = paths;
         Repository = new WorkspaceRepository(paths);
         ExportService = new NovelExportService(paths);
@@ -742,9 +770,9 @@ public sealed partial class MainViewModel : ObservableObject
         SwitchBibleTabCommand = new RelayCommand(p => { if (p is string tab) ActiveBibleTab = tab; });
         CancelBusyCommand = new RelayCommand(CancelBusyOperation, () => IsBusy);
 
-        NewNovelCommand = new RelayCommand(CreateNewNovel);
+        NewNovelCommand = new RelayCommand(CreateNewNovel, () => IsMainWindow);
         SaveNovelCommand = new RelayCommand(() => SaveCurrentNovel(showStatus: true), () => SelectedNovel is not null);
-        DeleteNovelCommand = new RelayCommand(DeleteCurrentNovel, () => SelectedNovel is not null);
+        DeleteNovelCommand = new RelayCommand(DeleteCurrentNovel, () => IsMainWindow && SelectedNovel is not null);
         OpenNovelFolderCommand = new RelayCommand(OpenCurrentNovelFolder, () => SelectedNovel is not null || IsSelectedEpisodeStandalone);
 
         AddChapterCommand = new RelayCommand(AddChapter, () => SelectedNovel is not null);
@@ -917,11 +945,16 @@ public sealed partial class MainViewModel : ObservableObject
         {
             ct.ThrowIfCancellationRequested();
             var assets = Repository.LoadReferenceAssets();
-            var novels = SortNovelsBySavedDisplayOrder(Repository.LoadAllNovels(readOnly: _readOnlyProbe));
-            var standalone = Repository.LoadStandaloneEpisodes(readOnly: _readOnlyProbe, loadBodies: false);
+            var allNovels = SortNovelsBySavedDisplayOrder(Repository.LoadAllNovels(readOnly: _readOnlyProbe));
+            var novels = IsDetachedNovelWindow
+                ? allNovels.Where(n => string.Equals(n.Id, _detachedNovelId, StringComparison.Ordinal)).ToList()
+                : allNovels;
+            var standalone = IsDetachedNovelWindow
+                ? new List<NovelEpisode>()
+                : Repository.LoadStandaloneEpisodes(readOnly: _readOnlyProbe, loadBodies: false);
             var episodesByNovel = new Dictionary<string, List<NovelEpisode>>(StringComparer.Ordinal);
 
-            if (novels.Count == 0 && standalone.Count == 0 && !_readOnlyProbe)
+            if (!IsDetachedNovelWindow && novels.Count == 0 && standalone.Count == 0 && !_readOnlyProbe)
             {
                 var (starterNovel, starterEpisode) = CreateStarterNovelData();
                 novels.Add(starterNovel);
@@ -931,14 +964,26 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 foreach (var novel in novels)
                 {
-                    if (!hiddenSnapshot.Contains(novel.Id))
+                    if (IsDetachedNovelWindow || !hiddenSnapshot.Contains(novel.Id))
                     {
                         episodesByNovel[novel.Id] = Repository.LoadEpisodesForNovel(novel, readOnly: _readOnlyProbe, loadBodies: false);
                     }
                 }
             }
 
-            PreloadInitialEpisodeBody(novels, episodesByNovel, standalone, hiddenSnapshot, savedSelectedKey);
+            if (IsDetachedNovelWindow && novels.Count > 0 &&
+                episodesByNovel.TryGetValue(novels[0].Id, out var detachedEps) &&
+                detachedEps.Count > 0)
+            {
+                var preferredEp = Settings.TreeNavigation.LastEpisodeIdByNovel.TryGetValue(novels[0].Id, out var lastEpId)
+                    ? detachedEps.FirstOrDefault(e => string.Equals(e.Id, lastEpId, StringComparison.Ordinal))
+                    : null;
+                Repository.EnsureEpisodeBodyLoaded(novels[0], preferredEp ?? detachedEps[0]);
+            }
+            else
+            {
+                PreloadInitialEpisodeBody(novels, episodesByNovel, standalone, hiddenSnapshot, savedSelectedKey);
+            }
 
             bool hasGemini = SecretStore.HasSecret(SecretKeys.GeminiApiKey);
             bool hasNano = SecretStore.HasSecret(SecretKeys.NanoBananaApiKey);
@@ -1058,8 +1103,13 @@ public sealed partial class MainViewModel : ObservableObject
             }
 
             Novels.Clear();
-            var loadedNovels = SortNovelsBySavedDisplayOrder(Repository.LoadAllNovels(readOnly: readOnlyProbe));
-            var standalone = Repository.LoadStandaloneEpisodes(readOnly: readOnlyProbe, loadBodies: false);
+            var allLoadedNovels = SortNovelsBySavedDisplayOrder(Repository.LoadAllNovels(readOnly: readOnlyProbe));
+            var loadedNovels = IsDetachedNovelWindow
+                ? allLoadedNovels.Where(n => string.Equals(n.Id, _detachedNovelId, StringComparison.Ordinal)).ToList()
+                : allLoadedNovels;
+            var standalone = IsDetachedNovelWindow
+                ? new List<NovelEpisode>()
+                : Repository.LoadStandaloneEpisodes(readOnly: readOnlyProbe, loadBodies: false);
 
             _episodesByNovelId.Clear();
             _standaloneEpisodes.Clear();
@@ -1068,13 +1118,13 @@ public sealed partial class MainViewModel : ObservableObject
             foreach (var novel in loadedNovels)
             {
                 Novels.Add(new NovelItemViewModel(novel));
-                if (!_hiddenNovelIds.Contains(novel.Id))
+                if (IsDetachedNovelWindow || !_hiddenNovelIds.Contains(novel.Id))
                 {
                     _episodesByNovelId[novel.Id] = Repository.LoadEpisodesForNovel(novel, readOnly: readOnlyProbe, loadBodies: false);
                 }
             }
 
-            if (Novels.Count == 0 && _standaloneEpisodes.Count == 0 && !readOnlyProbe)
+            if (!IsDetachedNovelWindow && Novels.Count == 0 && _standaloneEpisodes.Count == 0 && !readOnlyProbe)
             {
                 var (starterNovel, starterEpisode) = CreateStarterNovelData();
                 Novels.Add(new NovelItemViewModel(starterNovel));

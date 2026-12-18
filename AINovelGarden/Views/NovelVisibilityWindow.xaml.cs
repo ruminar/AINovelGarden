@@ -25,13 +25,19 @@ public partial class NovelVisibilityWindow : Window
 
     private void ShowAll_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var item in _items) item.IsVisible = true;
+        foreach (var item in _items)
+        {
+            if (item.CanToggleVisibility) item.IsVisible = true;
+        }
         UpdateSummary();
     }
 
     private void HideAll_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var item in _items) item.IsVisible = false;
+        foreach (var item in _items)
+        {
+            if (item.CanToggleVisibility) item.IsVisible = false;
+        }
         UpdateSummary();
     }
 

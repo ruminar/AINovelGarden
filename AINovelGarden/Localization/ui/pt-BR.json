@@ -810,5 +810,18 @@
   "Status.RedundancyAppliedBatch": "{0} alteração(ões) aprovada(s) aplicada(s) ao texto.",
   "Status.RedundancyAppliedBatchWithSkipped": "{0} alteração(ões) aplicada(s) ({1} ignorada(s) por sobreposição).",
   "Status.RedundancyDismissedOne": "1 sugestão de redundância ignorada.",
-  "Status.RedundancyDismissedAll": "Todas as sugestões de redundância foram ignoradas."
+  "Status.RedundancyDismissedAll": "Todas as sugestões de redundância foram ignoradas.",
+  "App.AlreadyRunningTitle": "O AINovelGarden já está em execução",
+  "App.AlreadyRunningBody": "Não é permitido executar várias instâncias do AINovelGarden. Use a janela que já está aberta.",
+  "App.DetachedWindowTitle": "\"{0}\" — {1}",
+  "Explorer.Context.OpenInNewWindow": "Abrir em nova janela",
+  "Dialog.Visibility.DetachedTitleFormat": "{0} (Aberta em outra janela)",
+  "Dialog.DetachBlockedBusy.Body": "Não é possível abrir esta obra em outra janela enquanto uma tarefa de IA está em andamento.",
+  "Dialog.DetachFailed.Title": "Não foi possível abrir em nova janela",
+  "Dialog.DetachFailed.Body": "Falha ao salvar ou inicializar a obra antes de abri-la em uma nova janela.\n\n{0}",
+  "Dialog.CloseBlockedBusy.Body": "Não é possível fechar a janela enquanto uma tarefa de IA está em andamento. Aguarde ou cancele primeiro.",
+  "Dialog.CloseSaveFailed.Title": "Não foi possível fechar: falha ao salvar",
+  "Dialog.CloseSaveFailed.Body": "Falha ao salvar os dados; a janela permaneceu aberta para proteger seu trabalho.\n\nDetalhes: {0}",
+  "Status.NovelOpenedInNewWindow": "Obra \"{0}\" aberta em uma janela separada.",
+  "Status.NovelReturnedFromWindow": "Obra \"{0}\" retornada para a janela principal."
 }

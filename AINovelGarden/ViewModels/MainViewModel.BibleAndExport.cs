@@ -611,7 +611,7 @@ public sealed partial class MainViewModel
 
     // --- UI & Synchronized AI Generation Language ---
     public Func<string, string, bool>? ConfirmLanguageChangeHandler { get; set; }
-    public bool CanChangeUiLanguage => !IsBusy && !IsSendingConsultation;
+    public bool CanChangeUiLanguage => !IsBusy && !IsSendingConsultation && !(_windowCoordinator?.IsAnyWindowBusy ?? false);
 
     public string SelectedUiLanguage
     {
@@ -1064,14 +1064,25 @@ public sealed partial class MainViewModel
 
     private void PersistAppearanceSettings()
     {
+        PersistSettingsSafely(swallowErrors: true);
+    }
+
+    private void PersistSettingsSafely(bool swallowErrors)
+    {
         if (_readOnlyProbe) return;
         try
         {
+            if (IsDetachedNovelWindow)
+            {
+                var latest = Repository.LoadSettings(readOnly: true);
+                Settings.TreeNavigation = latest.TreeNavigation;
+            }
             Repository.SaveSettings(Settings);
+            _windowCoordinator?.NotifySharedSettingsChanged(WindowId, Settings);
         }
         catch
         {
-            // Avoid interrupting live zoom/theme interaction if disk is temporarily busy
+            if (!swallowErrors) throw;
         }
     }
 
@@ -1391,6 +1402,7 @@ public sealed partial class MainViewModel
         }
 
         Repository.SaveReferenceAssets(ReferenceAssets.Select(a => a.Model));
+        _windowCoordinator?.NotifyReferenceAssetsChanged(WindowId);
         SaveCurrentNovel(showStatus: false);
         SelectedCharacter.RefreshAssetCount();
         RebuildSelectedCharacterReferenceOptions();
@@ -1961,6 +1973,7 @@ public sealed partial class MainViewModel
         }
 
         Repository.SaveReferenceAssets(ReferenceAssets.Select(a => a.Model));
+        _windowCoordinator?.NotifyReferenceAssetsChanged(WindowId);
         RefreshFilteredReferenceAssets();
         SelectedReferenceAsset = lastAdded ?? SelectedReferenceAsset;
         RebuildSelectedSlotReferenceOptions();
@@ -1975,6 +1988,7 @@ public sealed partial class MainViewModel
             vm.Model.UpdatedAt = DateTimeOffset.Now;
         }
         Repository.SaveReferenceAssets(ReferenceAssets.Select(a => a.Model));
+        _windowCoordinator?.NotifyReferenceAssetsChanged(WindowId);
         RefreshFilteredReferenceAssets();
         RebuildSelectedSlotReferenceOptions();
         RebuildSelectedCharacterReferenceOptions();
@@ -1988,6 +2002,7 @@ public sealed partial class MainViewModel
         Repository.DeleteReferenceAssetFileIfExists(target.Model);
         ReferenceAssets.Remove(target);
         Repository.SaveReferenceAssets(ReferenceAssets.Select(a => a.Model));
+        _windowCoordinator?.NotifyReferenceAssetsChanged(WindowId);
         RefreshFilteredReferenceAssets();
         RebuildSelectedSlotReferenceOptions();
         RebuildSelectedCharacterReferenceOptions();
@@ -1998,7 +2013,7 @@ public sealed partial class MainViewModel
 
     public void SaveSettings()
     {
-        Repository.SaveSettings(Settings);
+        PersistSettingsSafely(swallowErrors: false);
         StatusMessage = LocalizationService.Instance.Get("Status.SettingsSaved");
     }
 

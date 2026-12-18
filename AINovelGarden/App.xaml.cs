@@ -16,6 +16,9 @@ public partial class App : Application
     internal static bool ExitForUpdate { get; set; }
     internal static string Version { get; } = UpdatePackage.CurrentVersion(typeof(App).Assembly);
     internal static string PortableRootDirectory => Installation?.Root ?? AppContext.BaseDirectory;
+    internal static WindowWorkspaceCoordinator WindowCoordinator { get; } = new();
+
+    private SingleInstanceGuard? _singleInstanceGuard;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -70,9 +73,42 @@ public partial class App : Application
             LocalizationService.Instance.ApplyLanguage(preloadedSettings.UiLanguage);
             ThemeService.ApplyTheme(preloadedSettings.ThemeMode);
 
-            var window = new MainWindow(paths, preloadedSettings);
+            if (!IsProbe)
+            {
+                _singleInstanceGuard = SingleInstanceGuard.TryAcquire();
+                if (!_singleInstanceGuard.IsPrimaryInstance)
+                {
+                    var activated = _singleInstanceGuard.TrySignalPrimaryInstance();
+                    if (!activated)
+                    {
+                        MessageBox.Show(
+                            LocalizationService.Instance.Get("App.AlreadyRunningBody"),
+                            LocalizationService.Instance.Get("App.AlreadyRunningTitle"),
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                    }
+                    Shutdown(0);
+                    return;
+                }
+            }
+
+            var window = new MainWindow(paths, preloadedSettings, WindowCoordinator, detachedNovelId: null);
             MainWindow = window;
             window.Title = FormatMainWindowTitle();
+
+            if (!IsProbe && _singleInstanceGuard is not null)
+            {
+                _singleInstanceGuard.StartActivationListener(() =>
+                {
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        if (MainWindow is MainWindow mw)
+                        {
+                            mw.BringToFront();
+                        }
+                    });
+                });
+            }
 
             if (IsProbe)
             {
@@ -101,6 +137,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _singleInstanceGuard?.Dispose();
+        _singleInstanceGuard = null;
         base.OnExit(e);
         if (ExitForUpdate)
         {
@@ -112,6 +150,9 @@ public partial class App : Application
         ReleaseProfile?.Test == true
             ? LocalizationService.Instance.Format("App.TitleTestBuild", Version)
             : LocalizationService.Instance.Format("App.TitleWithVersion", Version);
+
+    internal static string FormatDetachedWindowTitle(string novelDisplayTitle) =>
+        LocalizationService.Instance.Format("App.DetachedWindowTitle", novelDisplayTitle, FormatMainWindowTitle());
 
     internal static bool IsStartupError(Exception error) =>
         error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or JsonException or InvalidOperationException;

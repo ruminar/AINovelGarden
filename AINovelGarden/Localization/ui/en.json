@@ -810,5 +810,18 @@
   "Status.RedundancyAppliedBatch": "Applied {0} approved redundancy edit(s) to the manuscript.",
   "Status.RedundancyAppliedBatchWithSkipped": "Applied {0} edit(s) ({1} skipped due to overlap or mismatch).",
   "Status.RedundancyDismissedOne": "Dismissed 1 redundancy suggestion.",
-  "Status.RedundancyDismissedAll": "Dismissed all redundancy suggestions."
+  "Status.RedundancyDismissedAll": "Dismissed all redundancy suggestions.",
+  "App.AlreadyRunningTitle": "AINovelGarden Is Already Running",
+  "App.AlreadyRunningBody": "Multiple instances of AINovelGarden are not allowed. Please use the already running window.",
+  "App.DetachedWindowTitle": "\"{0}\" — {1}",
+  "Explorer.Context.OpenInNewWindow": "Open in New Window",
+  "Dialog.Visibility.DetachedTitleFormat": "{0} (Open in another window)",
+  "Dialog.DetachBlockedBusy.Body": "Cannot open this novel in a new window while an AI task is running on it. Please wait for completion or cancel first.",
+  "Dialog.DetachFailed.Title": "Could Not Open in New Window",
+  "Dialog.DetachFailed.Body": "Failed to save or initialize the novel before opening it in a new window.\n\n{0}",
+  "Dialog.CloseBlockedBusy.Body": "Cannot close the window while an AI task is running. Please wait for it to finish or cancel it first.",
+  "Dialog.CloseSaveFailed.Title": "Cannot Close: Save Failed",
+  "Dialog.CloseSaveFailed.Body": "Saving failed, so the window was kept open to protect your data. Please resolve the issue and try saving again.\n\nDetails: {0}",
+  "Status.NovelOpenedInNewWindow": "Opened \"{0}\" in a separate window.",
+  "Status.NovelReturnedFromWindow": "Returned \"{0}\" to the main window tree."
 }

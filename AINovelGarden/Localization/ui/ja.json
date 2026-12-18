@@ -810,5 +810,18 @@
   "Status.RedundancyAppliedBatch": "{0} 件の修正を一括で本文へ適用しました。",
   "Status.RedundancyAppliedBatchWithSkipped": "{0} 件の修正を適用しました（重複範囲などのため {1} 件をスキップ）。",
   "Status.RedundancyDismissedOne": "冗長性チェックの候補を1件却下しました。",
-  "Status.RedundancyDismissedAll": "冗長性チェックの候補をすべて却下しました。"
+  "Status.RedundancyDismissedAll": "冗長性チェックの候補をすべて却下しました。",
+  "App.AlreadyRunningTitle": "AINovelGarden はすでに起動しています",
+  "App.AlreadyRunningBody": "AINovelGarden の多重起動はできません。すでに起動しているウィンドウをご利用ください。",
+  "App.DetachedWindowTitle": "『{0}』 — {1}",
+  "Explorer.Context.OpenInNewWindow": "別ウィンドウで開く",
+  "Dialog.Visibility.DetachedTitleFormat": "{0}（別ウィンドウで開いています）",
+  "Dialog.DetachBlockedBusy.Body": "この作品でAI処理を実行中のため、別ウィンドウで開けません。完了またはキャンセル後に再度お試しください。",
+  "Dialog.DetachFailed.Title": "別ウィンドウで開けませんでした",
+  "Dialog.DetachFailed.Body": "作品を別ウィンドウで開く前の保存または初期化に失敗しました。\n\n{0}",
+  "Dialog.CloseBlockedBusy.Body": "AI処理を実行中のためウィンドウを閉じられません。処理が完了するかキャンセルしてから閉じてください。",
+  "Dialog.CloseSaveFailed.Title": "保存に失敗したため閉じられません",
+  "Dialog.CloseSaveFailed.Body": "データの保存に失敗したためウィンドウを閉じずに維持しました。原因を確認して再度保存してください。\n\n詳細: {0}",
+  "Status.NovelOpenedInNewWindow": "作品「{0}」を別ウィンドウで開きました。",
+  "Status.NovelReturnedFromWindow": "作品「{0}」をメインウィンドウのツリーへ戻しました。"
 }

@@ -188,6 +188,38 @@ public sealed class WorkspaceRepository
         return result.OrderByDescending(n => n.UpdatedAt).ToList();
     }
 
+    public NovelProject? LoadNovelByFolder(string folderName)
+    {
+        if (string.IsNullOrWhiteSpace(folderName))
+        {
+            return null;
+        }
+
+        var dir = _paths.GetNovelDirectory(folderName);
+        var metaPath = Path.Combine(dir, "novel.json");
+        if (!File.Exists(metaPath))
+        {
+            return null;
+        }
+
+        var json = File.ReadAllText(metaPath, Encoding.UTF8);
+        var novel = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.NovelProject);
+        if (novel is null)
+        {
+            return null;
+        }
+
+        novel.FolderName = Path.GetFileName(dir);
+        novel.Bible ??= new StoryBible();
+        novel.Chapters ??= [];
+        if (novel.Chapters.Count == 0)
+        {
+            novel.Chapters.Add(new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" });
+        }
+        NovelStructureOrder.EnsureChapterNumbersInitialized(novel);
+        return novel;
+    }
+
     public void SaveNovel(NovelProject novel, IReadOnlyList<NovelEpisode>? episodes = null)
     {
         _paths.EnsureDirectories();

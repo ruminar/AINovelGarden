@@ -49,6 +49,7 @@
                             <DockPanel>
                                 <CheckBox DockPanel.Dock="Left"
                                           IsChecked="{Binding IsVisible, Mode=TwoWay}"
+                                          IsEnabled="{Binding CanToggleVisibility}"
                                           VerticalAlignment="Center"
                                           Margin="0,0,10,0"
                                           Click="ItemCheckBox_Click" />
