@@ -151,7 +151,7 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
       "items": {
         "type": "object",
         "properties": {
-          "category": { "type": "string", "enum": ["Appearance", "Scenery", "Psychology", "Exposition", "MeaningOrPlot", "ExcessiveModifier", "Other"] },
+          "category": { "type": "string", "enum": ["Appearance", "Scenery", "Psychology", "Exposition", "MeaningOrPlot", "ExcessiveModifier", "ForeignCharacter", "GarbledText", "Typo", "Grammar", "UnnaturalExpression", "Other"] },
           "beforeText": { "type": "string" },
           "afterText": { "type": "string" },
           "reason": { "type": "string" },
@@ -914,6 +914,11 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         }
 
         var lower = trimmed.ToLowerInvariant();
+        if (lower.Contains("foreign") || lower.Contains("cyrillic") || lower.Contains("異言語") || lower.Contains("混入") || lower.Contains("不自然な文字")) return RedundancyCategory.ForeignCharacter;
+        if (lower.Contains("garbled") || lower.Contains("mojibake") || lower.Contains("corrupt") || lower.Contains("replacement") || lower.Contains("文字化け") || lower.Contains("不正な文字") || lower.Contains("置換文字")) return RedundancyCategory.GarbledText;
+        if (lower.Contains("typo") || lower.Contains("spelling") || lower.Contains("誤字") || lower.Contains("脱字")) return RedundancyCategory.Typo;
+        if (lower.Contains("grammar") || lower.Contains("syntax") || lower.Contains("文法")) return RedundancyCategory.Grammar;
+        if (lower.Contains("unnatural") || lower.Contains("awkward") || lower.Contains("nonsense") || lower.Contains("意味が通じ") || lower.Contains("不自然")) return RedundancyCategory.UnnaturalExpression;
         if (lower.Contains("appearance") || lower.Contains("容姿") || lower.Contains("外見")) return RedundancyCategory.Appearance;
         if (lower.Contains("scenery") || lower.Contains("情景") || lower.Contains("風景") || lower.Contains("描写")) return RedundancyCategory.Scenery;
         if (lower.Contains("psych") || lower.Contains("心理") || lower.Contains("内面") || lower.Contains("感情")) return RedundancyCategory.Psychology;

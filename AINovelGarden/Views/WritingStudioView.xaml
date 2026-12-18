@@ -132,7 +132,8 @@
                             <Button Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsConsultSideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="Consult">
                                 <TextBlock Text="{infra:Loc Writing.SideTab.Consult}" TextTrimming="CharacterEllipsis" />
                             </Button>
-                            <Button Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsRedundancySideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="Redundancy">
+                            <Button Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsRedundancySideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="Redundancy"
+                                    ToolTip="{infra:Loc Writing.Redundancy.Header}">
                                 <TextBlock Text="{Binding RedundancyTabLabel}" TextTrimming="CharacterEllipsis" />
                             </Button>
                             <Button Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsQuickBibleSideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="QuickBible">

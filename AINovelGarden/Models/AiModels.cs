@@ -129,6 +129,11 @@ public enum RedundancyCategory
     Exposition,
     MeaningOrPlot,
     ExcessiveModifier,
+    ForeignCharacter,
+    GarbledText,
+    Typo,
+    Grammar,
+    UnnaturalExpression,
     Other
 }
 
@@ -163,6 +168,11 @@ public sealed class RedundancySuggestion
         RedundancyCategory.Exposition => LocalizationService.Instance.Get("Enum.RedundancyCategory.Exposition"),
         RedundancyCategory.MeaningOrPlot => LocalizationService.Instance.Get("Enum.RedundancyCategory.MeaningOrPlot"),
         RedundancyCategory.ExcessiveModifier => LocalizationService.Instance.Get("Enum.RedundancyCategory.ExcessiveModifier"),
+        RedundancyCategory.ForeignCharacter => LocalizationService.Instance.Get("Enum.RedundancyCategory.ForeignCharacter"),
+        RedundancyCategory.GarbledText => LocalizationService.Instance.Get("Enum.RedundancyCategory.GarbledText"),
+        RedundancyCategory.Typo => LocalizationService.Instance.Get("Enum.RedundancyCategory.Typo"),
+        RedundancyCategory.Grammar => LocalizationService.Instance.Get("Enum.RedundancyCategory.Grammar"),
+        RedundancyCategory.UnnaturalExpression => LocalizationService.Instance.Get("Enum.RedundancyCategory.UnnaturalExpression"),
         _ => LocalizationService.Instance.Get("Enum.RedundancyCategory.Other")
     };
 
