@@ -823,5 +823,13 @@
   "Dialog.CloseSaveFailed.Title": "저장 실패로 창을 닫을 수 없음",
   "Dialog.CloseSaveFailed.Body": "데이터 저장에 실패하여 보호를 위해 창을 닫지 않았습니다. 원인을 확인한 뒤 다시 저장해 주세요.\n\n상세: {0}",
   "Status.NovelOpenedInNewWindow": "작품 \"{0}\"을(를) 새 창에서 열었습니다.",
-  "Status.NovelReturnedFromWindow": "작품 \"{0}\"을(를) 메인 창 트리로 되돌렸습니다."
+  "Status.NovelReturnedFromWindow": "작품 \"{0}\"을(를) 메인 창 트리로 되돌렸습니다.",
+  "Dialog.BibleCopyFailed.Title": "설정 카드 복사 실패",
+  "Dialog.BibleCopyFailed.Body": "설정 카드를 복사하거나 저장하는 중 오류가 발생하여 새로 생성된 데이터를 되돌렸습니다.\n\n상세: {0}",
+  "Status.BibleCopyInvalidTarget": "다른 작품의 같은 종류 설정 탭에 드롭해 주세요.",
+  "Status.BibleCopyFailed": "설정 카드 복사 실패: {0}",
+  "Status.BibleCardCopied": "설정 카드 \"{0}\"을(를) 복사했습니다.",
+  "Status.BibleCardCopiedWithImages": "설정 카드 \"{0}\"을(를) 복사했습니다(참고 이미지 {1}개 복사).",
+  "Status.BibleCardCopiedWithSkippedImages": "설정 카드 \"{0}\"을(를) 복사했습니다(동명 이미지 {1}개 건너뜀).",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "설정 카드 \"{0}\"을(를) 복사했습니다(이미지 {1}개 복사, 동명 {2}개 건너뜀)."
 }

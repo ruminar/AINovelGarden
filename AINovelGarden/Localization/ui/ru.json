@@ -823,5 +823,13 @@
   "Dialog.CloseSaveFailed.Title": "Закрытие отменено: ошибка сохранения",
   "Dialog.CloseSaveFailed.Body": "Не удалось сохранить данные, поэтому окно оставлено открытым для сохранности работы.\n\nПодробности: {0}",
   "Status.NovelOpenedInNewWindow": "Произведение «{0}» открыто в отдельном окне.",
-  "Status.NovelReturnedFromWindow": "Произведение «{0}» возвращено в главное окно."
+  "Status.NovelReturnedFromWindow": "Произведение «{0}» возвращено в главное окно.",
+  "Dialog.BibleCopyFailed.Title": "Не удалось скопировать карточку",
+  "Dialog.BibleCopyFailed.Body": "Произошла ошибка при копировании или сохранении карточки. Все вновь созданные данные отменены.\n\nПодробности: {0}",
+  "Status.BibleCopyInvalidTarget": "Перетащите на такую же вкладку настроек другого произведения для копирования.",
+  "Status.BibleCopyFailed": "Ошибка копирования карточки: {0}",
+  "Status.BibleCardCopied": "Карточка «{0}» скопирована.",
+  "Status.BibleCardCopiedWithImages": "Карточка «{0}» скопирована (скопировано изображений: {1}).",
+  "Status.BibleCardCopiedWithSkippedImages": "Карточка «{0}» скопирована (пропущено изображений с тем же именем: {1}).",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "Карточка «{0}» скопирована (скопировано изображений: {1}, пропущено одноимённых: {2})."
 }

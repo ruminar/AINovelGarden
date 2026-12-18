@@ -823,5 +823,13 @@
   "Dialog.CloseSaveFailed.Title": "保存失败，无法关闭窗口",
   "Dialog.CloseSaveFailed.Body": "保存数据失败，为保护数据窗口未关闭。请排查原因后重试保存。\n\n详情: {0}",
   "Status.NovelOpenedInNewWindow": "已在新窗口中打开作品「{0}」。",
-  "Status.NovelReturnedFromWindow": "已将作品「{0}」恢复到主窗口列表。"
+  "Status.NovelReturnedFromWindow": "已将作品「{0}」恢复到主窗口列表。",
+  "Dialog.BibleCopyFailed.Title": "复制设定卡片失败",
+  "Dialog.BibleCopyFailed.Body": "复制或保存设定卡片时发生错误，已回滚本次新建的数据。\n\n详情: {0}",
+  "Status.BibleCopyInvalidTarget": "请拖放到另一部作品相同类型的设定标签页中。",
+  "Status.BibleCopyFailed": "复制设定卡片失败: {0}",
+  "Status.BibleCardCopied": "已复制设定卡片「{0}」。",
+  "Status.BibleCardCopiedWithImages": "已复制设定卡片「{0}」（已复制 {1} 张参考图片）。",
+  "Status.BibleCardCopiedWithSkippedImages": "已复制设定卡片「{0}」（已跳过 {1} 张同名图片）。",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "已复制设定卡片「{0}」（已复制 {1} 张图片，跳过 {2} 张同名图片）。"
 }

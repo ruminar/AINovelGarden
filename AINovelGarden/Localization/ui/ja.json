@@ -823,5 +823,13 @@
   "Dialog.CloseSaveFailed.Title": "保存に失敗したため閉じられません",
   "Dialog.CloseSaveFailed.Body": "データの保存に失敗したためウィンドウを閉じずに維持しました。原因を確認して再度保存してください。\n\n詳細: {0}",
   "Status.NovelOpenedInNewWindow": "作品「{0}」を別ウィンドウで開きました。",
-  "Status.NovelReturnedFromWindow": "作品「{0}」をメインウィンドウのツリーへ戻しました。"
+  "Status.NovelReturnedFromWindow": "作品「{0}」をメインウィンドウのツリーへ戻しました。",
+  "Dialog.BibleCopyFailed.Title": "設定カードのコピーに失敗しました",
+  "Dialog.BibleCopyFailed.Body": "設定カードのコピーまたは保存中にエラーが発生したため、変更を元に戻しました。\n\n詳細: {0}",
+  "Status.BibleCopyInvalidTarget": "同じ種類の設定タブ（別作品）へドロップしてください。",
+  "Status.BibleCopyFailed": "設定カードのコピーに失敗しました: {0}",
+  "Status.BibleCardCopied": "設定カード「{0}」をコピーしました。",
+  "Status.BibleCardCopiedWithImages": "設定カード「{0}」をコピーしました（参考画像 {1} 件をコピー）。",
+  "Status.BibleCardCopiedWithSkippedImages": "設定カード「{0}」をコピーしました（同名画像 {1} 件はコピーを省略）。",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "設定カード「{0}」をコピーしました（参考画像 {1} 件をコピー・同名 {2} 件を省略）。"
 }

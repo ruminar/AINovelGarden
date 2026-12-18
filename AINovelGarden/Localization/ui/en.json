@@ -823,5 +823,13 @@
   "Dialog.CloseSaveFailed.Title": "Cannot Close: Save Failed",
   "Dialog.CloseSaveFailed.Body": "Saving failed, so the window was kept open to protect your data. Please resolve the issue and try saving again.\n\nDetails: {0}",
   "Status.NovelOpenedInNewWindow": "Opened \"{0}\" in a separate window.",
-  "Status.NovelReturnedFromWindow": "Returned \"{0}\" to the main window tree."
+  "Status.NovelReturnedFromWindow": "Returned \"{0}\" to the main window tree.",
+  "Dialog.BibleCopyFailed.Title": "Failed to Copy Story Bible Card",
+  "Dialog.BibleCopyFailed.Body": "An error occurred while copying or saving the card. Any newly created data has been rolled back.\n\nDetails: {0}",
+  "Status.BibleCopyInvalidTarget": "Drop onto the same Story Bible tab of another novel to copy.",
+  "Status.BibleCopyFailed": "Failed to copy Story Bible card: {0}",
+  "Status.BibleCardCopied": "Copied Story Bible card \"{0}\".",
+  "Status.BibleCardCopiedWithImages": "Copied Story Bible card \"{0}\" ({1} reference image(s) copied).",
+  "Status.BibleCardCopiedWithSkippedImages": "Copied Story Bible card \"{0}\" ({1} existing same-name image(s) skipped).",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "Copied Story Bible card \"{0}\" ({1} image(s) copied, {2} same-name skipped)."
 }

@@ -823,5 +823,13 @@
   "Dialog.CloseSaveFailed.Title": "儲存失敗，無法關閉視窗",
   "Dialog.CloseSaveFailed.Body": "儲存資料失敗，為保護資料已維持視窗開啟。請排除原因後再次儲存。\n\n詳細資訊: {0}",
   "Status.NovelOpenedInNewWindow": "已於新視窗開啟作品「{0}」。",
-  "Status.NovelReturnedFromWindow": "已將作品「{0}」返回主視窗樹狀清單。"
+  "Status.NovelReturnedFromWindow": "已將作品「{0}」返回主視窗樹狀清單。",
+  "Dialog.BibleCopyFailed.Title": "複製設定卡片失敗",
+  "Dialog.BibleCopyFailed.Body": "複製或儲存設定卡片時發生錯誤，已復原本次新建的資料。\n\n詳細資訊: {0}",
+  "Status.BibleCopyInvalidTarget": "請拖放至另一部作品相同類型的設定分頁中。",
+  "Status.BibleCopyFailed": "複製設定卡片失敗: {0}",
+  "Status.BibleCardCopied": "已複製設定卡片「{0}」。",
+  "Status.BibleCardCopiedWithImages": "已複製設定卡片「{0}」（已複製 {1} 張參考圖片）。",
+  "Status.BibleCardCopiedWithSkippedImages": "已複製設定卡片「{0}」（已略過 {1} 張同名圖片）。",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "已複製設定卡片「{0}」（已複製 {1} 張圖片，略過 {2} 張同名圖片）。"
 }

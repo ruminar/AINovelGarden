@@ -823,5 +823,13 @@
   "Dialog.CloseSaveFailed.Title": "No se puede cerrar: error al guardar",
   "Dialog.CloseSaveFailed.Body": "El guardado falló, por lo que la ventana permaneció abierta para proteger tus datos.\n\nDetalles: {0}",
   "Status.NovelOpenedInNewWindow": "Se abrió «{0}» en una ventana independiente.",
-  "Status.NovelReturnedFromWindow": "Se devolvió «{0}» al árbol de la ventana principal."
+  "Status.NovelReturnedFromWindow": "Se devolvió «{0}» al árbol de la ventana principal.",
+  "Dialog.BibleCopyFailed.Title": "Error al copiar la ficha de configuración",
+  "Dialog.BibleCopyFailed.Body": "Ocurrió un error al copiar o guardar la ficha. Se revirtieron los datos recién creados.\n\nDetalles: {0}",
+  "Status.BibleCopyInvalidTarget": "Suelta en la misma pestaña de configuración de otra obra para copiar.",
+  "Status.BibleCopyFailed": "Error al copiar la ficha: {0}",
+  "Status.BibleCardCopied": "Se copió la ficha «{0}».",
+  "Status.BibleCardCopiedWithImages": "Se copió la ficha «{0}» ({1} imagen(es) de referencia copiada(s)).",
+  "Status.BibleCardCopiedWithSkippedImages": "Se copió la ficha «{0}» ({1} imagen(es) con el mismo nombre omitida(s)).",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "Se copió la ficha «{0}» ({1} imagen(es) copiada(s), {2} omitida(s) por mismo nombre)."
 }

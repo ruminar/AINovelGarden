@@ -83,6 +83,8 @@ public partial class MainWindow : Window, IManagedNovelWindow
             return dlg.ShowDialog() == true ? dlg.NewName : null;
         };
         _viewModel.OpenNovelInNewWindowHandler = OpenNovelInNewWindow;
+        _viewModel.ShowErrorDialogHandler = (title, body) =>
+            MessageBox.Show(this, body, title, MessageBoxButton.OK, MessageBoxImage.Error);
         _viewModel.ConfirmLanguageChangeHandler = (title, body) =>
             MessageBox.Show(this, body, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;

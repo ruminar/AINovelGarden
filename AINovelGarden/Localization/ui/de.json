@@ -823,5 +823,13 @@
   "Dialog.CloseSaveFailed.Title": "Schließen abgebrochen: Speichern fehlgeschlagen",
   "Dialog.CloseSaveFailed.Body": "Das Speichern ist fehlgeschlagen; das Fenster bleibt zum Schutz Ihrer Daten geöffnet.\n\nDetails: {0}",
   "Status.NovelOpenedInNewWindow": "Werk „{0}“ in einem separaten Fenster geöffnet.",
-  "Status.NovelReturnedFromWindow": "Werk „{0}“ in das Hauptfenster zurückgeführt."
+  "Status.NovelReturnedFromWindow": "Werk „{0}“ in das Hauptfenster zurückgeführt.",
+  "Dialog.BibleCopyFailed.Title": "Kopieren der Story-Bible-Karte fehlgeschlagen",
+  "Dialog.BibleCopyFailed.Body": "Beim Kopieren oder Speichern der Karte ist ein Fehler aufgetreten. Neu erstellte Daten wurden zurückgesetzt.\n\nDetails: {0}",
+  "Status.BibleCopyInvalidTarget": "Zum Kopieren auf denselben Story-Bible-Tab eines anderen Werks ziehen.",
+  "Status.BibleCopyFailed": "Kopieren der Story-Bible-Karte fehlgeschlagen: {0}",
+  "Status.BibleCardCopied": "Story-Bible-Karte „{0}“ kopiert.",
+  "Status.BibleCardCopiedWithImages": "Story-Bible-Karte „{0}“ kopiert ({1} Referenzbild(er) kopiert).",
+  "Status.BibleCardCopiedWithSkippedImages": "Story-Bible-Karte „{0}“ kopiert ({1} gleichnamige Bild(er) übersprungen).",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "Story-Bible-Karte „{0}“ kopiert ({1} Bild(er) kopiert, {2} gleichnamige übersprungen)."
 }
