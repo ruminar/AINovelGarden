@@ -285,6 +285,127 @@ public sealed class RedundancyCheckTests : IDisposable
         Assert.Empty(vm.RedundancySuggestions);
     }
 
+    [Fact]
+    public async Task ProofreadingExtension_DetectsAndPatchesForeignCharGarbledTypoGrammarAndUnnatural_WhilePreservingProperNamesAndPromptRules()
+    {
+        var paths = new PortablePathService(_root);
+        var novel = new NovelProject { Title = "文章校正試験" };
+        var ep = new NovelEpisode
+        {
+            NovelId = novel.Id,
+            EpisodeNumber = 1,
+            Title = "第1話",
+            BodyText =
+                "　DeepSeekちゃんはぼうっйとした表情で窓の外を見ていた。\n" +
+                "　黒板の文字が一部\uFFFDになっていた。\n" +
+                "　彼女は静かに息を呑んた。\n" +
+                "　雨が降るのに、傘をささず走るだった。"
+        };
+
+        // 1. Verify prompt explicitly instructs both redundancy AND proofreading while protecting foreign proper nouns & style
+        var prompt = NovelAiService.BuildRedundancyCheckPrompt(new RedundancyCheckRequest
+        {
+            Novel = novel,
+            CurrentEpisode = ep,
+            RecentPreviousEpisodes = []
+        });
+        Assert.Contains("文章校正チェック", prompt);
+        Assert.Contains("ForeignCharacter", prompt);
+        Assert.Contains("GarbledText", prompt);
+        Assert.Contains("Typo", prompt);
+        Assert.Contains("Grammar", prompt);
+        Assert.Contains("UnnaturalExpression", prompt);
+        Assert.Contains("外国語の固有名詞", prompt);
+
+        // 2. Verify category alias parsing and localized labels for all new proofreading categories
+        Assert.Equal(RedundancyCategory.ForeignCharacter, NovelAiService.ParseRedundancyCategory("ForeignCharacter"));
+        Assert.Equal(RedundancyCategory.ForeignCharacter, NovelAiService.ParseRedundancyCategory("キリル文字混入"));
+        Assert.Equal(RedundancyCategory.GarbledText, NovelAiService.ParseRedundancyCategory("文字化け"));
+        Assert.Equal(RedundancyCategory.Typo, NovelAiService.ParseRedundancyCategory("誤字・脱字"));
+        Assert.Equal(RedundancyCategory.Grammar, NovelAiService.ParseRedundancyCategory("文法誤り"));
+        Assert.Equal(RedundancyCategory.UnnaturalExpression, NovelAiService.ParseRedundancyCategory("不自然な表現"));
+
+        // 3. Verify Ollama structured JSON end-to-end returns proofreading suggestions and safely patches ONLY approved spans
+        const string innerJson = """
+        {
+          "summary": "異言語文字混入・文字化け・誤字・文法誤りを検出しました。",
+          "suggestions": [
+            {
+              "category": "ForeignCharacter",
+              "beforeText": "ぼうっйとした表情",
+              "afterText": "ぼうっとした表情",
+              "reason": "日本語の語中に意図しないキリル文字「й」が混入しています。",
+              "referenceNote": "文章校正"
+            },
+            {
+              "category": "GarbledText",
+              "beforeText": "一部\uFFFDになっていた。",
+              "afterText": "一部かすれていた。",
+              "reason": "置換文字が含まれています。",
+              "referenceNote": "文章校正"
+            },
+            {
+              "category": "Typo",
+              "beforeText": "静かに息を呑んた。",
+              "afterText": "静かに息を呑んだ。",
+              "reason": "「呑んた」の濁点抜け（誤字）。",
+              "referenceNote": "文章校正"
+            },
+            {
+              "category": "Grammar",
+              "beforeText": "傘をささず走るだった。",
+              "afterText": "傘をささず走っていた。",
+              "reason": "動詞の接続が文法的に誤っています。",
+              "referenceNote": "文章校正"
+            }
+          ]
+        }
+        """;
+
+        using var http = new HttpClient(new StubHandler((req, ct) =>
+        {
+            if (req.RequestUri!.AbsolutePath == "/api/show")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"model_info":{"qwen2.context_length":32768}}""", Encoding.UTF8, "application/json")
+                });
+            }
+
+            var escaped = System.Text.Json.JsonSerializer.Serialize(innerJson);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent($$"""{"model":"qwen2.5:14b","message":{"role":"assistant","content":{{escaped}}},"done":true,"done_reason":"stop"}""" + "\n", Encoding.UTF8, "application/x-ndjson")
+            });
+        }));
+
+        var ai = new NovelAiService(
+            new AntigravityCliRunner(paths),
+            new DpapiSecretStore(paths.SecretsFilePath),
+            ollamaClient: new OllamaClient(http));
+
+        var res = await ai.CheckRedundancyAsync(
+            new RedundancyCheckRequest { Novel = novel, CurrentEpisode = ep },
+            new AppSettings { TextAiProvider = TextAiProviderKind.Ollama, OllamaModel = "qwen2.5:14b" });
+
+        Assert.Equal(4, res.Suggestions.Count);
+        Assert.Equal(RedundancyCategory.ForeignCharacter, res.Suggestions[0].Category);
+        Assert.Equal("異言語・不自然な文字混入", res.Suggestions[0].CategoryDisplayName);
+        Assert.Equal(RedundancyCategory.GarbledText, res.Suggestions[1].Category);
+        Assert.Equal(RedundancyCategory.Typo, res.Suggestions[2].Category);
+        Assert.Equal(RedundancyCategory.Grammar, res.Suggestions[3].Category);
+
+        // Batch patch fixes all 4 issues cleanly while keeping foreign proper noun "DeepSeekちゃん" completely intact!
+        var applied = RedundancyCheckApplier.ApplyBatch(ep.BodyText, ep.BodyText, res.Suggestions);
+        Assert.Equal(RedundancyApplyStatus.Applied, applied.Status);
+        Assert.Equal(4, applied.AppliedCount);
+        Assert.Contains("DeepSeekちゃんはぼうっとした表情で窓の外を見ていた。", applied.UpdatedBody);
+        Assert.DoesNotContain("й", applied.UpdatedBody);
+        Assert.DoesNotContain("\uFFFD", applied.UpdatedBody);
+        Assert.Contains("静かに息を呑んだ。", applied.UpdatedBody);
+        Assert.Contains("傘をささず走っていた。", applied.UpdatedBody);
+    }
+
     private sealed class FakeRedundancyAiService : INovelAiService
     {
         public int RedundancyCallCount { get; private set; }

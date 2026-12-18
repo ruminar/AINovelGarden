@@ -90,7 +90,12 @@
                 </Grid.ColumnDefinitions>
                 <GridSplitter Style="{StaticResource PanelSplitterStyle}" />
 
-                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="10">
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="10"
+                        Tag="Character"
+                        AllowDrop="True"
+                        DragOver="BibleListContainer_DragOver"
+                        DragLeave="BibleListContainer_DragLeave"
+                        Drop="BibleListContainer_Drop">
                     <DockPanel>
                         <Button DockPanel.Dock="Top" Content="{infra:Loc Bible.Char.AddButton}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddCharacterCommand}" Margin="0,0,0,8" />
                         <ListBox ItemsSource="{Binding BibleCharacters}"
@@ -257,7 +262,13 @@
             </infra:SplitPanelGrid>
 
             <!-- 3. Character Relationships -->
-            <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding IsBibleRelationshipsActive, Converter={StaticResource BoolToVis}}">
+            <Border Style="{StaticResource CardBorderStyle}"
+                    Visibility="{Binding IsBibleRelationshipsActive, Converter={StaticResource BoolToVis}}"
+                    Tag="Relationship"
+                    AllowDrop="True"
+                    DragOver="BibleListContainer_DragOver"
+                    DragLeave="BibleListContainer_DragLeave"
+                    Drop="BibleListContainer_Drop">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                         <Button DockPanel.Dock="Right" Content="{infra:Loc Bible.Rel.AddButton}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddRelationshipCommand}" />
@@ -330,7 +341,12 @@
                 </Grid.ColumnDefinitions>
                 <GridSplitter Style="{StaticResource PanelSplitterStyle}" />
 
-                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="10">
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="10"
+                        Tag="Lore"
+                        AllowDrop="True"
+                        DragOver="BibleListContainer_DragOver"
+                        DragLeave="BibleListContainer_DragLeave"
+                        Drop="BibleListContainer_Drop">
                     <DockPanel>
                         <Button DockPanel.Dock="Top" Content="{infra:Loc Bible.Lore.AddButton}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddLoreEntryCommand}" Margin="0,0,0,8" />
                         <ListBox ItemsSource="{Binding BibleLoreEntries}" SelectedItem="{Binding SelectedLore, Mode=TwoWay}"
@@ -448,7 +464,12 @@
             <!-- 5. Episode Summaries & Timeline Events -->
             <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsBibleTimelineActive, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
-                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12"
+                            Tag="TimelineEvent"
+                            AllowDrop="True"
+                            DragOver="BibleListContainer_DragOver"
+                            DragLeave="BibleListContainer_DragLeave"
+                            Drop="BibleListContainer_Drop">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,8">
                                 <Button DockPanel.Dock="Right" Content="{infra:Loc Bible.Timeline.AddButton}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddTimelineEventCommand}" />
@@ -539,7 +560,12 @@
                 </Grid.ColumnDefinitions>
                 <GridSplitter Style="{StaticResource PanelSplitterStyle}" />
 
-                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="10">
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="10"
+                        Tag="Foreshadowing"
+                        AllowDrop="True"
+                        DragOver="BibleListContainer_DragOver"
+                        DragLeave="BibleListContainer_DragLeave"
+                        Drop="BibleListContainer_Drop">
                     <DockPanel>
                         <Button DockPanel.Dock="Top" Content="{infra:Loc Bible.Fsh.AddButton}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddForeshadowingCommand}" Margin="0,0,0,8" />
                         <ListBox ItemsSource="{Binding BibleForeshadowings}" SelectedItem="{Binding SelectedForeshadowing, Mode=TwoWay}"

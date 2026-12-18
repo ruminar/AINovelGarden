@@ -28,9 +28,11 @@ public sealed partial class MainViewModel
     // Dialog hooks supplied by MainWindow (null-safe for headless unit tests)
     public Func<IReadOnlyList<NovelVisibilityItemViewModel>, bool>? ShowNovelVisibilityDialogHandler { get; set; }
     public Func<EpisodeItemViewModel, NovelItemViewModel?, (bool Confirmed, NovelItemViewModel? TargetNovel, string? TargetChapterId)>? ShowEpisodeAssignmentDialogHandler { get; set; }
+    public Action<NovelItemViewModel>? OpenNovelInNewWindowHandler { get; set; }
 
     // Tree & assignment commands
     public ICommand OpenNovelVisibilityManagerCommand { get; private set; } = null!;
+    public ICommand OpenNovelInNewWindowCommand { get; private set; } = null!;
     public ICommand HideNovelFromTreeCommand { get; private set; } = null!;
     public ICommand AssignEpisodeCommand { get; private set; } = null!;
     public ICommand UnassignEpisodeChapterCommand { get; private set; } = null!;
@@ -42,9 +44,15 @@ public sealed partial class MainViewModel
     public ICommand OpenStandaloneFolderCommand { get; private set; } = null!;
     public ICommand OpenTreeNodeFolderCommand { get; private set; } = null!;
     public ICommand OpenNovelBibleNodeCommand { get; private set; } = null!;
+    public ICommand DuplicateNovelNodeCommand { get; private set; } = null!;
     public ICommand DeleteNovelNodeCommand { get; private set; } = null!;
     public ICommand DuplicateEpisodeNodeCommand { get; private set; } = null!;
     public ICommand DeleteEpisodeNodeCommand { get; private set; } = null!;
+
+    /// <summary>
+    /// Optional test hook invoked during pre-duplication save to verify fail-closed behavior.
+    /// </summary>
+    internal Action? SaveBeforeDuplicateTestHook { get; set; }
 
     public ExplorerTreeNodeViewModel? SelectedTreeNode
     {
@@ -86,8 +94,18 @@ public sealed partial class MainViewModel
 
     private void InitializeExplorerCommands()
     {
-        OpenNovelVisibilityManagerCommand = new RelayCommand(OpenNovelVisibilityManager);
-        HideNovelFromTreeCommand = new RelayCommand(p => HideNovelFromTree(ResolveNovelFromParam(p)), p => ResolveNovelFromParam(p) is not null);
+        OpenNovelVisibilityManagerCommand = new RelayCommand(OpenNovelVisibilityManager, () => IsMainWindow);
+        OpenNovelInNewWindowCommand = new RelayCommand(
+            p =>
+            {
+                var novel = ResolveNovelFromParam(p);
+                if (novel is not null && IsMainWindow && !IsNovelDetached(novel.Id))
+                {
+                    OpenNovelInNewWindowHandler?.Invoke(novel);
+                }
+            },
+            p => IsMainWindow && ResolveNovelFromParam(p) is { } n && !IsNovelDetached(n.Id));
+        HideNovelFromTreeCommand = new RelayCommand(p => HideNovelFromTree(ResolveNovelFromParam(p)), p => IsMainWindow && ResolveNovelFromParam(p) is { } n && !IsNovelDetached(n.Id));
         AssignEpisodeCommand = new RelayCommand(p => OpenEpisodeAssignmentDialog(ResolveEpisodeFromParam(p)), p => ResolveEpisodeFromParam(p) is not null);
         UnassignEpisodeChapterCommand = new RelayCommand(p => UnassignEpisodeChapter(ResolveEpisodeFromParam(p)), p =>
         {
@@ -97,9 +115,9 @@ public sealed partial class MainViewModel
         UnassignEpisodeNovelCommand = new RelayCommand(p => UnassignEpisodeNovel(ResolveEpisodeFromParam(p)), p =>
         {
             var ep = ResolveEpisodeFromParam(p);
-            return ep is not null && !ep.Model.IsStandalone;
+            return IsMainWindow && ep is not null && !ep.Model.IsStandalone;
         });
-        NewStandaloneEpisodeCommand = new RelayCommand(CreateStandaloneEpisode);
+        NewStandaloneEpisodeCommand = new RelayCommand(CreateStandaloneEpisode, () => IsMainWindow);
         AddEpisodeToNodeCommand = new RelayCommand(p => CreateEpisodeForTreeNode(p as ExplorerTreeNodeViewModel));
         AddChapterToNovelNodeCommand = new RelayCommand(p =>
         {
@@ -126,6 +144,22 @@ public sealed partial class MainViewModel
                 ActiveTab = "Bible";
             }
         });
+        DuplicateNovelNodeCommand = new AsyncRelayCommand(
+            async p =>
+            {
+                var novel = ResolveNovelFromParam(p);
+                if (novel is not null)
+                {
+                    await DuplicateNovelAsync(novel);
+                }
+            },
+            p => IsMainWindow
+                 && !IsBusy
+                 && !IsSendingConsultation
+                 && !(_windowCoordinator?.IsAnyWindowBusy ?? false)
+                 && ResolveNovelFromParam(p) is { } n
+                 && !IsNovelDetached(n.Id),
+            HandleAsyncError);
         DeleteNovelNodeCommand = new RelayCommand(p =>
         {
             var novel = ResolveNovelFromParam(p);
@@ -187,6 +221,7 @@ public sealed partial class MainViewModel
 
     public void SyncTreeStateToSettings()
     {
+        if (IsDetachedNovelWindow) return;
         var nav = Settings.TreeNavigation;
         nav.HasSavedState = true;
         nav.HiddenNovelIds = _hiddenNovelIds.OrderBy(x => x, StringComparer.Ordinal).ToList();
@@ -346,7 +381,7 @@ public sealed partial class MainViewModel
 
             foreach (var novelVm in Novels)
             {
-                if (_hiddenNovelIds.Contains(novelVm.Id))
+                if ((!IsDetachedNovelWindow && _hiddenNovelIds.Contains(novelVm.Id)) || IsNovelDetached(novelVm.Id))
                 {
                     continue;
                 }
@@ -468,7 +503,8 @@ public sealed partial class MainViewModel
                     _treeNodeByKey[uncatKey] = uncatNode;
                 }
 
-                bool expandNovel = _expandedNodeKeys.Contains(novelKey)
+                bool expandNovel = IsDetachedNovelWindow
+                    || _expandedNodeKeys.Contains(novelKey)
                     || (isFirstDefaultExpand && !firstVisibleNovelExpanded);
                 if (expandNovel)
                 {
@@ -481,35 +517,38 @@ public sealed partial class MainViewModel
                 _treeNodeByKey[novelKey] = novelNode;
             }
 
-            // Always include 未所属エピソード root node so standalone episodes are easy to view & create
-            var standaloneRoot = new ExplorerTreeNodeViewModel(
-                ExplorerTreeNodeViewModel.StandaloneRootKey,
-                ExplorerNodeKind.StandaloneRoot,
-                onExpandedChanged: OnTreeNodeExpandedChanged);
-
-            foreach (var ep in NovelStructureOrder.OrderEpisodesInGroup(_standaloneEpisodes))
+            if (!IsDetachedNovelWindow)
             {
-                var epVm = FindOrCreateEpisodeVmForTree(ep, LocalizationService.Instance.Get("Common.Standalone"));
-                var epKey = ExplorerTreeNodeViewModel.BuildEpisodeKey(ep);
-                var epNode = new ExplorerTreeNodeViewModel(
-                    epKey,
-                    ExplorerNodeKind.Episode,
-                    episode: epVm)
+                // Always include 未所属エピソード root node so standalone episodes are easy to view & create
+                var standaloneRoot = new ExplorerTreeNodeViewModel(
+                    ExplorerTreeNodeViewModel.StandaloneRootKey,
+                    ExplorerNodeKind.StandaloneRoot,
+                    onExpandedChanged: OnTreeNodeExpandedChanged);
+
+                foreach (var ep in NovelStructureOrder.OrderEpisodesInGroup(_standaloneEpisodes))
                 {
-                    Parent = standaloneRoot
-                };
-                standaloneRoot.Children.Add(epNode);
-                _treeNodeByKey[epKey] = epNode;
-            }
+                    var epVm = FindOrCreateEpisodeVmForTree(ep, LocalizationService.Instance.Get("Common.Standalone"));
+                    var epKey = ExplorerTreeNodeViewModel.BuildEpisodeKey(ep);
+                    var epNode = new ExplorerTreeNodeViewModel(
+                        epKey,
+                        ExplorerNodeKind.Episode,
+                        episode: epVm)
+                    {
+                        Parent = standaloneRoot
+                    };
+                    standaloneRoot.Children.Add(epNode);
+                    _treeNodeByKey[epKey] = epNode;
+                }
 
-            if (_expandedNodeKeys.Contains(ExplorerTreeNodeViewModel.StandaloneRootKey) || _standaloneEpisodes.Count > 0 && isFirstDefaultExpand)
-            {
-                standaloneRoot.SetExpandedSilent(true);
-                _expandedNodeKeys.Add(ExplorerTreeNodeViewModel.StandaloneRootKey);
-            }
+                if (_expandedNodeKeys.Contains(ExplorerTreeNodeViewModel.StandaloneRootKey) || _standaloneEpisodes.Count > 0 && isFirstDefaultExpand)
+                {
+                    standaloneRoot.SetExpandedSilent(true);
+                    _expandedNodeKeys.Add(ExplorerTreeNodeViewModel.StandaloneRootKey);
+                }
 
-            ExplorerTreeRoots.Add(standaloneRoot);
-            _treeNodeByKey[ExplorerTreeNodeViewModel.StandaloneRootKey] = standaloneRoot;
+                ExplorerTreeRoots.Add(standaloneRoot);
+                _treeNodeByKey[ExplorerTreeNodeViewModel.StandaloneRootKey] = standaloneRoot;
+            }
 
             if (!string.IsNullOrWhiteSpace(selectKey) && _treeNodeByKey.TryGetValue(selectKey, out var selectedNode))
             {
@@ -799,6 +838,17 @@ public sealed partial class MainViewModel
 
     private void RestoreInitialSelectionFromTreeState()
     {
+        if (IsDetachedNovelWindow)
+        {
+            var detachedNovel = Novels.FirstOrDefault();
+            if (detachedNovel is not null)
+            {
+                SelectedNovel = detachedNovel;
+                SyncSelectedTreeNodeFromCurrentSelection();
+            }
+            return;
+        }
+
         var savedKey = Settings.TreeNavigation.HasSavedState ? Settings.TreeNavigation.SelectedNodeKey : null;
         if (!string.IsNullOrWhiteSpace(savedKey) && _treeNodeByKey.TryGetValue(savedKey, out var savedNode))
         {
@@ -828,7 +878,7 @@ public sealed partial class MainViewModel
         }
 
         // Default selection: first visible novel's first episode, or first standalone episode
-        var firstVisibleNovel = Novels.FirstOrDefault(n => !_hiddenNovelIds.Contains(n.Id));
+        var firstVisibleNovel = Novels.FirstOrDefault(n => !_hiddenNovelIds.Contains(n.Id) && !IsNovelDetached(n.Id));
         if (firstVisibleNovel is not null)
         {
             SelectedNovel = firstVisibleNovel;
@@ -851,17 +901,19 @@ public sealed partial class MainViewModel
         return Novels.Select(n =>
         {
             int? count = _episodesByNovelId.TryGetValue(n.Id, out var eps) ? eps.Count : null;
-            return new NovelVisibilityItemViewModel(n, !_hiddenNovelIds.Contains(n.Id), count);
+            var detached = IsNovelDetached(n.Id);
+            return new NovelVisibilityItemViewModel(n, !detached && !_hiddenNovelIds.Contains(n.Id), count, isDetached: detached);
         }).ToList();
     }
 
     private void OpenNovelVisibilityManager()
     {
-        if (ShowNovelVisibilityDialogHandler is null) return;
+        if (!IsMainWindow || ShowNovelVisibilityDialogHandler is null) return;
         var items = GetNovelVisibilityItems();
         if (ShowNovelVisibilityDialogHandler(items))
         {
-            ApplyNovelVisibility(items.Where(i => !i.IsVisible).Select(i => i.NovelId));
+            // Never mark detached novels as persistently hidden
+            ApplyNovelVisibility(items.Where(i => i.CanToggleVisibility && !i.IsVisible).Select(i => i.NovelId));
         }
     }
 
@@ -1359,6 +1411,131 @@ public sealed partial class MainViewModel
 
         RebuildExplorerTree();
         StatusMessage = LocalizationService.Instance.Format("Status.NovelDeleted", targetVm.DisplayTitle);
+    }
+
+    public async Task<NovelItemViewModel?> DuplicateNovelAsync(
+        NovelItemViewModel? sourceVm,
+        Action<string, string>? copyFileAction = null,
+        Action<IEnumerable<ReferenceAsset>>? saveAssetsAction = null,
+        Action<NovelProject, IReadOnlyList<NovelEpisode>>? saveNovelAction = null,
+        Action<NovelProject, NovelEpisode>? saveEpisodeAction = null)
+    {
+        if (sourceVm is null || !IsMainWindow || IsNovelDetached(sourceVm.Id))
+        {
+            return null;
+        }
+
+        var loc = LocalizationService.Instance;
+
+        if (IsBusy || IsSendingConsultation || (_windowCoordinator?.IsAnyWindowBusy ?? false))
+        {
+            var busyMsg = loc.Get("Dialog.DuplicateNovelBlockedBusy.Body");
+            StatusMessage = loc.Format("Status.NovelDuplicateFailed", busyMsg);
+            ShowErrorDialogHandler?.Invoke(loc.Get("Dialog.DuplicateNovelFailed.Title"), busyMsg);
+            return null;
+        }
+
+        // Flush any unsaved edits on the source novel before starting duplication; abort if saving fails.
+        try
+        {
+            SaveBeforeDuplicateTestHook?.Invoke();
+
+            if (SelectedEpisode is not null &&
+                !SelectedEpisode.Model.IsStandalone &&
+                string.Equals(SelectedEpisode.Model.NovelId, sourceVm.Id, StringComparison.Ordinal) &&
+                _isCurrentEpisodeDirty)
+            {
+                SaveCurrentEpisode(showStatus: false);
+            }
+
+            if (SelectedNovel is not null &&
+                string.Equals(SelectedNovel.Id, sourceVm.Id, StringComparison.Ordinal) &&
+                _isCurrentNovelDirty)
+            {
+                SaveCurrentNovel(showStatus: false);
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = loc.Format("Status.NovelDuplicateFailed", ex.Message);
+            ShowErrorDialogHandler?.Invoke(
+                loc.Get("Dialog.DuplicateNovelFailed.Title"),
+                loc.Format("Dialog.DuplicateNovelFailed.Body", ex.Message));
+            return null;
+        }
+
+        var sourceEpisodes = GetOrLoadCachedEpisodes(sourceVm.Model);
+        var existingTitles = Novels
+            .Select(n => string.IsNullOrWhiteSpace(n.Model.Title) ? n.DisplayTitle : n.Model.Title)
+            .ToList();
+
+        NovelDuplicationResult? result = null;
+        try
+        {
+            await RunBusyAsync(loc.Format("Status.NovelDuplicating", sourceVm.DisplayTitle), async ct =>
+            {
+                result = await NovelDuplicationService.DuplicateNovelAsync(
+                    Paths,
+                    Repository,
+                    sourceVm.Model,
+                    sourceEpisodes,
+                    existingTitles,
+                    ct,
+                    copyFileAction,
+                    saveAssetsAction,
+                    saveNovelAction,
+                    saveEpisodeAction);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = loc.Get("Main.Status.Canceled");
+            return null;
+        }
+
+        if (result is null || !result.Success || result.DuplicatedNovel is null)
+        {
+            var errMsg = result?.ErrorMessage ?? string.Empty;
+            StatusMessage = loc.Format("Status.NovelDuplicateFailed", errMsg);
+            ShowErrorDialogHandler?.Invoke(
+                loc.Get("Dialog.DuplicateNovelFailed.Title"),
+                loc.Format("Dialog.DuplicateNovelFailed.Body", errMsg));
+            return null;
+        }
+
+        var duplicatedNovel = result.DuplicatedNovel;
+        var duplicatedVm = new NovelItemViewModel(duplicatedNovel);
+        var sourceIdx = Novels.IndexOf(sourceVm);
+        if (sourceIdx >= 0 && sourceIdx + 1 <= Novels.Count)
+        {
+            Novels.Insert(sourceIdx + 1, duplicatedVm);
+        }
+        else
+        {
+            Novels.Add(duplicatedVm);
+        }
+
+        _episodesByNovelId[duplicatedNovel.Id] = result.DuplicatedEpisodes;
+
+        if (result.AddedReferenceAssets.Count > 0)
+        {
+            foreach (var asset in result.AddedReferenceAssets)
+            {
+                ReferenceAssets.Add(new ReferenceAssetViewModel(asset, Paths));
+            }
+            _assetsCollectionsDirty = true;
+            RefreshFilteredReferenceAssets();
+            RebuildSelectedSlotReferenceOptions();
+            _windowCoordinator?.NotifyReferenceAssetsChanged(WindowId);
+        }
+
+        RebuildNovelScopeOptions();
+        RebuildExplorerTree();
+        SyncTreeStateToSettings();
+        PersistAppearanceSettings();
+        RelayCommand.RaiseCanExecuteChanged();
+        StatusMessage = loc.Format("Status.NovelDuplicated", duplicatedVm.DisplayTitle);
+        return duplicatedVm;
     }
 
     public void AddChapterToNovel(NovelItemViewModel novelVm)

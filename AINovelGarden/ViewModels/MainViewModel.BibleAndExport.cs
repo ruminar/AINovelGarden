@@ -611,7 +611,7 @@ public sealed partial class MainViewModel
 
     // --- UI & Synchronized AI Generation Language ---
     public Func<string, string, bool>? ConfirmLanguageChangeHandler { get; set; }
-    public bool CanChangeUiLanguage => !IsBusy && !IsSendingConsultation;
+    public bool CanChangeUiLanguage => !IsBusy && !IsSendingConsultation && !(_windowCoordinator?.IsAnyWindowBusy ?? false);
 
     public string SelectedUiLanguage
     {
@@ -1064,14 +1064,25 @@ public sealed partial class MainViewModel
 
     private void PersistAppearanceSettings()
     {
+        PersistSettingsSafely(swallowErrors: true);
+    }
+
+    private void PersistSettingsSafely(bool swallowErrors)
+    {
         if (_readOnlyProbe) return;
         try
         {
+            if (IsDetachedNovelWindow)
+            {
+                var latest = Repository.LoadSettings(readOnly: true);
+                Settings.TreeNavigation = latest.TreeNavigation;
+            }
             Repository.SaveSettings(Settings);
+            _windowCoordinator?.NotifySharedSettingsChanged(WindowId, Settings);
         }
         catch
         {
-            // Avoid interrupting live zoom/theme interaction if disk is temporarily busy
+            if (!swallowErrors) throw;
         }
     }
 
@@ -1280,24 +1291,173 @@ public sealed partial class MainViewModel
         StatusMessage = loc.Format("Status.CharacterAdded", profile.Name);
     }
 
+    public Action<string, string>? ShowErrorDialogHandler { get; set; }
+
+    public bool CanAcceptCrossNovelBibleDrop(StoryBibleDragPayload? payload, StoryBibleCardKind targetKind)
+    {
+        if (payload is null || SelectedNovel is null)
+        {
+            return false;
+        }
+
+        if (payload.Kind != targetKind)
+        {
+            return false;
+        }
+
+        return !string.Equals(payload.SourceNovelId, SelectedNovel.Id, StringComparison.Ordinal);
+    }
+
+    public StoryBibleCardCopyResult CopyStoryBibleCardFromPayload(
+        StoryBibleDragPayload? payload,
+        StoryBibleCardKind targetKind,
+        int? insertIndex = null,
+        Action<string, string>? copyFileAction = null,
+        Action<IEnumerable<ReferenceAsset>>? saveAssetsAction = null,
+        Action<NovelProject, IReadOnlyList<NovelEpisode>>? saveNovelAction = null)
+    {
+        var loc = LocalizationService.Instance;
+        if (!CanAcceptCrossNovelBibleDrop(payload, targetKind))
+        {
+            return StoryBibleCardCopyResult.Failed(targetKind, loc.Get("Status.BibleCopyInvalidTarget"));
+        }
+
+        EnsureBibleCollectionsLoaded();
+        var targetNovel = SelectedNovel!.Model;
+        var targetEpisodes = _episodesByNovelId.TryGetValue(targetNovel.Id, out var cached)
+            ? cached
+            : CurrentEpisodes.Select(e => e.Model).ToList();
+
+        object? sourceModel = payload!.ItemViewModel switch
+        {
+            CharacterItemViewModel c => c.Model,
+            RelationshipItemViewModel r => r.Model,
+            LoreItemViewModel l => l.Model,
+            TimelineEventItemViewModel ev => ev.Model,
+            ForeshadowingItemViewModel f => f.Model,
+            _ => null
+        };
+
+        if (sourceModel is null)
+        {
+            return StoryBibleCardCopyResult.Failed(targetKind, loc.Get("Status.BibleCopyInvalidTarget"));
+        }
+
+        var result = StoryBibleCardCopyService.CopyCardAcrossNovels(
+            Paths,
+            Repository,
+            targetNovel,
+            targetEpisodes,
+            targetKind,
+            sourceModel,
+            insertIndex,
+            copyFileAction,
+            saveAssetsAction,
+            saveNovelAction);
+
+        if (!result.Success)
+        {
+            var errMsg = result.ErrorMessage ?? string.Empty;
+            StatusMessage = loc.Format("Status.BibleCopyFailed", errMsg);
+            ShowErrorDialogHandler?.Invoke(
+                loc.Get("Dialog.BibleCopyFailed.Title"),
+                loc.Format("Dialog.BibleCopyFailed.Body", errMsg));
+            return result;
+        }
+
+        // Sync copied reference assets immediately in UI and notify peer windows
+        if (result.CopiedAssets.Count > 0)
+        {
+            foreach (var asset in result.CopiedAssets)
+            {
+                ReferenceAssets.Add(new ReferenceAssetViewModel(asset, Paths));
+            }
+            _assetsCollectionsDirty = true;
+            RefreshFilteredReferenceAssets();
+            RebuildSelectedSlotReferenceOptions();
+            _windowCoordinator?.NotifyReferenceAssetsChanged(WindowId);
+        }
+
+        string displayName = string.Empty;
+        switch (result.ClonedModel)
+        {
+            case CharacterProfile clonedChar:
+            {
+                var vm = new CharacterItemViewModel(clonedChar);
+                AttachBibleItemDirtyHandler(vm);
+                var idx = Math.Clamp(result.InsertedIndex, 0, BibleCharacters.Count);
+                BibleCharacters.Insert(idx, vm);
+                SelectedCharacter = vm;
+                RebuildNovelScopeOptions();
+                RebuildSelectedCharacterReferenceOptions();
+                displayName = clonedChar.DisplayName;
+                break;
+            }
+            case CharacterRelationship clonedRel:
+            {
+                var vm = new RelationshipItemViewModel(clonedRel);
+                AttachRelationshipHandlers(vm);
+                var idx = Math.Clamp(result.InsertedIndex, 0, BibleRelationships.Count);
+                BibleRelationships.Insert(idx, vm);
+                displayName = clonedRel.SummaryLine;
+                break;
+            }
+            case LoreEntry clonedLore:
+            {
+                var vm = new LoreItemViewModel(clonedLore);
+                AttachBibleItemDirtyHandler(vm);
+                var idx = Math.Clamp(result.InsertedIndex, 0, BibleLoreEntries.Count);
+                BibleLoreEntries.Insert(idx, vm);
+                SelectedLore = vm;
+                displayName = clonedLore.Name;
+                break;
+            }
+            case TimelineEvent clonedEv:
+            {
+                var vm = new TimelineEventItemViewModel(clonedEv);
+                AttachTimelineEventHandlers(vm);
+                var idx = Math.Clamp(result.InsertedIndex, 0, BibleTimelineEvents.Count);
+                BibleTimelineEvents.Insert(idx, vm);
+                displayName = clonedEv.DisplayLabel;
+                break;
+            }
+            case ForeshadowingEntry clonedFsh:
+            {
+                var vm = new ForeshadowingItemViewModel(clonedFsh);
+                AttachBibleItemDirtyHandler(vm);
+                var idx = Math.Clamp(result.InsertedIndex, 0, BibleForeshadowings.Count);
+                BibleForeshadowings.Insert(idx, vm);
+                SelectedForeshadowing = vm;
+                displayName = clonedFsh.Title;
+                break;
+            }
+        }
+
+        _isCurrentNovelDirty = false;
+        SelectedNovel.NotifyChanged();
+        NotifyTreeNodeUpdatedForNovel(SelectedNovel.Model);
+        if (IsWritingActive && IsQuickBibleSideActive)
+        {
+            OnPropertyChanged(nameof(QuickStoryBibleText));
+        }
+        RelayCommand.RaiseCanExecuteChanged();
+
+        StatusMessage = (result.CopiedImageCount, result.SkippedExistingImageCount) switch
+        {
+            (> 0, > 0) => loc.Format("Status.BibleCardCopiedWithImagesAndSkipped", displayName, result.CopiedImageCount, result.SkippedExistingImageCount),
+            (> 0, 0) => loc.Format("Status.BibleCardCopiedWithImages", displayName, result.CopiedImageCount),
+            (0, > 0) => loc.Format("Status.BibleCardCopiedWithSkippedImages", displayName, result.SkippedExistingImageCount),
+            _ => loc.Format("Status.BibleCardCopied", displayName)
+        };
+
+        return result;
+    }
+
     public CharacterItemViewModel? DuplicateCharacter(CharacterItemViewModel? source)
     {
         if (SelectedNovel is null || source is null) return null;
         var src = source.Model;
-        var clone = new CharacterProfile
-        {
-            Name = src.Name,
-            ManagementLabel = src.ManagementLabel,
-            IsEnabled = false,
-            Reading = src.Reading,
-            Role = src.Role,
-            Appearance = src.Appearance,
-            Personality = src.Personality,
-            SpeechStyle = src.SpeechStyle,
-            Abilities = src.Abilities,
-            CurrentStatusAndChanges = src.CurrentStatusAndChanges,
-            ReferenceAssetIds = [.. src.ReferenceAssetIds]
-        };
+        var clone = StoryBibleCardCopyService.CloneCharacter(src, overrideIsEnabled: false, copyReferenceAssetIds: true);
 
         var vmIndex = BibleCharacters.IndexOf(source);
         var modelIndex = SelectedNovel.Model.Bible.Characters.IndexOf(src);
@@ -1391,6 +1551,7 @@ public sealed partial class MainViewModel
         }
 
         Repository.SaveReferenceAssets(ReferenceAssets.Select(a => a.Model));
+        _windowCoordinator?.NotifyReferenceAssetsChanged(WindowId);
         SaveCurrentNovel(showStatus: false);
         SelectedCharacter.RefreshAssetCount();
         RebuildSelectedCharacterReferenceOptions();
@@ -1460,14 +1621,7 @@ public sealed partial class MainViewModel
     {
         if (SelectedNovel is null || source is null) return null;
         var src = source.Model;
-        var clone = new CharacterRelationship
-        {
-            FromCharacterName = src.FromCharacterName,
-            ToCharacterName = src.ToCharacterName,
-            RelationType = src.RelationType,
-            Description = src.Description,
-            IsEnabled = false
-        };
+        var clone = StoryBibleCardCopyService.CloneRelationship(src, overrideIsEnabled: false);
 
         var vmIndex = BibleRelationships.IndexOf(source);
         var modelIndex = SelectedNovel.Model.Bible.Relationships.IndexOf(src);
@@ -1544,15 +1698,7 @@ public sealed partial class MainViewModel
     {
         if (SelectedNovel is null || source is null) return null;
         var src = source.Model;
-        var clone = new LoreEntry
-        {
-            Name = src.Name,
-            ManagementLabel = src.ManagementLabel,
-            IsEnabled = false,
-            Category = src.Category,
-            Summary = src.Summary,
-            Details = src.Details
-        };
+        var clone = StoryBibleCardCopyService.CloneLoreEntry(src, overrideIsEnabled: false);
 
         var vmIndex = BibleLoreEntries.IndexOf(source);
         var modelIndex = SelectedNovel.Model.Bible.LoreEntries.IndexOf(src);
@@ -1670,14 +1816,7 @@ public sealed partial class MainViewModel
     {
         if (SelectedNovel is null || source is null) return null;
         var src = source.Model;
-        var clone = new TimelineEvent
-        {
-            EpisodeLabel = src.EpisodeLabel,
-            Title = src.Title,
-            Description = src.Description,
-            CharacterChanges = src.CharacterChanges,
-            IsEnabled = false
-        };
+        var clone = StoryBibleCardCopyService.CloneTimelineEvent(src, overrideIsEnabled: false);
 
         var vmIndex = BibleTimelineEvents.IndexOf(source);
         var modelIndex = SelectedNovel.Model.Bible.TimelineEvents.IndexOf(src);
@@ -1961,6 +2100,7 @@ public sealed partial class MainViewModel
         }
 
         Repository.SaveReferenceAssets(ReferenceAssets.Select(a => a.Model));
+        _windowCoordinator?.NotifyReferenceAssetsChanged(WindowId);
         RefreshFilteredReferenceAssets();
         SelectedReferenceAsset = lastAdded ?? SelectedReferenceAsset;
         RebuildSelectedSlotReferenceOptions();
@@ -1975,6 +2115,7 @@ public sealed partial class MainViewModel
             vm.Model.UpdatedAt = DateTimeOffset.Now;
         }
         Repository.SaveReferenceAssets(ReferenceAssets.Select(a => a.Model));
+        _windowCoordinator?.NotifyReferenceAssetsChanged(WindowId);
         RefreshFilteredReferenceAssets();
         RebuildSelectedSlotReferenceOptions();
         RebuildSelectedCharacterReferenceOptions();
@@ -1988,6 +2129,7 @@ public sealed partial class MainViewModel
         Repository.DeleteReferenceAssetFileIfExists(target.Model);
         ReferenceAssets.Remove(target);
         Repository.SaveReferenceAssets(ReferenceAssets.Select(a => a.Model));
+        _windowCoordinator?.NotifyReferenceAssetsChanged(WindowId);
         RefreshFilteredReferenceAssets();
         RebuildSelectedSlotReferenceOptions();
         RebuildSelectedCharacterReferenceOptions();
@@ -1998,7 +2140,7 @@ public sealed partial class MainViewModel
 
     public void SaveSettings()
     {
-        Repository.SaveSettings(Settings);
+        PersistSettingsSafely(swallowErrors: false);
         StatusMessage = LocalizationService.Instance.Get("Status.SettingsSaved");
     }
 

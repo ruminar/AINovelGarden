@@ -16,6 +16,7 @@ public partial class StoryBibleView : UserControl
     private ReorderableBibleItemViewModel? _dragCandidate;
     private FrameworkElement? _dragCandidateElement;
     private ReorderableBibleItemViewModel? _activeDropTarget;
+    private Border? _activeCopyHighlightBorder;
 
     public StoryBibleView()
     {
@@ -244,41 +245,101 @@ public partial class StoryBibleView : UserControl
         _dragCandidate = null;
         _dragCandidateElement = null;
 
+        if (DataContext is not MainViewModel vm || vm.SelectedNovel is null)
+        {
+            return;
+        }
+
         try
         {
-            var data = new DataObject(BibleItemDragFormat, sourceItem);
-            DragDrop.DoDragDrop(dragSourceElement, data, DragDropEffects.Move);
+            var payload = new StoryBibleDragPayload
+            {
+                SourceWindowId = vm.WindowId,
+                SourceNovelId = vm.SelectedNovel.Id,
+                Kind = StoryBibleCardCopyService.ResolveKind(sourceItem),
+                ItemViewModel = sourceItem
+            };
+            var data = new DataObject(BibleItemDragFormat, payload);
+            DragDrop.DoDragDrop(dragSourceElement, data, DragDropEffects.Move | DragDropEffects.Copy);
         }
         finally
         {
             ClearActiveDropIndicator();
+            ClearCopyTargetHighlight();
         }
     }
 
     private void BibleItem_DragOver(object sender, DragEventArgs e)
     {
-        if (!TryGetValidDragPair(sender, e, out var source, out var target, out var container))
+        if (sender is not FrameworkElement container ||
+            container.DataContext is not ReorderableBibleItemViewModel targetItem ||
+            DataContext is not MainViewModel vm ||
+            vm.SelectedNovel is null ||
+            !TryExtractDragPayload(e, out var payload))
         {
             ClearActiveDropIndicator();
+            ClearCopyTargetHighlight();
             e.Effects = DragDropEffects.None;
             e.Handled = true;
             return;
         }
 
-        e.Effects = DragDropEffects.Move;
+        var targetKind = StoryBibleCardCopyService.ResolveKind(targetItem);
+        if (payload.Kind != targetKind)
+        {
+            ClearActiveDropIndicator();
+            ClearCopyTargetHighlight();
+            e.Effects = DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+
+        var isSameNovel = string.Equals(payload.SourceNovelId, vm.SelectedNovel.Id, StringComparison.Ordinal);
+        if (isSameNovel)
+        {
+            if (ReferenceEquals(payload.ItemViewModel, targetItem))
+            {
+                ClearActiveDropIndicator();
+                e.Effects = DragDropEffects.None;
+                e.Handled = true;
+                return;
+            }
+
+            ClearCopyTargetHighlight();
+            e.Effects = DragDropEffects.Move;
+        }
+        else
+        {
+            if (!vm.CanAcceptCrossNovelBibleDrop(payload, targetKind))
+            {
+                ClearActiveDropIndicator();
+                ClearCopyTargetHighlight();
+                e.Effects = DragDropEffects.None;
+                e.Handled = true;
+                return;
+            }
+
+            e.Effects = DragDropEffects.Copy;
+            var hostBorder = FindAncestorCopyContainerBorder(container);
+            if (hostBorder is not null)
+            {
+                SetCopyTargetHighlight(hostBorder);
+            }
+        }
+
         e.Handled = true;
 
         var pos = e.GetPosition(container);
         var insertAfter = pos.Y >= container.ActualHeight / 2.0;
 
-        if (!ReferenceEquals(_activeDropTarget, target))
+        if (!ReferenceEquals(_activeDropTarget, targetItem))
         {
             ClearActiveDropIndicator();
-            _activeDropTarget = target;
+            _activeDropTarget = targetItem;
         }
 
-        target.IsDropInsertBefore = !insertAfter;
-        target.IsDropInsertAfter = insertAfter;
+        targetItem.IsDropInsertBefore = !insertAfter;
+        targetItem.IsDropInsertAfter = insertAfter;
     }
 
     private void BibleItem_DragLeave(object sender, DragEventArgs e)
@@ -299,8 +360,17 @@ public partial class StoryBibleView : UserControl
     {
         try
         {
-            if (!TryGetValidDragPair(sender, e, out var source, out var target, out var container) ||
-                DataContext is not MainViewModel vm)
+            if (sender is not FrameworkElement container ||
+                container.DataContext is not ReorderableBibleItemViewModel targetItem ||
+                DataContext is not MainViewModel vm ||
+                vm.SelectedNovel is null ||
+                !TryExtractDragPayload(e, out var payload))
+            {
+                return;
+            }
+
+            var targetKind = StoryBibleCardCopyService.ResolveKind(targetItem);
+            if (payload.Kind != targetKind)
             {
                 return;
             }
@@ -308,23 +378,38 @@ public partial class StoryBibleView : UserControl
             var pos = e.GetPosition(container);
             var insertAfter = pos.Y >= container.ActualHeight / 2.0;
 
-            switch (source)
+            var isSameNovel = string.Equals(payload.SourceNovelId, vm.SelectedNovel.Id, StringComparison.Ordinal);
+            if (isSameNovel)
             {
-                case CharacterItemViewModel srcChar when target is CharacterItemViewModel tgtChar:
-                    vm.ReorderBibleCharacter(srcChar, tgtChar, insertAfter);
-                    break;
-                case RelationshipItemViewModel srcRel when target is RelationshipItemViewModel tgtRel:
-                    vm.ReorderBibleRelationship(srcRel, tgtRel, insertAfter);
-                    break;
-                case LoreItemViewModel srcLore when target is LoreItemViewModel tgtLore:
-                    vm.ReorderBibleLoreEntry(srcLore, tgtLore, insertAfter);
-                    break;
-                case TimelineEventItemViewModel srcEvent when target is TimelineEventItemViewModel tgtEvent:
-                    vm.ReorderBibleTimelineEvent(srcEvent, tgtEvent, insertAfter);
-                    break;
-                case ForeshadowingItemViewModel srcFsh when target is ForeshadowingItemViewModel tgtFsh:
-                    vm.ReorderBibleForeshadowing(srcFsh, tgtFsh, insertAfter);
-                    break;
+                if (ReferenceEquals(payload.ItemViewModel, targetItem))
+                {
+                    return;
+                }
+
+                switch (payload.ItemViewModel)
+                {
+                    case CharacterItemViewModel srcChar when targetItem is CharacterItemViewModel tgtChar:
+                        vm.ReorderBibleCharacter(srcChar, tgtChar, insertAfter);
+                        break;
+                    case RelationshipItemViewModel srcRel when targetItem is RelationshipItemViewModel tgtRel:
+                        vm.ReorderBibleRelationship(srcRel, tgtRel, insertAfter);
+                        break;
+                    case LoreItemViewModel srcLore when targetItem is LoreItemViewModel tgtLore:
+                        vm.ReorderBibleLoreEntry(srcLore, tgtLore, insertAfter);
+                        break;
+                    case TimelineEventItemViewModel srcEvent when targetItem is TimelineEventItemViewModel tgtEvent:
+                        vm.ReorderBibleTimelineEvent(srcEvent, tgtEvent, insertAfter);
+                        break;
+                    case ForeshadowingItemViewModel srcFsh when targetItem is ForeshadowingItemViewModel tgtFsh:
+                        vm.ReorderBibleForeshadowing(srcFsh, tgtFsh, insertAfter);
+                        break;
+                }
+            }
+            else if (vm.CanAcceptCrossNovelBibleDrop(payload, targetKind))
+            {
+                var targetIndex = ResolveItemIndex(vm, targetItem);
+                int? insertIndex = targetIndex >= 0 ? targetIndex + (insertAfter ? 1 : 0) : null;
+                vm.CopyStoryBibleCardFromPayload(payload, targetKind, insertIndex);
             }
 
             e.Handled = true;
@@ -332,37 +417,139 @@ public partial class StoryBibleView : UserControl
         finally
         {
             ClearActiveDropIndicator();
+            ClearCopyTargetHighlight();
         }
     }
 
-    private static bool TryGetValidDragPair(
-        object sender,
-        DragEventArgs e,
-        out ReorderableBibleItemViewModel source,
-        out ReorderableBibleItemViewModel target,
-        out FrameworkElement container)
+    private void BibleListContainer_DragOver(object sender, DragEventArgs e)
     {
-        source = null!;
-        target = null!;
-        container = null!;
+        if (sender is not Border border ||
+            !TryParseContainerKind(border, out var targetKind) ||
+            DataContext is not MainViewModel vm ||
+            !TryExtractDragPayload(e, out var payload))
+        {
+            ClearCopyTargetHighlight();
+            e.Effects = DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
 
-        if (sender is not FrameworkElement fe ||
-            fe.DataContext is not ReorderableBibleItemViewModel targetItem ||
-            !e.Data.GetDataPresent(BibleItemDragFormat) ||
-            e.Data.GetData(BibleItemDragFormat) is not ReorderableBibleItemViewModel sourceItem)
+        if (vm.CanAcceptCrossNovelBibleDrop(payload, targetKind))
+        {
+            ClearActiveDropIndicator();
+            SetCopyTargetHighlight(border);
+            e.Effects = DragDropEffects.Copy;
+        }
+        else
+        {
+            ClearCopyTargetHighlight();
+            e.Effects = DragDropEffects.None;
+        }
+
+        e.Handled = true;
+    }
+
+    private void BibleListContainer_DragLeave(object sender, DragEventArgs e)
+    {
+        if (sender is Border border && ReferenceEquals(_activeCopyHighlightBorder, border))
+        {
+            var pos = e.GetPosition(border);
+            if (pos.X < 0 || pos.Y < 0 || pos.X > border.ActualWidth || pos.Y > border.ActualHeight)
+            {
+                ClearCopyTargetHighlight();
+            }
+        }
+    }
+
+    private void BibleListContainer_Drop(object sender, DragEventArgs e)
+    {
+        try
+        {
+            if (sender is not Border border ||
+                !TryParseContainerKind(border, out var targetKind) ||
+                DataContext is not MainViewModel vm ||
+                !TryExtractDragPayload(e, out var payload))
+            {
+                return;
+            }
+
+            if (vm.CanAcceptCrossNovelBibleDrop(payload, targetKind))
+            {
+                vm.CopyStoryBibleCardFromPayload(payload, targetKind, insertIndex: null);
+                e.Handled = true;
+            }
+        }
+        finally
+        {
+            ClearActiveDropIndicator();
+            ClearCopyTargetHighlight();
+        }
+    }
+
+    private static bool TryExtractDragPayload(DragEventArgs e, out StoryBibleDragPayload payload)
+    {
+        payload = null!;
+        if (!e.Data.GetDataPresent(BibleItemDragFormat) ||
+            e.Data.GetData(BibleItemDragFormat) is not StoryBibleDragPayload extracted)
         {
             return false;
         }
 
-        if (ReferenceEquals(sourceItem, targetItem) || sourceItem.GetType() != targetItem.GetType())
-        {
-            return false;
-        }
-
-        source = sourceItem;
-        target = targetItem;
-        container = fe;
+        payload = extracted;
         return true;
+    }
+
+    private static bool TryParseContainerKind(Border border, out StoryBibleCardKind kind)
+    {
+        kind = default;
+        return border.Tag is string tag && Enum.TryParse(tag, ignoreCase: false, out kind);
+    }
+
+    private static int ResolveItemIndex(MainViewModel vm, ReorderableBibleItemViewModel item) => item switch
+    {
+        CharacterItemViewModel c => vm.BibleCharacters.IndexOf(c),
+        RelationshipItemViewModel r => vm.BibleRelationships.IndexOf(r),
+        LoreItemViewModel l => vm.BibleLoreEntries.IndexOf(l),
+        TimelineEventItemViewModel ev => vm.BibleTimelineEvents.IndexOf(ev),
+        ForeshadowingItemViewModel f => vm.BibleForeshadowings.IndexOf(f),
+        _ => -1
+    };
+
+    private static Border? FindAncestorCopyContainerBorder(DependencyObject? origin)
+    {
+        var current = VisualTreeHelper.GetParent(origin!);
+        while (current is not null)
+        {
+            if (current is Border b && TryParseContainerKind(b, out _))
+            {
+                return b;
+            }
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return null;
+    }
+
+    private void SetCopyTargetHighlight(Border border)
+    {
+        if (ReferenceEquals(_activeCopyHighlightBorder, border))
+        {
+            return;
+        }
+
+        ClearCopyTargetHighlight();
+        _activeCopyHighlightBorder = border;
+        border.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+        border.BorderThickness = new Thickness(2);
+    }
+
+    private void ClearCopyTargetHighlight()
+    {
+        if (_activeCopyHighlightBorder is not null)
+        {
+            _activeCopyHighlightBorder.ClearValue(Border.BorderBrushProperty);
+            _activeCopyHighlightBorder.ClearValue(Border.BorderThicknessProperty);
+            _activeCopyHighlightBorder = null;
+        }
     }
 
     private void ClearActiveDropIndicator()

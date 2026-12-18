@@ -111,7 +111,8 @@
                                     Padding="8,3"
                                     FontSize="11"
                                     Command="{Binding OpenNovelVisibilityManagerCommand}"
-                                    ToolTip="{Binding VisibilityButtonTooltip}">
+                                    ToolTip="{Binding VisibilityButtonTooltip}"
+                                    Visibility="{Binding IsMainWindow, Converter={StaticResource BoolToVis}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="👁 " />
                                     <TextBlock Text="{infra:Loc Main.Explorer.VisibilityButton}" />

@@ -93,6 +93,9 @@ public sealed partial class PortablePathService
     public string GetNovelExportsDirectory(string novelFolderName) =>
         Path.Combine(GetNovelDirectory(novelFolderName), "exports");
 
+    public string GetNovelReferenceAssetsDirectory(string novelFolderName) =>
+        Path.Combine(GetNovelDirectory(novelFolderName), "assets");
+
     public string GetExportsDirectory(string? novelFolderName) =>
         string.IsNullOrWhiteSpace(novelFolderName)
             ? StandaloneExportsDirectory
