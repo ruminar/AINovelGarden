@@ -679,7 +679,7 @@
   "Settings.Section2.ProviderOfflineOption": "オフライン確認モード（ローカルプレースホルダー画像を生成）",
   "Settings.Section3.VaultHeader": "3. 外部AIサービス認証情報（従量課金APIを明示選択した場合のみ使用 / DPAPI暗号化）",
   "Settings.Section3.VaultHint": "Antigravity CLI（サブスクリプション枠）のみを使用する場合、APIキーの登録は不要です。従量課金APIを明示選択する場合のみ登録してください（data/config/secrets.dat に暗号化保管されます）。",
-  "Settings.Section4.DataHeader": "4. ポータブルデータ保存先 & 専用CLI作業ディレクトリ",
+  "Settings.Section4.DataHeader": "4. ポータブルデータ保存先 \u0026 専用CLI作業ディレクトリ",
   "Settings.Section4.DataHint": "小説本文（body.txt）・設定資料（story-bible.md）・挿絵画像・出力ファイル・設定はすべてアプリ配置フォルダ配下の data/ に一般ファイル形式で保存されます。",
   "Settings.Section5.UpdateHeader": "5. アプリの自動アップデート（署名検証・起動確認・自動復旧）",
   "Settings.Section5.UpdateHint": "GitHub Releases から最新版の署名済みマニフェスト（RSA-PSS/SHA-256）とZIPを検証したうえで更新します。新バージョンの起動確認に失敗した場合は自動的に旧バージョンへ復旧し、data/ 配下のデータは保持されます。",
@@ -731,7 +731,7 @@
   "Service.OllamaInvalidUrl": "Ollama の接続先 URL が不正です: \"{0}\"（例: http://localhost:11434）",
   "Service.OllamaModelNotSelected": "Ollama のモデルが選択されていません。設定画面で接続確認を行い、使用するモデルを選択してください。",
   "Service.OllamaConnOkWithModels": "接続成功: {0}（Ollama v{1} / 利用可能モデル: {2}件）",
-  "Service.OllamaConnOkNoModels": "接続成功: {0}（Ollama v{1}）— モデルが未登録です。ollama pull <モデル名> でモデルを取得してください。",
+  "Service.OllamaConnOkNoModels": "接続成功: {0}（Ollama v{1}）— モデルが未登録です。ollama pull \u003cモデル名\u003e でモデルを取得してください。",
   "Service.OllamaConnectionFailed": "Ollama サーバー（{0}）へ接続できませんでした。Ollama が起動しているか、URL や LAN 設定（OLLAMA_HOST）を確認してください。詳細: {1}",
   "Service.OllamaModelNotFound": "指定された Ollama モデル \"{0}\" が見つかりません。設定画面でモデル一覧を再取得するか、ollama pull {0} でダウンロードしてください。",
   "Service.OllamaOutOfMemory": "Ollama でメモリ（VRAM / RAM）不足が発生しました。設定画面でコンテキストサイズ（num_ctx）を下げるか、より軽量なモデルをお試しください。詳細: {0}",
@@ -836,5 +836,14 @@
   "Enum.RedundancyCategory.GarbledText": "文字化け・不正文字",
   "Enum.RedundancyCategory.Typo": "誤字・脱字",
   "Enum.RedundancyCategory.Grammar": "文法上の誤り",
-  "Enum.RedundancyCategory.UnnaturalExpression": "不自然・意味不明な表現"
+  "Enum.RedundancyCategory.UnnaturalExpression": "不自然・意味不明な表現",
+  "Explorer.Context.DuplicateNovel": "作品を複製",
+  "Explorer.DuplicateNovel.TitleFormat": "{0}（コピー）",
+  "Explorer.DuplicateNovel.TitleNumberedFormat": "{0}（コピー {1}）",
+  "Dialog.DuplicateNovelBlockedBusy.Body": "AI処理を実行中のため作品を複製できません。処理が完了するかキャンセルしてから再度お試しください。",
+  "Dialog.DuplicateNovelFailed.Title": "作品の複製に失敗しました",
+  "Dialog.DuplicateNovelFailed.Body": "作品の複製または保存中にエラーが発生しました。今回の処理で新規作成されたデータはロールバックされています。\n\n詳細: {0}",
+  "Status.NovelDuplicating": "作品「{0}」を複製しています...",
+  "Status.NovelDuplicated": "作品「{0}」を複製しました。",
+  "Status.NovelDuplicateFailed": "作品の複製に失敗しました: {0}"
 }

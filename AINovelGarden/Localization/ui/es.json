@@ -731,7 +731,7 @@
   "Service.OllamaInvalidUrl": "URL del servidor Ollama no válida: \"{0}\" (ej.: http://localhost:11434)",
   "Service.OllamaModelNotSelected": "No hay ningún modelo de Ollama seleccionado. Abre Ajustes, prueba la conexión y elige un modelo.",
   "Service.OllamaConnOkWithModels": "Conectado: {0} (Ollama v{1} / {2} modelo(s) disponibles)",
-  "Service.OllamaConnOkNoModels": "Conectado: {0} (Ollama v{1}) — No hay modelos instalados. Ejecuta primero \"ollama pull <modelo>\".",
+  "Service.OllamaConnOkNoModels": "Conectado: {0} (Ollama v{1}) — No hay modelos instalados. Ejecuta primero \"ollama pull \u003cmodelo\u003e\".",
   "Service.OllamaConnectionFailed": "No se pudo conectar al servidor Ollama ({0}). Comprueba que Ollama esté iniciado y revisa la URL o OLLAMA_HOST en LAN. Detalles: {1}",
   "Service.OllamaModelNotFound": "No se encontró el modelo de Ollama \"{0}\". Actualiza la lista en Ajustes o ejecuta \"ollama pull {0}\".",
   "Service.OllamaOutOfMemory": "Memoria insuficiente en Ollama (VRAM / RAM). Reduce el tamaño de contexto (num_ctx) en Ajustes o usa un modelo más ligero. Detalles: {0}",
@@ -836,5 +836,14 @@
   "Enum.RedundancyCategory.GarbledText": "Texto corrupto / ilegible",
   "Enum.RedundancyCategory.Typo": "Errata / carácter faltante",
   "Enum.RedundancyCategory.Grammar": "Error gramatical",
-  "Enum.RedundancyCategory.UnnaturalExpression": "Expresión poco natural / confusa"
+  "Enum.RedundancyCategory.UnnaturalExpression": "Expresión poco natural / confusa",
+  "Explorer.Context.DuplicateNovel": "Duplicar obra",
+  "Explorer.DuplicateNovel.TitleFormat": "{0} (Copia)",
+  "Explorer.DuplicateNovel.TitleNumberedFormat": "{0} (Copia {1})",
+  "Dialog.DuplicateNovelBlockedBusy.Body": "No se puede duplicar una obra mientras hay una tarea de IA en curso. Espere a que finalice o cancélela primero.",
+  "Dialog.DuplicateNovelFailed.Title": "Error al duplicar la obra",
+  "Dialog.DuplicateNovelFailed.Body": "Se produjo un error al duplicar o guardar la obra. Todos los datos recién creados se han revertido.\n\nDetalles: {0}",
+  "Status.NovelDuplicating": "Duplicando la obra «{0}»...",
+  "Status.NovelDuplicated": "Obra duplicada como «{0}».",
+  "Status.NovelDuplicateFailed": "Error al duplicar la obra: {0}"
 }

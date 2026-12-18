@@ -731,7 +731,7 @@
   "Service.OllamaInvalidUrl": "Некорректный URL сервера Ollama: «{0}» (напр.: http://localhost:11434)",
   "Service.OllamaModelNotSelected": "Модель Ollama не выбрана. Откройте Настройки, проверьте подключение и выберите модель.",
   "Service.OllamaConnOkWithModels": "Подключено: {0} (Ollama v{1} / доступно моделей: {2})",
-  "Service.OllamaConnOkNoModels": "Подключено: {0} (Ollama v{1}) — модели ещё не установлены. Сначала выполните «ollama pull <модель>».",
+  "Service.OllamaConnOkNoModels": "Подключено: {0} (Ollama v{1}) — модели ещё не установлены. Сначала выполните «ollama pull \u003cмодель\u003e».",
   "Service.OllamaConnectionFailed": "Не удалось подключиться к серверу Ollama ({0}). Убедитесь, что Ollama запущена, и проверьте URL или настройку OLLAMA_HOST в LAN. Подробности: {1}",
   "Service.OllamaModelNotFound": "Модель Ollama «{0}» не найдена. Обновите список моделей в Настройках или выполните «ollama pull {0}».",
   "Service.OllamaOutOfMemory": "Недостаточно памяти в Ollama (VRAM / RAM). Попробуйте уменьшить размер контекста (num_ctx) в Настройках или выбрать более лёгкую модель. Подробности: {0}",
@@ -836,5 +836,14 @@
   "Enum.RedundancyCategory.GarbledText": "Искажённый / битый текст",
   "Enum.RedundancyCategory.Typo": "Опечатка / пропуск буквы",
   "Enum.RedundancyCategory.Grammar": "Грамматическая ошибка",
-  "Enum.RedundancyCategory.UnnaturalExpression": "Неестественное / неясное выражение"
+  "Enum.RedundancyCategory.UnnaturalExpression": "Неестественное / неясное выражение",
+  "Explorer.Context.DuplicateNovel": "Дублировать произведение",
+  "Explorer.DuplicateNovel.TitleFormat": "{0} (Копия)",
+  "Explorer.DuplicateNovel.TitleNumberedFormat": "{0} (Копия {1})",
+  "Dialog.DuplicateNovelBlockedBusy.Body": "Невозможно дублировать произведение во время выполнения задачи ИИ. Дождитесь завершения или отмените задачу.",
+  "Dialog.DuplicateNovelFailed.Title": "Не удалось дублировать произведение",
+  "Dialog.DuplicateNovelFailed.Body": "Произошла ошибка при дублировании или сохранении произведения. Все вновь созданные данные были отменены.\n\nПодробности: {0}",
+  "Status.NovelDuplicating": "Дублирование произведения «{0}»...",
+  "Status.NovelDuplicated": "Произведение дублировано как «{0}».",
+  "Status.NovelDuplicateFailed": "Не удалось дублировать произведение: {0}"
 }

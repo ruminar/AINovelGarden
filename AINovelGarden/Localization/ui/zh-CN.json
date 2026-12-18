@@ -731,7 +731,7 @@
   "Service.OllamaInvalidUrl": "Ollama 服务器 URL 无效：\"{0}\"（例如：http://localhost:11434）",
   "Service.OllamaModelNotSelected": "尚未选择 Ollama 模型。请在设置页面测试连接并选择模型。",
   "Service.OllamaConnOkWithModels": "连接成功：{0}（Ollama v{1} / 可用模型：{2} 个）",
-  "Service.OllamaConnOkNoModels": "连接成功：{0}（Ollama v{1}）— 尚未安装模型，请先运行 ollama pull <模型名>。",
+  "Service.OllamaConnOkNoModels": "连接成功：{0}（Ollama v{1}）— 尚未安装模型，请先运行 ollama pull \u003c模型名\u003e。",
   "Service.OllamaConnectionFailed": "无法连接到 Ollama 服务器（{0}）。请确认 Ollama 已启动并检查 URL 或局域网 OLLAMA_HOST 设置。详情：{1}",
   "Service.OllamaModelNotFound": "未找到指定的 Ollama 模型 \"{0}\"。请在设置中刷新模型列表或运行 ollama pull {0}。",
   "Service.OllamaOutOfMemory": "Ollama 发生显存或内存不足（VRAM / RAM）。请尝试在设置中调低上下文长度 (num_ctx) 或改用更轻量模型。详情：{0}",
@@ -836,5 +836,14 @@
   "Enum.RedundancyCategory.GarbledText": "乱码/非法字符",
   "Enum.RedundancyCategory.Typo": "错别字/漏字",
   "Enum.RedundancyCategory.Grammar": "语法错误",
-  "Enum.RedundancyCategory.UnnaturalExpression": "语义不通/表达不自然"
+  "Enum.RedundancyCategory.UnnaturalExpression": "语义不通/表达不自然",
+  "Explorer.Context.DuplicateNovel": "复制作品",
+  "Explorer.DuplicateNovel.TitleFormat": "{0}（副本）",
+  "Explorer.DuplicateNovel.TitleNumberedFormat": "{0}（副本 {1}）",
+  "Dialog.DuplicateNovelBlockedBusy.Body": "正在执行 AI 任务，无法复制作品。请等待任务完成或取消后再试。",
+  "Dialog.DuplicateNovelFailed.Title": "复制作品失败",
+  "Dialog.DuplicateNovelFailed.Body": "复制或保存作品时发生错误。本次操作新创建的数据已回滚。\n\n详情：{0}",
+  "Status.NovelDuplicating": "正在复制作品“{0}”...",
+  "Status.NovelDuplicated": "已复制作品为“{0}”。",
+  "Status.NovelDuplicateFailed": "复制作品失败：{0}"
 }

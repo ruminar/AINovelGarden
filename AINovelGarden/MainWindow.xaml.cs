@@ -401,6 +401,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
                 if (_viewModel.IsMainWindow)
                 {
                     AddContextMenuItem($"🪟 {loc.Get("Explorer.Context.OpenInNewWindow")}", _viewModel.OpenNovelInNewWindowCommand, node);
+                    AddContextMenuItem($"📋 {loc.Get("Explorer.Context.DuplicateNovel")}", _viewModel.DuplicateNovelNodeCommand, node);
                 }
                 AddContextMenuItem($"📚 {loc.Get("Explorer.Context.OpenBible")}", _viewModel.OpenNovelBibleNodeCommand, node);
                 AddContextMenuItem($"📁 {loc.Get("Explorer.Context.OpenInExplorer")}", _viewModel.OpenTreeNodeFolderCommand, node);
