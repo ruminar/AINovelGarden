@@ -830,6 +830,6 @@
   "Status.BibleCopyFailed": "Error al copiar la ficha: {0}",
   "Status.BibleCardCopied": "Se copió la ficha «{0}».",
   "Status.BibleCardCopiedWithImages": "Se copió la ficha «{0}» ({1} imagen(es) de referencia copiada(s)).",
-  "Status.BibleCardCopiedWithSkippedImages": "Se copió la ficha «{0}» ({1} imagen(es) con el mismo nombre omitida(s)).",
-  "Status.BibleCardCopiedWithImagesAndSkipped": "Se copió la ficha «{0}» ({1} imagen(es) copiada(s), {2} omitida(s) por mismo nombre)."
+  "Status.BibleCardCopiedWithSkippedImages": "Se copió la ficha «{0}» (se reutilizó {1} imagen(es) existente(s) con el mismo nombre).",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "Se copió la ficha «{0}» ({1} imagen(es) copiada(s), {2} existente(s) reutilizada(s))."
 }

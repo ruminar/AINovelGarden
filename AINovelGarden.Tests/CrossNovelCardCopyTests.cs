@@ -211,7 +211,7 @@ public sealed class CrossNovelCardCopyTests : IDisposable
 
         // Create 4 image files representing all 4 rows of the specification table:
         // Row 1: Source ON,  Target no same-name -> COPY & target check ON
-        // Row 2: Source ON,  Target has same-name -> DO NOT COPY, DO NOT OVERWRITE, target check OFF
+        // Row 2: Source ON,  Target has same-name -> DO NOT COPY, DO NOT OVERWRITE, target existing image check ON!
         // Row 3: Source OFF, Target no same-name -> DO NOT COPY, not in target
         // Row 4: Source OFF, Target has same-name -> DO NOT COPY, DO NOT OVERWRITE, target check OFF
         var srcRefDir = paths.GetNovelReferenceAssetsDirectory(sourceNovel.FolderName);
@@ -285,16 +285,21 @@ public sealed class CrossNovelCardCopyTests : IDisposable
         Assert.Equal("SRC_IMAGE_1", File.ReadAllText(copiedImg1Path, Encoding.UTF8));
 
         var copiedChar = Assert.Single(dstVm.BibleCharacters);
-        var linkedId = Assert.Single(copiedChar.Model.ReferenceAssetIds);
-        Assert.NotEqual(asset1.Id, linkedId); // independent asset, NEVER referencing source asset directly!
         var copiedAsset = Assert.Single(result.CopiedAssets);
-        Assert.Equal(linkedId, copiedAsset.Id);
+        Assert.NotEqual(asset1.Id, copiedAsset.Id); // independent asset, NEVER referencing source asset directly!
         Assert.Equal(targetNovel.Id, copiedAsset.NovelId);
         Assert.Equal(copiedChar.Id, copiedAsset.CharacterId);
 
-        // Verify checkbox UI options in target window immediately reflect: copied asset ON, existing duplicate assets OFF!
+        // Row 1 (newly copied asset) AND Row 2 (target novel's pre-existing same-name asset) are BOTH checked ON!
+        Assert.Equal([copiedAsset.Id, existingDstAsset2.Id], copiedChar.Model.ReferenceAssetIds);
+        Assert.DoesNotContain(asset1.Id, copiedChar.Model.ReferenceAssetIds);
+        Assert.DoesNotContain(asset2.Id, copiedChar.Model.ReferenceAssetIds);
+        Assert.DoesNotContain(existingDstAsset4.Id, copiedChar.Model.ReferenceAssetIds);
+
+        // Verify checkbox UI options in target window immediately reflect:
+        // Row 1 copied asset ON, Row 2 existing target asset ON, Row 4 unchecked duplicate asset OFF!
         Assert.Contains(dstVm.SelectedCharacterReferenceOptions, o => o.Asset.Id == copiedAsset.Id && o.IsSelected);
-        Assert.Contains(dstVm.SelectedCharacterReferenceOptions, o => o.Asset.Id == existingDstAsset2.Id && !o.IsSelected);
+        Assert.Contains(dstVm.SelectedCharacterReferenceOptions, o => o.Asset.Id == existingDstAsset2.Id && o.IsSelected);
         Assert.Contains(dstVm.SelectedCharacterReferenceOptions, o => o.Asset.Id == existingDstAsset4.Id && !o.IsSelected);
 
         // Row 2 & 4: Pre-existing target files were NOT overwritten!
@@ -307,8 +312,9 @@ public sealed class CrossNovelCardCopyTests : IDisposable
         // Source card & source files are completely untouched
         Assert.Equal([asset1.Id, asset2.Id], mainVm.BibleCharacters[0].Model.ReferenceAssetIds);
         Assert.Equal("SRC_IMAGE_1", File.ReadAllText(srcImg1, Encoding.UTF8));
+        Assert.Equal("SRC_IMAGE_2_NEW_VERSION", File.ReadAllText(srcImg2, Encoding.UTF8));
 
-        // Close detached window -> target novel returns to main window preserving copied card & image!
+        // Close detached window -> target novel returns to main window preserving copied card & image links!
         Assert.True(detachedHost.RequestCloseWithSave());
         Assert.Equal(0, coordinator.DetachedWindowCount);
 
@@ -316,7 +322,7 @@ public sealed class CrossNovelCardCopyTests : IDisposable
         mainVm.ActiveTab = "Bible";
         var returnedChar = Assert.Single(mainVm.BibleCharacters);
         Assert.Equal(copiedChar.Id, returnedChar.Id);
-        Assert.Equal([copiedAsset.Id], returnedChar.Model.ReferenceAssetIds);
+        Assert.Equal([copiedAsset.Id, existingDstAsset2.Id], returnedChar.Model.ReferenceAssetIds);
 
         // Simulate full application restart -> both novels retain independent data & images cleanly!
         var restartedVm = new MainViewModel(paths);
@@ -324,7 +330,7 @@ public sealed class CrossNovelCardCopyTests : IDisposable
         restartedVm.SelectedNovel = restartedVm.Novels.First(n => n.Id == targetNovel.Id);
         var restartedTargetChar = Assert.Single(restartedVm.BibleCharacters);
         Assert.Equal("アリス", restartedTargetChar.Name);
-        Assert.Equal([copiedAsset.Id], restartedTargetChar.Model.ReferenceAssetIds);
+        Assert.Equal([copiedAsset.Id, existingDstAsset2.Id], restartedTargetChar.Model.ReferenceAssetIds);
         Assert.Contains(restartedVm.ReferenceAssets, a => a.Id == copiedAsset.Id && a.NovelId == targetNovel.Id);
 
         restartedVm.SelectedNovel = restartedVm.Novels.First(n => n.Id == sourceNovel.Id);

@@ -830,6 +830,6 @@
   "Status.BibleCopyFailed": "Ошибка копирования карточки: {0}",
   "Status.BibleCardCopied": "Карточка «{0}» скопирована.",
   "Status.BibleCardCopiedWithImages": "Карточка «{0}» скопирована (скопировано изображений: {1}).",
-  "Status.BibleCardCopiedWithSkippedImages": "Карточка «{0}» скопирована (пропущено изображений с тем же именем: {1}).",
-  "Status.BibleCardCopiedWithImagesAndSkipped": "Карточка «{0}» скопирована (скопировано изображений: {1}, пропущено одноимённых: {2})."
+  "Status.BibleCardCopiedWithSkippedImages": "Карточка «{0}» скопирована (использованы существующие одноимённые изображения: {1}).",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "Карточка «{0}» скопирована (скопировано изображений: {1}, использовано существующих: {2})."
 }

@@ -830,6 +830,6 @@
   "Status.BibleCopyFailed": "設定カードのコピーに失敗しました: {0}",
   "Status.BibleCardCopied": "設定カード「{0}」をコピーしました。",
   "Status.BibleCardCopiedWithImages": "設定カード「{0}」をコピーしました（参考画像 {1} 件をコピー）。",
-  "Status.BibleCardCopiedWithSkippedImages": "設定カード「{0}」をコピーしました（同名画像 {1} 件はコピーを省略）。",
-  "Status.BibleCardCopiedWithImagesAndSkipped": "設定カード「{0}」をコピーしました（参考画像 {1} 件をコピー・同名 {2} 件を省略）。"
+  "Status.BibleCardCopiedWithSkippedImages": "設定カード「{0}」をコピーしました（同名画像 {1} 件は既存の参考画像を参照）。",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "設定カード「{0}」をコピーしました（参考画像 {1} 件をコピー・同名 {2} 件は既存を参照）。"
 }

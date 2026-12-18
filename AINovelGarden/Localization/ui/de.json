@@ -830,6 +830,6 @@
   "Status.BibleCopyFailed": "Kopieren der Story-Bible-Karte fehlgeschlagen: {0}",
   "Status.BibleCardCopied": "Story-Bible-Karte „{0}“ kopiert.",
   "Status.BibleCardCopiedWithImages": "Story-Bible-Karte „{0}“ kopiert ({1} Referenzbild(er) kopiert).",
-  "Status.BibleCardCopiedWithSkippedImages": "Story-Bible-Karte „{0}“ kopiert ({1} gleichnamige Bild(er) übersprungen).",
-  "Status.BibleCardCopiedWithImagesAndSkipped": "Story-Bible-Karte „{0}“ kopiert ({1} Bild(er) kopiert, {2} gleichnamige übersprungen)."
+  "Status.BibleCardCopiedWithSkippedImages": "Story-Bible-Karte „{0}“ kopiert ({1} vorhandene gleichnamige Bild(er) wiederverwendet).",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "Story-Bible-Karte „{0}“ kopiert ({1} Bild(er) kopiert, {2} gleichnamige wiederverwendet)."
 }

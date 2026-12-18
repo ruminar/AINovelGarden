@@ -32,7 +32,7 @@ public sealed class StoryBibleCardCopyResult
     public object? ClonedModel { get; init; }
     public int InsertedIndex { get; init; } = -1;
     public List<ReferenceAsset> CopiedAssets { get; init; } = [];
-    public int CopiedImageCount => CopiedAssets.Count;
+    public int CopiedImageCount { get; init; }
     public int SkippedExistingImageCount { get; init; }
     public string? ErrorMessage { get; init; }
 
@@ -171,16 +171,16 @@ public static class StoryBibleCardCopyService
                         var assetById = originalAssetsSnapshot.ToDictionary(a => a.Id, StringComparer.Ordinal);
                         var targetRefDir = paths.GetNovelReferenceAssetsDirectory(targetNovel.FolderName);
 
-                        var existingTargetFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        var existingTargetAssetsByFileName = new Dictionary<string, ReferenceAsset>(StringComparer.OrdinalIgnoreCase);
                         foreach (var existingAsset in originalAssetsSnapshot)
                         {
                             if (string.Equals(existingAsset.NovelId, targetNovel.Id, StringComparison.Ordinal) &&
                                 !string.IsNullOrWhiteSpace(existingAsset.RelativeImagePath))
                             {
                                 var fn = Path.GetFileName(existingAsset.RelativeImagePath);
-                                if (!string.IsNullOrWhiteSpace(fn))
+                                if (!string.IsNullOrWhiteSpace(fn) && !existingTargetAssetsByFileName.ContainsKey(fn))
                                 {
-                                    existingTargetFileNames.Add(fn);
+                                    existingTargetAssetsByFileName[fn] = existingAsset;
                                 }
                             }
                         }
@@ -208,10 +208,38 @@ public static class StoryBibleCardCopyService
 
                             var destFullPath = Path.Combine(targetRefDir, fileName);
 
-                            // Same-name file already exists in target novel -> skip copy & leave unchecked (normal behavior)
-                            if (File.Exists(destFullPath) || existingTargetFileNames.Contains(fileName))
+                            // Same-name file already exists in target novel -> do NOT copy/overwrite; check ON existing target image!
+                            if (existingTargetAssetsByFileName.TryGetValue(fileName, out var existingTargetAsset))
                             {
                                 skippedExistingImageCount++;
+                                if (!clonedChar.ReferenceAssetIds.Contains(existingTargetAsset.Id, StringComparer.Ordinal))
+                                {
+                                    clonedChar.ReferenceAssetIds.Add(existingTargetAsset.Id);
+                                }
+                                continue;
+                            }
+
+                            if (File.Exists(destFullPath))
+                            {
+                                // Pre-existing unindexed file in target novel's directory: do NOT overwrite and never mark for deletion on rollback.
+                                skippedExistingImageCount++;
+                                var linkedExistingAsset = new ReferenceAsset
+                                {
+                                    Id = Guid.NewGuid().ToString("N")[..12],
+                                    Name = srcAsset.Name,
+                                    Category = srcAsset.Category,
+                                    RelativeImagePath = paths.ToPortableRelativePath(paths.DataDirectory, destFullPath),
+                                    Description = srcAsset.Description,
+                                    PromptHint = srcAsset.PromptHint,
+                                    Tags = [.. srcAsset.Tags],
+                                    NovelId = targetNovel.Id,
+                                    CharacterId = clonedChar.Id,
+                                    CreatedAt = DateTimeOffset.Now,
+                                    UpdatedAt = DateTimeOffset.Now
+                                };
+                                newlyCreatedAssets.Add(linkedExistingAsset);
+                                existingTargetAssetsByFileName[fileName] = linkedExistingAsset;
+                                clonedChar.ReferenceAssetIds.Add(linkedExistingAsset.Id);
                                 continue;
                             }
 
@@ -225,7 +253,6 @@ public static class StoryBibleCardCopyService
                             Directory.CreateDirectory(targetRefDir);
                             copyFile(sourceFullPath, destFullPath);
                             newlyCreatedFiles.Add(destFullPath);
-                            existingTargetFileNames.Add(fileName);
 
                             var copiedAsset = new ReferenceAsset
                             {
@@ -243,6 +270,7 @@ public static class StoryBibleCardCopyService
                             };
 
                             newlyCreatedAssets.Add(copiedAsset);
+                            existingTargetAssetsByFileName[fileName] = copiedAsset;
                             clonedChar.ReferenceAssetIds.Add(copiedAsset.Id);
                         }
 
@@ -270,6 +298,7 @@ public static class StoryBibleCardCopyService
                         ClonedModel = clonedModel,
                         InsertedIndex = idx,
                         CopiedAssets = newlyCreatedAssets,
+                        CopiedImageCount = newlyCreatedFiles.Count,
                         SkippedExistingImageCount = skippedExistingImageCount
                     };
                 }

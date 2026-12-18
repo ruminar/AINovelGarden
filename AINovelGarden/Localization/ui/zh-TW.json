@@ -830,6 +830,6 @@
   "Status.BibleCopyFailed": "複製設定卡片失敗: {0}",
   "Status.BibleCardCopied": "已複製設定卡片「{0}」。",
   "Status.BibleCardCopiedWithImages": "已複製設定卡片「{0}」（已複製 {1} 張參考圖片）。",
-  "Status.BibleCardCopiedWithSkippedImages": "已複製設定卡片「{0}」（已略過 {1} 張同名圖片）。",
-  "Status.BibleCardCopiedWithImagesAndSkipped": "已複製設定卡片「{0}」（已複製 {1} 張圖片，略過 {2} 張同名圖片）。"
+  "Status.BibleCardCopiedWithSkippedImages": "已複製設定卡片「{0}」（已直接參照 {1} 張目標作品的同名圖片）。",
+  "Status.BibleCardCopiedWithImagesAndSkipped": "已複製設定卡片「{0}」（已複製 {1} 張圖片，直接參照 {2} 張同名圖片）。"
 }
