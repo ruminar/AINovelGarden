@@ -14,10 +14,17 @@ public interface INovelAiService
     Task<ConsultationResult> ConsultStoryAsync(ConsultationRequest request, AppSettings settings, CancellationToken ct = default);
     Task<EpisodeAnalysisResult> AnalyzeEpisodeAndExtractSettingsAsync(NovelProject novel, NovelEpisode episode, AppSettings settings, CancellationToken ct = default);
     Task<ConsistencyCheckResult> CheckConsistencyAsync(NovelProject novel, IReadOnlyList<NovelEpisode> targetEpisodes, AppSettings settings, CancellationToken ct = default);
+    Task<RedundancyCheckResult> CheckRedundancyAsync(RedundancyCheckRequest request, AppSettings settings, CancellationToken ct = default);
     Task<IllustrationProposalResult> ProposeIllustrationsAsync(NovelProject novel, NovelEpisode episode, IReadOnlyList<ReferenceAsset> availableAssets, AppSettings settings, CancellationToken ct = default);
 }
 
-public sealed partial class NovelAiService : INovelAiService
+public interface IAiGenerationStatusReporter
+{
+    string? LastGenerationWarning { get; }
+    event EventHandler<string>? GenerationStatusUpdated;
+}
+
+public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatusReporter
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -134,6 +141,30 @@ public sealed partial class NovelAiService : INovelAiService
 }
 """;
 
+    private const string RedundancyJsonSchema = """
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string" },
+    "suggestions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "category": { "type": "string", "enum": ["Appearance", "Scenery", "Psychology", "Exposition", "MeaningOrPlot", "ExcessiveModifier", "Other"] },
+          "beforeText": { "type": "string" },
+          "afterText": { "type": "string" },
+          "reason": { "type": "string" },
+          "referenceNote": { "type": "string" }
+        },
+        "required": ["category", "beforeText", "afterText", "reason", "referenceNote"]
+      }
+    }
+  },
+  "required": ["summary", "suggestions"]
+}
+""";
+
     private const string IllustrationProposalJsonSchema = """
 {
   "type": "object",
@@ -164,40 +195,49 @@ public sealed partial class NovelAiService : INovelAiService
     private readonly AntigravityCliRunner _cliRunner;
     private readonly ISecretStore _secretStore;
     private readonly HttpClient _httpClient;
+    private readonly IOllamaClient _ollamaClient;
 
-    public NovelAiService(AntigravityCliRunner cliRunner, ISecretStore secretStore, HttpClient? httpClient = null)
+    public string? LastGenerationWarning { get; private set; }
+    public event EventHandler<string>? GenerationStatusUpdated;
+
+    public NovelAiService(
+        AntigravityCliRunner cliRunner,
+        ISecretStore secretStore,
+        HttpClient? httpClient = null,
+        IOllamaClient? ollamaClient = null)
     {
         _cliRunner = cliRunner;
         _secretStore = secretStore;
         _httpClient = httpClient ?? new HttpClient();
+        _ollamaClient = ollamaClient ?? new OllamaClient();
     }
 
     public async Task<EpisodeDraftResult> DraftEpisodeAsync(EpisodeDraftRequest request, AppSettings settings, CancellationToken ct = default)
     {
         var prompt = BuildDraftPrompt(request);
         var raw = await InvokeTextAiAsync(prompt, DraftJsonSchema, settings, ct);
-        return ParseDraftResult(raw, request.EpisodeTitleHint, request.EpisodeNumber);
+        return ParseDraftResult(raw, request.EpisodeTitleHint, request.EpisodeNumber, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
     public async Task<EpisodeContinueResult> ContinueEpisodeAsync(EpisodeContinueRequest request, AppSettings settings, CancellationToken ct = default)
     {
         var prompt = BuildContinuePrompt(request);
         var raw = await InvokeTextAiAsync(prompt, ContinueJsonSchema, settings, ct);
-        return ParseContinueResult(raw);
+        return ParseContinueResult(raw, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
     public async Task<EpisodeRevisionResult> ReviseEpisodeAsync(EpisodeRevisionRequest request, AppSettings settings, CancellationToken ct = default)
     {
         var prompt = BuildRevisionPrompt(request);
         var raw = await InvokeTextAiAsync(prompt, RevisionJsonSchema, settings, ct);
-        return ParseRevisionResult(raw, !string.IsNullOrWhiteSpace(request.SelectedExcerpt), request.Episode.Title);
+        return ParseRevisionResult(raw, !string.IsNullOrWhiteSpace(request.SelectedExcerpt), request.Episode.Title, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
     public async Task<ConsultationResult> ConsultStoryAsync(ConsultationRequest request, AppSettings settings, CancellationToken ct = default)
     {
         var prompt = BuildConsultationPrompt(request);
         var raw = await InvokeTextAiAsync(prompt, ConsultationJsonSchema, settings, ct);
-        return ParseConsultationResult(raw);
+        return ParseConsultationResult(raw, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
     public async Task<EpisodeAnalysisResult> AnalyzeEpisodeAndExtractSettingsAsync(
@@ -208,7 +248,7 @@ public sealed partial class NovelAiService : INovelAiService
     {
         var prompt = BuildAnalysisPrompt(novel, episode);
         var raw = await InvokeTextAiAsync(prompt, AnalysisJsonSchema, settings, ct);
-        return ParseAnalysisResult(raw, $"{episode.EpisodeLabel}『{episode.DisplayTitle}』");
+        return ParseAnalysisResult(raw, $"{episode.EpisodeLabel}『{episode.DisplayTitle}』", strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
     public async Task<ConsistencyCheckResult> CheckConsistencyAsync(
@@ -219,7 +259,20 @@ public sealed partial class NovelAiService : INovelAiService
     {
         var prompt = BuildConsistencyCheckPrompt(novel, targetEpisodes);
         var raw = await InvokeTextAiAsync(prompt, ConsistencyJsonSchema, settings, ct);
-        return ParseConsistencyResult(raw);
+        return ParseConsistencyResult(raw, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
+    }
+
+    public async Task<RedundancyCheckResult> CheckRedundancyAsync(
+        RedundancyCheckRequest request,
+        AppSettings settings,
+        CancellationToken ct = default)
+    {
+        var prompt = BuildRedundancyCheckPrompt(request);
+        var raw = await InvokeTextAiAsync(prompt, RedundancyJsonSchema, settings, ct);
+        return ParseRedundancyCheckResult(
+            raw,
+            request.CurrentEpisode.BodyText ?? string.Empty,
+            strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
     public async Task<IllustrationProposalResult> ProposeIllustrationsAsync(
@@ -236,6 +289,32 @@ public sealed partial class NovelAiService : INovelAiService
 
     private async Task<string> InvokeTextAiAsync(string prompt, string jsonSchema, AppSettings settings, CancellationToken ct)
     {
+        LastGenerationWarning = null;
+
+        if (settings.TextAiProvider == TextAiProviderKind.Ollama)
+        {
+            // Strictly uses the configured Ollama server; NEVER silently falls back to Antigravity CLI or pay-as-you-go APIs.
+            var progress = new Progress<OllamaGenerationProgress>(p =>
+            {
+                GenerationStatusUpdated?.Invoke(
+                    this,
+                    LocalizationService.Instance.Format("Status.OllamaGeneratingProgress", p.ModelName, p.GeneratedChars));
+            });
+
+            var res = await _ollamaClient.GenerateChatAsync(
+                settings,
+                new OllamaChatRequest
+                {
+                    Prompt = prompt,
+                    JsonSchema = jsonSchema,
+                    Progress = progress
+                },
+                ct);
+
+            LastGenerationWarning = res.ContextWarning;
+            return res.Content;
+        }
+
         if (settings.TextAiProvider == TextAiProviderKind.AntigravityCli)
         {
             // Strictly uses Antigravity CLI subscription quota; NEVER silently falls back to pay-as-you-go API.
@@ -454,6 +533,40 @@ public sealed partial class NovelAiService : INovelAiService
             episodesSb.ToString().TrimEnd());
     }
 
+    public static string BuildRedundancyCheckPrompt(RedundancyCheckRequest request)
+    {
+        var loc = LocalizationService.Instance;
+        var bibleContext = StoryBibleService.BuildPromptContext(request.Novel, includeResolvedForeshadowing: false);
+
+        string recentEpisodesBlock;
+        if (request.RecentPreviousEpisodes.Count > 0)
+        {
+            var sb = new StringBuilder();
+            foreach (var prev in NovelStructureOrder.OrderEpisodes(request.Novel, request.RecentPreviousEpisodes))
+            {
+                if (string.IsNullOrWhiteSpace(prev.BodyText)) continue;
+                sb.AppendLine(loc.FormatPrompt("Redundancy.PreviousEpisodeHeader", prev.EpisodeLabel, prev.DisplayTitle));
+                sb.AppendLine(prev.BodyText);
+                sb.AppendLine();
+            }
+            recentEpisodesBlock = sb.Length > 0
+                ? sb.ToString().TrimEnd()
+                : loc.GetPrompt("Redundancy.NoPreviousEpisodes");
+        }
+        else
+        {
+            recentEpisodesBlock = loc.GetPrompt("Redundancy.NoPreviousEpisodes");
+        }
+
+        return loc.FormatPrompt(
+            "Redundancy.Prompt",
+            bibleContext,
+            recentEpisodesBlock,
+            request.CurrentEpisode.EpisodeLabel,
+            request.CurrentEpisode.DisplayTitle,
+            request.CurrentEpisode.BodyText ?? string.Empty);
+    }
+
     public static string BuildIllustrationProposalPrompt(
         NovelProject novel,
         NovelEpisode episode,
@@ -490,7 +603,7 @@ public sealed partial class NovelAiService : INovelAiService
             episode.BodyText);
     }
 
-    public static EpisodeDraftResult ParseDraftResult(string raw, string fallbackTitle, int episodeNumber)
+    public static EpisodeDraftResult ParseDraftResult(string raw, string fallbackTitle, int episodeNumber, bool strictJson = false)
     {
         var json = ExtractJsonBlock(raw);
         if (!string.IsNullOrWhiteSpace(json))
@@ -509,8 +622,16 @@ public sealed partial class NovelAiService : INovelAiService
             }
             catch
             {
-                // Fallback below
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
             }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
         }
 
         return new EpisodeDraftResult
@@ -521,7 +642,7 @@ public sealed partial class NovelAiService : INovelAiService
         };
     }
 
-    public static EpisodeContinueResult ParseContinueResult(string raw)
+    public static EpisodeContinueResult ParseContinueResult(string raw, bool strictJson = false)
     {
         var json = ExtractJsonBlock(raw);
         if (!string.IsNullOrWhiteSpace(json))
@@ -536,8 +657,16 @@ public sealed partial class NovelAiService : INovelAiService
             }
             catch
             {
-                // Fallback
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
             }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
         }
 
         return new EpisodeContinueResult
@@ -547,7 +676,7 @@ public sealed partial class NovelAiService : INovelAiService
         };
     }
 
-    public static EpisodeRevisionResult ParseRevisionResult(string raw, bool isPartial, string fallbackTitle)
+    public static EpisodeRevisionResult ParseRevisionResult(string raw, bool isPartial, string fallbackTitle, bool strictJson = false)
     {
         var json = ExtractJsonBlock(raw);
         if (!string.IsNullOrWhiteSpace(json))
@@ -565,8 +694,16 @@ public sealed partial class NovelAiService : INovelAiService
             }
             catch
             {
-                // Fallback
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
             }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
         }
 
         return new EpisodeRevisionResult
@@ -578,7 +715,7 @@ public sealed partial class NovelAiService : INovelAiService
         };
     }
 
-    public static ConsultationResult ParseConsultationResult(string raw)
+    public static ConsultationResult ParseConsultationResult(string raw, bool strictJson = false)
     {
         var json = ExtractJsonBlock(raw);
         if (!string.IsNullOrWhiteSpace(json))
@@ -593,8 +730,16 @@ public sealed partial class NovelAiService : INovelAiService
             }
             catch
             {
-                // Fallback
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
             }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
         }
 
         return new ConsultationResult
@@ -604,7 +749,7 @@ public sealed partial class NovelAiService : INovelAiService
         };
     }
 
-    public static EpisodeAnalysisResult ParseAnalysisResult(string raw, string sourceEpisodeTitle)
+    public static EpisodeAnalysisResult ParseAnalysisResult(string raw, string sourceEpisodeTitle, bool strictJson = false)
     {
         var json = ExtractJsonBlock(raw);
         if (!string.IsNullOrWhiteSpace(json))
@@ -624,8 +769,16 @@ public sealed partial class NovelAiService : INovelAiService
             }
             catch
             {
-                // Fallback
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
             }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
         }
 
         return new EpisodeAnalysisResult
@@ -636,7 +789,7 @@ public sealed partial class NovelAiService : INovelAiService
         };
     }
 
-    public static ConsistencyCheckResult ParseConsistencyResult(string raw)
+    public static ConsistencyCheckResult ParseConsistencyResult(string raw, bool strictJson = false)
     {
         var json = ExtractJsonBlock(raw);
         if (!string.IsNullOrWhiteSpace(json))
@@ -652,8 +805,16 @@ public sealed partial class NovelAiService : INovelAiService
             }
             catch
             {
-                // Fallback
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
             }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
         }
 
         return new ConsistencyCheckResult
@@ -661,6 +822,135 @@ public sealed partial class NovelAiService : INovelAiService
             Summary = raw.Trim(),
             Issues = []
         };
+    }
+
+    public static RedundancyCheckResult ParseRedundancyCheckResult(
+        string raw,
+        string checkedBodySnapshot,
+        bool strictJson = false)
+    {
+        var json = ExtractJsonBlock(raw);
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                {
+                    var root = doc.RootElement;
+                    var summary = TryGetStringProperty(root, "summary") ?? string.Empty;
+                    var suggestions = new List<RedundancySuggestion>();
+                    var hasSuggestionsProp = TryGetPropertyIgnoreCase(root, "suggestions", out var suggestionsEl);
+
+                    if (hasSuggestionsProp && suggestionsEl.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var item in suggestionsEl.EnumerateArray())
+                        {
+                            if (item.ValueKind != JsonValueKind.Object) continue;
+                            var beforeText = TryGetStringProperty(item, "beforeText") ?? string.Empty;
+                            var afterText = TryGetStringProperty(item, "afterText") ?? string.Empty;
+                            var reason = (TryGetStringProperty(item, "reason") ?? string.Empty).Trim();
+                            var referenceNote = (TryGetStringProperty(item, "referenceNote") ?? string.Empty).Trim();
+                            var catRaw = TryGetStringProperty(item, "category");
+
+                            if (string.IsNullOrWhiteSpace(beforeText)) continue;
+                            if (string.Equals(beforeText, afterText, StringComparison.Ordinal)) continue;
+
+                            // Enforce that every suggestion strictly targets an existing span in the current episode body
+                            if (!string.IsNullOrEmpty(checkedBodySnapshot) &&
+                                !RedundancyCheckApplier.TryLocateSpan(checkedBodySnapshot, beforeText, out _, out _))
+                            {
+                                continue;
+                            }
+
+                            suggestions.Add(new RedundancySuggestion
+                            {
+                                Category = ParseRedundancyCategory(catRaw),
+                                BeforeText = beforeText,
+                                AfterText = afterText,
+                                Reason = reason,
+                                ReferenceNote = referenceNote
+                            });
+                        }
+
+                        return new RedundancyCheckResult
+                        {
+                            Summary = summary.Trim(),
+                            Suggestions = suggestions,
+                            CheckedBodySnapshot = checkedBodySnapshot
+                        };
+                    }
+                }
+            }
+            catch
+            {
+                if (strictJson || LooksLikeStructuredPayload(raw))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
+            }
+        }
+
+        if (strictJson || LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        return new RedundancyCheckResult
+        {
+            Summary = raw.Trim(),
+            Suggestions = [],
+            CheckedBodySnapshot = checkedBodySnapshot
+        };
+    }
+
+    public static RedundancyCategory ParseRedundancyCategory(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return RedundancyCategory.Other;
+        var trimmed = raw.Trim();
+        if (Enum.TryParse<RedundancyCategory>(trimmed, ignoreCase: true, out var exact))
+        {
+            return exact;
+        }
+
+        var lower = trimmed.ToLowerInvariant();
+        if (lower.Contains("appearance") || lower.Contains("容姿") || lower.Contains("外見")) return RedundancyCategory.Appearance;
+        if (lower.Contains("scenery") || lower.Contains("情景") || lower.Contains("風景") || lower.Contains("描写")) return RedundancyCategory.Scenery;
+        if (lower.Contains("psych") || lower.Contains("心理") || lower.Contains("内面") || lower.Contains("感情")) return RedundancyCategory.Psychology;
+        if (lower.Contains("expos") || lower.Contains("設定") || lower.Contains("説明")) return RedundancyCategory.Exposition;
+        if (lower.Contains("meaning") || lower.Contains("plot") || lower.Contains("意味") || lower.Contains("展開")) return RedundancyCategory.MeaningOrPlot;
+        if (lower.Contains("modifier") || lower.Contains("excessive") || lower.Contains("修飾") || lower.Contains("冗長")) return RedundancyCategory.ExcessiveModifier;
+        return RedundancyCategory.Other;
+    }
+
+    private static bool TryGetPropertyIgnoreCase(JsonElement obj, string name, out JsonElement value)
+    {
+        if (obj.TryGetProperty(name, out value)) return true;
+        foreach (var prop in obj.EnumerateObject())
+        {
+            if (string.Equals(prop.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                value = prop.Value;
+                return true;
+            }
+        }
+        value = default;
+        return false;
+    }
+
+    private static string? TryGetStringProperty(JsonElement obj, string name)
+    {
+        return TryGetPropertyIgnoreCase(obj, name, out var el) && el.ValueKind == JsonValueKind.String
+            ? el.GetString()
+            : null;
+    }
+
+    private static bool LooksLikeStructuredPayload(string raw)
+    {
+        var trimmed = (raw ?? string.Empty).TrimStart();
+        return trimmed.StartsWith('{') ||
+               trimmed.StartsWith('[') ||
+               trimmed.StartsWith("```", StringComparison.Ordinal);
     }
 
     public static IllustrationProposalResult ParseIllustrationProposalResult(string raw)

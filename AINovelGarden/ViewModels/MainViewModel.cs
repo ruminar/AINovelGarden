@@ -16,6 +16,7 @@ public sealed partial class MainViewModel : ObservableObject
     public NovelExportService ExportService { get; }
     public ISecretStore SecretStore { get; }
     public AntigravityCliRunner CliRunner { get; }
+    public IOllamaClient OllamaClient { get; }
     public INovelAiService AiService { get; }
     public INanoBananaImageService ImageService { get; }
 
@@ -39,6 +40,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<TimelineEventItemViewModel> BibleTimelineEvents { get; } = [];
     public ObservableCollection<CandidateItemViewModel> PendingSettingCandidates { get; } = [];
     public ObservableCollection<ConsistencyIssue> ConsistencyIssues { get; } = [];
+    public ObservableCollection<RedundancySuggestionViewModel> RedundancySuggestions { get; } = [];
     public ObservableCollection<ConsultationMessage> ConsultationMessages { get; } = [];
 
     // Presets
@@ -66,6 +68,7 @@ public sealed partial class MainViewModel : ObservableObject
     public event EventHandler<PreviewNavigationTarget>? PreviewTargetUpdated;
     public event EventHandler<PreviewAppearanceState>? PreviewAppearanceChanged;
     public event EventHandler<string>? InsertTextAtCaretRequested;
+    public event EventHandler<(int Start, int Length)>? SelectEditorRangeRequested;
     public Func<Task>? CheckForUpdatesHandlerAsync { get; set; }
 
     private string _activeTab = "Writing";
@@ -131,6 +134,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(IsAiWriteSideActive));
                 OnPropertyChanged(nameof(IsConsultSideActive));
+                OnPropertyChanged(nameof(IsRedundancySideActive));
                 OnPropertyChanged(nameof(IsQuickBibleSideActive));
                 if (value == "QuickBible")
                 {
@@ -146,6 +150,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool IsAiWriteSideActive => ActiveEditorSideTab == "AiWrite";
     public bool IsConsultSideActive => ActiveEditorSideTab == "Consult";
+    public bool IsRedundancySideActive => ActiveEditorSideTab == "Redundancy";
     public bool IsQuickBibleSideActive => ActiveEditorSideTab == "QuickBible";
 
     private string _activeBibleTab = "World";
@@ -194,6 +199,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(CanChangeUiLanguage));
                 OnPropertyChanged(nameof(CanSendConsultation));
+                OnPropertyChanged(nameof(CanApplyRedundancySuggestions));
             }
         }
     }
@@ -325,6 +331,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (SetProperty(ref _selectedEpisode, value))
             {
                 _isCurrentEpisodeDirty = false;
+                ClearRedundancyCheckState();
                 LoadSelectedEpisodeIntoEditor();
                 RecordLastWorkedEpisode(value?.Model);
                 UpdateEditingCurrentTreeNode();
@@ -443,6 +450,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (SelectedEpisode is null || SelectedEpisode.Model.BodyText == value) return;
             SelectedEpisode.Model.BodyText = value;
             MarkEpisodeDirty();
+            OnEpisodeBodyTextChangedForRedundancyCheck(value);
             OnPropertyChanged();
             OnPropertyChanged(nameof(CurrentWordCountText));
             SelectedEpisode.NotifyChanged();
@@ -615,18 +623,36 @@ public sealed partial class MainViewModel : ObservableObject
     public ICommand CheckConsistencyCurrentCommand { get; }
     public ICommand CheckConsistencyAllCommand { get; }
     public ICommand JumpToConsistencyIssueCommand { get; }
+    public ICommand CheckRedundancyCommand { get; }
+    public ICommand ApproveRedundancySuggestionCommand { get; }
+    public ICommand DismissRedundancySuggestionCommand { get; }
+    public ICommand ApproveAllRedundancySuggestionsCommand { get; }
+    public ICommand DismissAllRedundancySuggestionsCommand { get; }
+    public ICommand FocusRedundancySuggestionCommand { get; }
 
     // Story Bible commands
     public ICommand AddCharacterCommand { get; }
+    public ICommand DuplicateCharacterCommand { get; }
+    public ICommand EnableCharacterCommand { get; }
+    public ICommand DisableCharacterCommand { get; }
     public ICommand DeleteCharacterCommand { get; }
     public ICommand ImportCharacterReferenceAssetCommand { get; }
     public ICommand AddRelationshipCommand { get; }
+    public ICommand DuplicateRelationshipCommand { get; }
+    public ICommand EnableRelationshipCommand { get; }
+    public ICommand DisableRelationshipCommand { get; }
     public ICommand DeleteRelationshipCommand { get; }
     public ICommand AddLoreEntryCommand { get; }
+    public ICommand DuplicateLoreEntryCommand { get; }
+    public ICommand EnableLoreEntryCommand { get; }
+    public ICommand DisableLoreEntryCommand { get; }
     public ICommand DeleteLoreEntryCommand { get; }
     public ICommand AddForeshadowingCommand { get; }
     public ICommand DeleteForeshadowingCommand { get; }
     public ICommand AddTimelineEventCommand { get; }
+    public ICommand DuplicateTimelineEventCommand { get; }
+    public ICommand EnableTimelineEventCommand { get; }
+    public ICommand DisableTimelineEventCommand { get; }
     public ICommand DeleteTimelineEventCommand { get; }
     public ICommand AdoptCandidateCommand { get; }
     public ICommand DismissCandidateCommand { get; }
@@ -659,6 +685,9 @@ public sealed partial class MainViewModel : ObservableObject
     public ICommand SaveSettingsCommand { get; }
     public ICommand ResetAppearanceFontSizesCommand { get; }
     public ICommand DiagnoseCliCommand { get; }
+    public ICommand TestOllamaConnectionCommand { get; }
+    public ICommand RefreshOllamaModelsCommand { get; }
+    public ICommand ResetOllamaParamsToDefaultCommand { get; }
     public ICommand OpenDataFolderCommand { get; }
     public ICommand CheckForUpdatesCommand { get; }
 
@@ -671,7 +700,8 @@ public sealed partial class MainViewModel : ObservableObject
         ISecretStore? secretStore = null,
         bool readOnlyProbe = false,
         AppSettings? preloadedSettings = null,
-        bool deferWorkspaceLoad = false)
+        bool deferWorkspaceLoad = false,
+        IOllamaClient? ollamaClient = null)
     {
         _readOnlyProbe = readOnlyProbe;
         Paths = paths;
@@ -679,10 +709,17 @@ public sealed partial class MainViewModel : ObservableObject
         ExportService = new NovelExportService(paths);
         SecretStore = secretStore ?? new DpapiSecretStore(paths.SecretsFilePath);
         CliRunner = new AntigravityCliRunner(paths);
-        AiService = aiService ?? new NovelAiService(CliRunner, SecretStore);
+        OllamaClient = ollamaClient ?? new OllamaClient();
+        AiService = aiService ?? new NovelAiService(CliRunner, SecretStore, ollamaClient: OllamaClient);
         ImageService = imageService ?? new NanoBananaImageService(paths, CliRunner, SecretStore);
 
+        if (AiService is IAiGenerationStatusReporter reporter)
+        {
+            reporter.GenerationStatusUpdated += OnAiGenerationStatusUpdated;
+        }
+
         Settings = preloadedSettings ?? Repository.LoadSettings(readOnly: readOnlyProbe);
+        SyncOllamaSettingsToFields();
 
         LanguageOptions = BuildInitialLanguageOptions();
         ThemeModeOptions = BuildInitialThemeModeOptions();
@@ -696,6 +733,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         _lastExportSummary = LocalizationService.Instance.Get("Preview.NotExportedYet");
         _cliDiagnosticMessage = LocalizationService.Instance.Get("Settings.CliDiagDefault");
+        _ollamaDiagnosticMessage = LocalizationService.Instance.Get("Settings.OllamaDiagDefault");
         _geminiApiKeyStatusText = LocalizationService.Instance.Get("Settings.KeyNotRegistered");
         _nanoBananaApiKeyStatusText = LocalizationService.Instance.Get("Settings.KeyNotRegistered");
 
@@ -733,19 +771,75 @@ public sealed partial class MainViewModel : ObservableObject
         CheckConsistencyCurrentCommand = new AsyncRelayCommand(() => CheckConsistencyAsync(allEpisodes: false), () => SelectedNovel is not null && SelectedEpisode is not null && !IsSelectedEpisodeStandalone && !IsBusy, HandleAsyncError);
         CheckConsistencyAllCommand = new AsyncRelayCommand(() => CheckConsistencyAsync(allEpisodes: true), () => SelectedNovel is not null && CurrentEpisodes.Count > 0 && !IsBusy, HandleAsyncError);
         JumpToConsistencyIssueCommand = new RelayCommand(p => { if (p is ConsistencyIssue issue) JumpToConsistencyIssue(issue); });
+        CheckRedundancyCommand = new AsyncRelayCommand(CheckRedundancyAsync, () => SelectedEpisode is not null && !IsBusy, HandleAsyncError);
+        ApproveRedundancySuggestionCommand = new RelayCommand(
+            p => ApproveRedundancySuggestion(p as RedundancySuggestionViewModel),
+            p => SelectedEpisode is not null && !IsBusy && !IsRedundancyCheckStale && p is RedundancySuggestionViewModel);
+        DismissRedundancySuggestionCommand = new RelayCommand(
+            p => DismissRedundancySuggestion(p as RedundancySuggestionViewModel),
+            p => p is RedundancySuggestionViewModel);
+        ApproveAllRedundancySuggestionsCommand = new RelayCommand(
+            () => ApproveAllRedundancySuggestions(),
+            () => SelectedEpisode is not null && !IsBusy && !IsRedundancyCheckStale && RedundancySuggestions.Count > 0);
+        DismissAllRedundancySuggestionsCommand = new RelayCommand(
+            DismissAllRedundancySuggestions,
+            () => RedundancySuggestions.Count > 0);
+        FocusRedundancySuggestionCommand = new RelayCommand(
+            p => FocusRedundancySuggestion(p as RedundancySuggestionViewModel),
+            p => SelectedEpisode is not null && p is RedundancySuggestionViewModel);
 
         InitializeExplorerCommands();
 
         AddCharacterCommand = new RelayCommand(AddCharacter, () => SelectedNovel is not null);
-        DeleteCharacterCommand = new RelayCommand(DeleteSelectedCharacter, () => SelectedCharacter is not null);
+        DuplicateCharacterCommand = new RelayCommand(
+            p => DuplicateCharacter(p as CharacterItemViewModel ?? SelectedCharacter),
+            p => SelectedNovel is not null && (p as CharacterItemViewModel ?? SelectedCharacter) is not null);
+        EnableCharacterCommand = new RelayCommand(
+            p => SetCharacterEnabled(p as CharacterItemViewModel ?? SelectedCharacter, true),
+            p => SelectedNovel is not null && (p as CharacterItemViewModel ?? SelectedCharacter) is { IsEnabled: false });
+        DisableCharacterCommand = new RelayCommand(
+            p => SetCharacterEnabled(p as CharacterItemViewModel ?? SelectedCharacter, false),
+            p => SelectedNovel is not null && (p as CharacterItemViewModel ?? SelectedCharacter) is { IsEnabled: true });
+        DeleteCharacterCommand = new RelayCommand(
+            p => DeleteCharacter(p as CharacterItemViewModel ?? SelectedCharacter),
+            p => SelectedNovel is not null && (p as CharacterItemViewModel ?? SelectedCharacter) is not null);
         ImportCharacterReferenceAssetCommand = new RelayCommand(ImportCharacterReferenceAsset, () => SelectedCharacter is not null);
         AddRelationshipCommand = new RelayCommand(AddRelationship, () => SelectedNovel is not null);
+        DuplicateRelationshipCommand = new RelayCommand(
+            p => DuplicateRelationship(p as RelationshipItemViewModel),
+            p => SelectedNovel is not null && p is RelationshipItemViewModel);
+        EnableRelationshipCommand = new RelayCommand(
+            p => SetRelationshipEnabled(p as RelationshipItemViewModel, true),
+            p => SelectedNovel is not null && p is RelationshipItemViewModel { IsEnabled: false });
+        DisableRelationshipCommand = new RelayCommand(
+            p => SetRelationshipEnabled(p as RelationshipItemViewModel, false),
+            p => SelectedNovel is not null && p is RelationshipItemViewModel { IsEnabled: true });
         DeleteRelationshipCommand = new RelayCommand(p => DeleteRelationship(p as RelationshipItemViewModel));
         AddLoreEntryCommand = new RelayCommand(AddLoreEntry, () => SelectedNovel is not null);
-        DeleteLoreEntryCommand = new RelayCommand(DeleteSelectedLore, () => SelectedLore is not null);
+        DuplicateLoreEntryCommand = new RelayCommand(
+            p => DuplicateLoreEntry(p as LoreItemViewModel ?? SelectedLore),
+            p => SelectedNovel is not null && (p as LoreItemViewModel ?? SelectedLore) is not null);
+        EnableLoreEntryCommand = new RelayCommand(
+            p => SetLoreEntryEnabled(p as LoreItemViewModel ?? SelectedLore, true),
+            p => SelectedNovel is not null && (p as LoreItemViewModel ?? SelectedLore) is { IsEnabled: false });
+        DisableLoreEntryCommand = new RelayCommand(
+            p => SetLoreEntryEnabled(p as LoreItemViewModel ?? SelectedLore, false),
+            p => SelectedNovel is not null && (p as LoreItemViewModel ?? SelectedLore) is { IsEnabled: true });
+        DeleteLoreEntryCommand = new RelayCommand(
+            p => DeleteLoreEntry(p as LoreItemViewModel ?? SelectedLore),
+            p => SelectedNovel is not null && (p as LoreItemViewModel ?? SelectedLore) is not null);
         AddForeshadowingCommand = new RelayCommand(AddForeshadowing, () => SelectedNovel is not null);
         DeleteForeshadowingCommand = new RelayCommand(DeleteSelectedForeshadowing, () => SelectedForeshadowing is not null);
         AddTimelineEventCommand = new RelayCommand(AddTimelineEvent, () => SelectedNovel is not null);
+        DuplicateTimelineEventCommand = new RelayCommand(
+            p => DuplicateTimelineEvent(p as TimelineEventItemViewModel),
+            p => SelectedNovel is not null && p is TimelineEventItemViewModel);
+        EnableTimelineEventCommand = new RelayCommand(
+            p => SetTimelineEventEnabled(p as TimelineEventItemViewModel, true),
+            p => SelectedNovel is not null && p is TimelineEventItemViewModel { IsEnabled: false });
+        DisableTimelineEventCommand = new RelayCommand(
+            p => SetTimelineEventEnabled(p as TimelineEventItemViewModel, false),
+            p => SelectedNovel is not null && p is TimelineEventItemViewModel { IsEnabled: true });
         DeleteTimelineEventCommand = new RelayCommand(p => DeleteTimelineEvent(p as TimelineEventItemViewModel));
         AdoptCandidateCommand = new RelayCommand(p => { if (p is CandidateItemViewModel c) AdoptCandidate(c); });
         DismissCandidateCommand = new RelayCommand(p => { if (p is CandidateItemViewModel c) DismissCandidate(c); });
@@ -775,6 +869,9 @@ public sealed partial class MainViewModel : ObservableObject
         SaveSettingsCommand = new RelayCommand(SaveSettings);
         ResetAppearanceFontSizesCommand = new RelayCommand(ResetAppearanceFontSizes);
         DiagnoseCliCommand = new AsyncRelayCommand(DiagnoseCliAsync, () => !IsBusy, HandleAsyncError);
+        TestOllamaConnectionCommand = new AsyncRelayCommand(TestOllamaConnectionAsync, () => !IsBusy, HandleAsyncError);
+        RefreshOllamaModelsCommand = new AsyncRelayCommand(RefreshOllamaModelsAsync, () => !IsBusy, HandleAsyncError);
+        ResetOllamaParamsToDefaultCommand = new RelayCommand(ResetOllamaParametersToDefaults);
         OpenDataFolderCommand = new RelayCommand(() => OpenFolderInExplorer(Paths.DataDirectory));
         CheckForUpdatesCommand = new AsyncRelayCommand(CheckForUpdatesAsync, () => !IsCheckingUpdate, HandleAsyncError);
 
@@ -1427,6 +1524,32 @@ public sealed partial class MainViewModel : ObservableObject
             BusyMessage = string.Empty;
             RelayCommand.RaiseCanExecuteChanged();
         }
+    }
+
+    private void OnAiGenerationStatusUpdated(object? sender, string status)
+    {
+        if (!IsBusy || string.IsNullOrWhiteSpace(status)) return;
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished && dispatcher.Thread.IsAlive && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() =>
+            {
+                if (IsBusy) BusyMessage = status;
+            });
+        }
+        else
+        {
+            BusyMessage = status;
+        }
+    }
+
+    private string AppendAiGenerationWarning(string baseStatus)
+    {
+        if (AiService is IAiGenerationStatusReporter reporter && !string.IsNullOrWhiteSpace(reporter.LastGenerationWarning))
+        {
+            return baseStatus + LocalizationService.Instance.Format("Status.AiWarningSuffix", reporter.LastGenerationWarning);
+        }
+        return baseStatus;
     }
 
     private void CancelBusyOperation()

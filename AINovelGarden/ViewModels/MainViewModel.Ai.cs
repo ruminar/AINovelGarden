@@ -141,7 +141,7 @@ public sealed partial class MainViewModel
             var candNote = res.NewSettingCandidates.Count > 0
                 ? LocalizationService.Instance.Format("Status.AiDraftCandidatesNote", res.NewSettingCandidates.Count)
                 : string.Empty;
-            StatusMessage = LocalizationService.Instance.Format("Status.AiDraftDone", CurrentWordCountText, candNote);
+            StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Format("Status.AiDraftDone", CurrentWordCountText, candNote));
         });
     }
 
@@ -180,7 +180,7 @@ public sealed partial class MainViewModel
             ContinuationGuidance = string.Empty;
             SaveCurrentEpisode(showStatus: false);
 
-            StatusMessage = LocalizationService.Instance.Format("Status.AiContinueDone", CurrentWordCountText, res.Notes);
+            StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Format("Status.AiContinueDone", CurrentWordCountText, res.Notes));
         });
     }
 
@@ -234,7 +234,7 @@ public sealed partial class MainViewModel
             }
 
             SaveCurrentEpisode(showStatus: false);
-            StatusMessage = LocalizationService.Instance.Format("Status.AiReviseSelectedDone", res.ChangeNotes);
+            StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Format("Status.AiReviseSelectedDone", res.ChangeNotes));
         });
     }
 
@@ -277,7 +277,7 @@ public sealed partial class MainViewModel
                 EpisodeTitle = res.Title;
             EpisodeBodyText = res.RevisedText;
             SaveCurrentEpisode(showStatus: false);
-            StatusMessage = LocalizationService.Instance.Format("Status.AiReviseWholeDone", res.ChangeNotes);
+            StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Format("Status.AiReviseWholeDone", res.ChangeNotes));
         });
     }
 
@@ -321,46 +321,59 @@ public sealed partial class MainViewModel
                 ConsultationMessages.Add(userMsg);
                 ConsultationInput = string.Empty;
 
-                var allEpisodes = isStandalone
-                    ? (SelectedEpisode is not null ? [SelectedEpisode.Model] : new List<NovelEpisode>())
-                    : CurrentEpisodes.Select(e => e.Model).ToList();
-                var ownerNovel = isStandalone ? null : SelectedNovel!.Model;
-                foreach (var ep in allEpisodes)
+                try
                 {
-                    if (string.IsNullOrWhiteSpace(ep.Summary))
+                    var allEpisodes = isStandalone
+                        ? (SelectedEpisode is not null ? [SelectedEpisode.Model] : new List<NovelEpisode>())
+                        : CurrentEpisodes.Select(e => e.Model).ToList();
+                    var ownerNovel = isStandalone ? null : SelectedNovel!.Model;
+                    foreach (var ep in allEpisodes)
                     {
-                        Repository.EnsureEpisodeBodyLoaded(ownerNovel, ep);
+                        if (string.IsNullOrWhiteSpace(ep.Summary))
+                        {
+                            Repository.EnsureEpisodeBodyLoaded(ownerNovel, ep);
+                        }
                     }
-                }
-                if (SelectedEpisode is not null)
-                {
-                    Repository.EnsureEpisodeBodyLoaded(GetRealOwnerNovel(SelectedEpisode.Model), SelectedEpisode.Model);
-                }
+                    if (SelectedEpisode is not null)
+                    {
+                        Repository.EnsureEpisodeBodyLoaded(GetRealOwnerNovel(SelectedEpisode.Model), SelectedEpisode.Model);
+                    }
 
-                if (isStandalone)
-                {
-                    effectiveNovel.ConsultationHistory = _standaloneConsultationHistory;
+                    if (isStandalone)
+                    {
+                        effectiveNovel.ConsultationHistory = _standaloneConsultationHistory;
+                    }
+
+                    var req = new ConsultationRequest
+                    {
+                        Novel = effectiveNovel,
+                        CurrentEpisode = SelectedEpisode?.Model,
+                        AllEpisodes = allEpisodes,
+                        UserMessage = text
+                    };
+
+                    var res = await AiService.ConsultStoryAsync(req, Settings, ct);
+                    var aiMsg = new ConsultationMessage { Role = "assistant", Content = res.Reply };
+                    historyTarget.Add(aiMsg);
+                    ConsultationMessages.Add(aiMsg);
+                    LastSuggestedOutlineSnippet = res.SuggestedOutlineSnippet?.Trim() ?? string.Empty;
+
+                    if (!isStandalone)
+                    {
+                        SaveCurrentNovel(showStatus: false);
+                    }
+                    StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Get("Status.AiConsultDone"));
                 }
-
-                var req = new ConsultationRequest
+                catch
                 {
-                    Novel = effectiveNovel,
-                    CurrentEpisode = SelectedEpisode?.Model,
-                    AllEpisodes = allEpisodes,
-                    UserMessage = text
-                };
-
-                var res = await AiService.ConsultStoryAsync(req, Settings, ct);
-                var aiMsg = new ConsultationMessage { Role = "assistant", Content = res.Reply };
-                historyTarget.Add(aiMsg);
-                ConsultationMessages.Add(aiMsg);
-                LastSuggestedOutlineSnippet = res.SuggestedOutlineSnippet?.Trim() ?? string.Empty;
-
-                if (!isStandalone)
-                {
-                    SaveCurrentNovel(showStatus: false);
+                    historyTarget.Remove(userMsg);
+                    ConsultationMessages.Remove(userMsg);
+                    if (string.IsNullOrWhiteSpace(ConsultationInput))
+                    {
+                        ConsultationInput = text;
+                    }
+                    throw;
                 }
-                StatusMessage = LocalizationService.Instance.Get("Status.AiConsultDone");
             });
         }
         finally
@@ -448,9 +461,9 @@ public sealed partial class MainViewModel
             UpdatePendingCandidatesCountFast();
             if (IsBibleActive) RefreshPendingCandidates();
 
-            StatusMessage = SelectedEpisode.Model.IsStandalone
+            StatusMessage = AppendAiGenerationWarning(SelectedEpisode.Model.IsStandalone
                 ? LocalizationService.Instance.Format("Status.AiAnalyzeDoneStandalone", added)
-                : LocalizationService.Instance.Format("Status.AiAnalyzeDoneNovel", added);
+                : LocalizationService.Instance.Format("Status.AiAnalyzeDoneNovel", added));
         });
     }
 
@@ -497,9 +510,9 @@ public sealed partial class MainViewModel
 
             ActiveTab = "Bible";
             ActiveBibleTab = "Consistency";
-            StatusMessage = res.Issues.Count == 0
+            StatusMessage = AppendAiGenerationWarning(res.Issues.Count == 0
                 ? LocalizationService.Instance.Get("Status.AiConsistencyNone")
-                : LocalizationService.Instance.Format("Status.AiConsistencyFound", res.Issues.Count);
+                : LocalizationService.Instance.Format("Status.AiConsistencyFound", res.Issues.Count));
         });
     }
 
@@ -517,6 +530,314 @@ public sealed partial class MainViewModel
         ActiveTab = "Writing";
         ActiveEditorSideTab = "AiWrite";
         StatusMessage = loc.Format("Status.AiConsistencyJumped", issue.EpisodeLabel);
+    }
+
+    // --- Redundancy Check & Structured Patch Approval ---
+
+    private const int DefaultRedundancyComparisonCount = 3;
+
+    private string? _redundancyCheckedEpisodeId;
+    private string? _redundancyBaselineBody;
+    private bool _isApplyingRedundancyPatch;
+
+    private string _redundancySummary = string.Empty;
+    public string RedundancySummary
+    {
+        get => _redundancySummary;
+        private set
+        {
+            if (SetProperty(ref _redundancySummary, value))
+            {
+                OnPropertyChanged(nameof(HasRedundancySummary));
+            }
+        }
+    }
+
+    public bool HasRedundancySummary => !string.IsNullOrWhiteSpace(RedundancySummary);
+
+    private string _redundancyComparedEpisodesInfo = string.Empty;
+    public string RedundancyComparedEpisodesInfo
+    {
+        get => _redundancyComparedEpisodesInfo;
+        private set
+        {
+            if (SetProperty(ref _redundancyComparedEpisodesInfo, value))
+            {
+                OnPropertyChanged(nameof(HasRedundancyComparedEpisodesInfo));
+            }
+        }
+    }
+
+    public bool HasRedundancyComparedEpisodesInfo => !string.IsNullOrWhiteSpace(RedundancyComparedEpisodesInfo);
+
+    private bool _isRedundancyCheckStale;
+    public bool IsRedundancyCheckStale
+    {
+        get => _isRedundancyCheckStale;
+        private set
+        {
+            if (SetProperty(ref _isRedundancyCheckStale, value))
+            {
+                OnPropertyChanged(nameof(CanApplyRedundancySuggestions));
+                RelayCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public int RedundancySuggestionCount => RedundancySuggestions.Count;
+    public bool HasRedundancySuggestions => RedundancySuggestions.Count > 0;
+    public bool CanApplyRedundancySuggestions => SelectedEpisode is not null && !IsBusy && !IsRedundancyCheckStale && RedundancySuggestions.Count > 0;
+
+    public string RedundancyTabLabel => RedundancySuggestions.Count > 0
+        ? LocalizationService.Instance.Format("Writing.SideTab.RedundancyWithCount", RedundancySuggestions.Count)
+        : LocalizationService.Instance.Get("Writing.SideTab.Redundancy");
+
+    private void NotifyRedundancyCollectionProperties()
+    {
+        OnPropertyChanged(nameof(RedundancySuggestionCount));
+        OnPropertyChanged(nameof(HasRedundancySuggestions));
+        OnPropertyChanged(nameof(CanApplyRedundancySuggestions));
+        OnPropertyChanged(nameof(RedundancyTabLabel));
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void ClearRedundancyCheckState()
+    {
+        _redundancyCheckedEpisodeId = null;
+        _redundancyBaselineBody = null;
+        RedundancySuggestions.Clear();
+        RedundancySummary = string.Empty;
+        RedundancyComparedEpisodesInfo = string.Empty;
+        IsRedundancyCheckStale = false;
+        NotifyRedundancyCollectionProperties();
+    }
+
+    private void OnEpisodeBodyTextChangedForRedundancyCheck(string newBody)
+    {
+        if (_isApplyingRedundancyPatch || _redundancyBaselineBody is null)
+        {
+            return;
+        }
+
+        if (SelectedEpisode is null || !string.Equals(SelectedEpisode.Id, _redundancyCheckedEpisodeId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        IsRedundancyCheckStale = !string.Equals(newBody, _redundancyBaselineBody, StringComparison.Ordinal);
+    }
+
+    private List<NovelEpisode> GetRecentPreviousEpisodesForRedundancyCheck(int maxCount = DefaultRedundancyComparisonCount)
+    {
+        if (SelectedNovel is null || SelectedEpisode is null || SelectedEpisode.Model.IsStandalone) return [];
+
+        var ordered = NovelStructureOrder.OrderEpisodes(SelectedNovel.Model, CurrentEpisodes.Select(e => e.Model));
+        var currentIndex = ordered.FindIndex(e => string.Equals(e.Id, SelectedEpisode.Id, StringComparison.Ordinal));
+        if (currentIndex <= 0) return [];
+
+        var start = Math.Max(0, currentIndex - maxCount);
+        var recent = ordered.Skip(start).Take(currentIndex - start).ToList();
+        foreach (var ep in recent)
+        {
+            Repository.EnsureEpisodeBodyLoaded(SelectedNovel.Model, ep);
+        }
+        return recent;
+    }
+
+    public async Task CheckRedundancyAsync()
+    {
+        if (SelectedEpisode is null) return;
+        var loc = LocalizationService.Instance;
+
+        if (string.IsNullOrWhiteSpace(EpisodeBodyText))
+        {
+            MessageBox.Show(
+                loc.Get("Dialog.RedundancyNoBody.Body"),
+                loc.Get("Dialog.RedundancyNoBody.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        SaveCurrentEpisodeIfDirty();
+        var checkedEpisode = SelectedEpisode;
+        var snapshotBody = checkedEpisode.Model.BodyText ?? string.Empty;
+        var recentPrevious = GetRecentPreviousEpisodesForRedundancyCheck(DefaultRedundancyComparisonCount);
+
+        await RunBusyAsync(loc.Format("Status.AiRedundancyBusy", recentPrevious.Count), async ct =>
+        {
+            var effectiveNovel = GetEffectiveNovelContext(checkedEpisode.Model);
+            var req = new RedundancyCheckRequest
+            {
+                Novel = effectiveNovel,
+                CurrentEpisode = checkedEpisode.Model,
+                RecentPreviousEpisodes = recentPrevious
+            };
+
+            var res = await AiService.CheckRedundancyAsync(req, Settings, ct);
+
+            // If user somehow switched episode while waiting, do not mix results across episodes
+            if (SelectedEpisode is null || !string.Equals(SelectedEpisode.Id, checkedEpisode.Id, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _redundancyCheckedEpisodeId = checkedEpisode.Id;
+            _redundancyBaselineBody = snapshotBody;
+            RedundancySummary = res.Summary;
+            RedundancyComparedEpisodesInfo = recentPrevious.Count > 0
+                ? loc.Format("Writing.Redundancy.ComparedWith", string.Join(" / ", recentPrevious.Select(e => e.EpisodeLabel)))
+                : loc.Get("Writing.Redundancy.ComparedCurrentOnly");
+
+            RedundancySuggestions.Clear();
+            foreach (var suggestion in res.Suggestions)
+            {
+                RedundancySuggestions.Add(new RedundancySuggestionViewModel(suggestion));
+            }
+
+            IsRedundancyCheckStale = !string.Equals(EpisodeBodyText, snapshotBody, StringComparison.Ordinal);
+            NotifyRedundancyCollectionProperties();
+
+            ActiveTab = "Writing";
+            ActiveEditorSideTab = "Redundancy";
+
+            StatusMessage = AppendAiGenerationWarning(res.Suggestions.Count == 0
+                ? loc.Get("Status.AiRedundancyNone")
+                : loc.Format("Status.AiRedundancyFound", res.Suggestions.Count));
+        });
+    }
+
+    public bool ApproveRedundancySuggestion(RedundancySuggestionViewModel? item)
+    {
+        if (SelectedEpisode is null || item is null) return false;
+        var loc = LocalizationService.Instance;
+
+        if (!string.Equals(SelectedEpisode.Id, _redundancyCheckedEpisodeId, StringComparison.Ordinal))
+        {
+            IsRedundancyCheckStale = true;
+            StatusMessage = loc.Get("Status.RedundancyStaleBlocked");
+            return false;
+        }
+
+        var result = RedundancyCheckApplier.ApplySingle(EpisodeBodyText, _redundancyBaselineBody, item.Model);
+        if (result.Status == RedundancyApplyStatus.BodyModifiedSinceCheck)
+        {
+            IsRedundancyCheckStale = true;
+            StatusMessage = loc.Get("Status.RedundancyStaleBlocked");
+            return false;
+        }
+
+        if (result.Status != RedundancyApplyStatus.Applied)
+        {
+            StatusMessage = loc.Get("Status.RedundancyNotApplicable");
+            return false;
+        }
+
+        _isApplyingRedundancyPatch = true;
+        try
+        {
+            _redundancyBaselineBody = result.UpdatedBody;
+            EpisodeBodyText = result.UpdatedBody;
+        }
+        finally
+        {
+            _isApplyingRedundancyPatch = false;
+        }
+
+        IsRedundancyCheckStale = false;
+        RedundancySuggestions.Remove(item);
+        SaveCurrentEpisode(showStatus: false);
+        NotifyRedundancyCollectionProperties();
+        StatusMessage = loc.Get("Status.RedundancyAppliedOne");
+        return true;
+    }
+
+    public int ApproveAllRedundancySuggestions()
+    {
+        if (SelectedEpisode is null || RedundancySuggestions.Count == 0) return 0;
+        var loc = LocalizationService.Instance;
+
+        if (!string.Equals(SelectedEpisode.Id, _redundancyCheckedEpisodeId, StringComparison.Ordinal))
+        {
+            IsRedundancyCheckStale = true;
+            StatusMessage = loc.Get("Status.RedundancyStaleBlocked");
+            return 0;
+        }
+
+        var models = RedundancySuggestions.Select(vm => vm.Model).ToList();
+        var result = RedundancyCheckApplier.ApplyBatch(EpisodeBodyText, _redundancyBaselineBody, models);
+
+        if (result.Status == RedundancyApplyStatus.BodyModifiedSinceCheck)
+        {
+            IsRedundancyCheckStale = true;
+            StatusMessage = loc.Get("Status.RedundancyStaleBlocked");
+            return 0;
+        }
+
+        if (result.AppliedCount == 0)
+        {
+            StatusMessage = loc.Get("Status.RedundancyNotApplicable");
+            return 0;
+        }
+
+        _isApplyingRedundancyPatch = true;
+        try
+        {
+            _redundancyBaselineBody = result.UpdatedBody;
+            EpisodeBodyText = result.UpdatedBody;
+        }
+        finally
+        {
+            _isApplyingRedundancyPatch = false;
+        }
+
+        IsRedundancyCheckStale = false;
+        var appliedSet = result.AppliedIds.ToHashSet(StringComparer.Ordinal);
+        for (var i = RedundancySuggestions.Count - 1; i >= 0; i--)
+        {
+            if (appliedSet.Contains(RedundancySuggestions[i].Id))
+            {
+                RedundancySuggestions.RemoveAt(i);
+            }
+        }
+
+        SaveCurrentEpisode(showStatus: false);
+        NotifyRedundancyCollectionProperties();
+        StatusMessage = result.SkippedCount > 0
+            ? loc.Format("Status.RedundancyAppliedBatchWithSkipped", result.AppliedCount, result.SkippedCount)
+            : loc.Format("Status.RedundancyAppliedBatch", result.AppliedCount);
+        return result.AppliedCount;
+    }
+
+    public void DismissRedundancySuggestion(RedundancySuggestionViewModel? item)
+    {
+        if (item is null) return;
+        if (RedundancySuggestions.Remove(item))
+        {
+            NotifyRedundancyCollectionProperties();
+            StatusMessage = LocalizationService.Instance.Get("Status.RedundancyDismissedOne");
+        }
+    }
+
+    public void DismissAllRedundancySuggestions()
+    {
+        if (RedundancySuggestions.Count == 0) return;
+        RedundancySuggestions.Clear();
+        NotifyRedundancyCollectionProperties();
+        StatusMessage = LocalizationService.Instance.Get("Status.RedundancyDismissedAll");
+    }
+
+    public void FocusRedundancySuggestion(RedundancySuggestionViewModel? item)
+    {
+        if (SelectedEpisode is null || item is null) return;
+        if (RedundancyCheckApplier.TryLocateSpan(EpisodeBodyText, item.BeforeText, out var start, out var length))
+        {
+            SelectEditorRangeRequested?.Invoke(this, (start, length));
+        }
+        else
+        {
+            StatusMessage = LocalizationService.Instance.Get("Status.RedundancyNotApplicable");
+        }
     }
 
     // --- Illustrations workflow ---
@@ -538,10 +859,11 @@ public sealed partial class MainViewModel
         {
             var effectiveNovel = GetEffectiveNovelContext(SelectedEpisode.Model);
             var scopedAssets = GetRelevantReferenceAssetsForCurrentNovel();
+            var aiEligibleAssets = StoryBibleService.GetAiEligibleReferenceAssets(effectiveNovel, scopedAssets.Select(a => a.Model));
             var proposalRes = await AiService.ProposeIllustrationsAsync(
                 effectiveNovel,
                 SelectedEpisode.Model,
-                scopedAssets.Select(a => a.Model).ToList(),
+                aiEligibleAssets,
                 Settings,
                 ct);
 
@@ -561,10 +883,10 @@ public sealed partial class MainViewModel
                     Status = IllustrationStatus.Proposed
                 };
 
-                // Auto-match suggested reference images by name
+                // Auto-match suggested reference images by name (only from AI-eligible assets)
                 foreach (var name in item.SuggestedReferenceAssetNames ?? [])
                 {
-                    var match = scopedAssets.FirstOrDefault(a =>
+                    var match = aiEligibleAssets.FirstOrDefault(a =>
                         string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase) ||
                         a.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
                     if (match is not null && !slot.ReferenceAssetIds.Contains(match.Id))
@@ -592,7 +914,7 @@ public sealed partial class MainViewModel
             SelectedIllustration = CurrentIllustrations.FirstOrDefault();
             SaveCurrentEpisode(showStatus: false);
             ActiveTab = "Illustrations";
-            StatusMessage = LocalizationService.Instance.Format("Status.IllProposeDone", proposalRes.Proposals.Count);
+            StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Format("Status.IllProposeDone", proposalRes.Proposals.Count));
         });
     }
 

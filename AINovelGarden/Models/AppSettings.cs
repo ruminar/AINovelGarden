@@ -5,6 +5,7 @@ namespace AINovelGarden.Models;
 public enum TextAiProviderKind
 {
     AntigravityCli,
+    Ollama,
     GeminiApi
 }
 
@@ -138,6 +139,51 @@ public sealed class AppSettings
     /// Model name used ONLY when the user explicitly selects GeminiApi (pay-as-you-go).
     /// </summary>
     public string GeminiApiTextModel { get; set; } = "gemini-2.5-flash";
+
+    public const string DefaultOllamaBaseUrl = "http://localhost:11434";
+    public const int DefaultOllamaTimeoutSeconds = 300;
+    public const int DefaultOllamaFallbackContextLength = 4096;
+
+    /// <summary>
+    /// Ollama server base URL (supports localhost and LAN hosts, e.g. http://192.168.1.50:11434).
+    /// </summary>
+    public string OllamaBaseUrl { get; set; } = DefaultOllamaBaseUrl;
+
+    /// <summary>
+    /// Selected Ollama model tag (e.g. qwen2.5:14b, gemma3:12b).
+    /// </summary>
+    public string OllamaModel { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Optional context window size (num_ctx). Null uses the model/Ollama default.
+    /// </summary>
+    public int? OllamaContextLength { get; set; }
+
+    /// <summary>
+    /// Optional sampling temperature. Null uses the model default.
+    /// </summary>
+    public double? OllamaTemperature { get; set; }
+
+    /// <summary>
+    /// Optional nucleus sampling top_p. Null uses the model default.
+    /// </summary>
+    public double? OllamaTopP { get; set; }
+
+    /// <summary>
+    /// Optional max generated tokens (num_predict). Null uses the model default.
+    /// </summary>
+    public int? OllamaMaxTokens { get; set; }
+
+    /// <summary>
+    /// Optional timeout in seconds for Ollama requests. Null uses DefaultOllamaTimeoutSeconds (300s).
+    /// </summary>
+    public int? OllamaTimeoutSeconds { get; set; }
+
+    /// <summary>
+    /// Optional keep_alive duration sent to Ollama (e.g. "5m" or "0" to unload from VRAM). Null uses Ollama default.
+    /// Also prepares for VRAM handoff in future batch/ComfyUI workflows.
+    /// </summary>
+    public string? OllamaKeepAlive { get; set; }
 
     public int AiTimeoutSeconds { get; set; } = 240;
 

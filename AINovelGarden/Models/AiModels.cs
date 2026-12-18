@@ -121,6 +121,66 @@ public sealed class ConsistencyCheckResult
     public List<ConsistencyIssue> Issues { get; set; } = [];
 }
 
+public enum RedundancyCategory
+{
+    Appearance,
+    Scenery,
+    Psychology,
+    Exposition,
+    MeaningOrPlot,
+    ExcessiveModifier,
+    Other
+}
+
+public sealed class RedundancyCheckRequest
+{
+    public required NovelProject Novel { get; set; }
+    public required NovelEpisode CurrentEpisode { get; set; }
+    public List<NovelEpisode> RecentPreviousEpisodes { get; set; } = [];
+}
+
+public sealed class RedundancySuggestion
+{
+    public string Id { get; set; } = $"red-{Guid.NewGuid().ToString("N")[..8]}";
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public RedundancyCategory Category { get; set; } = RedundancyCategory.Other;
+
+    public string BeforeText { get; set; } = string.Empty;
+    public string AfterText { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+    public string ReferenceNote { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public bool IsDeletion => string.IsNullOrEmpty(AfterText);
+
+    [JsonIgnore]
+    public string CategoryDisplayName => Category switch
+    {
+        RedundancyCategory.Appearance => LocalizationService.Instance.Get("Enum.RedundancyCategory.Appearance"),
+        RedundancyCategory.Scenery => LocalizationService.Instance.Get("Enum.RedundancyCategory.Scenery"),
+        RedundancyCategory.Psychology => LocalizationService.Instance.Get("Enum.RedundancyCategory.Psychology"),
+        RedundancyCategory.Exposition => LocalizationService.Instance.Get("Enum.RedundancyCategory.Exposition"),
+        RedundancyCategory.MeaningOrPlot => LocalizationService.Instance.Get("Enum.RedundancyCategory.MeaningOrPlot"),
+        RedundancyCategory.ExcessiveModifier => LocalizationService.Instance.Get("Enum.RedundancyCategory.ExcessiveModifier"),
+        _ => LocalizationService.Instance.Get("Enum.RedundancyCategory.Other")
+    };
+
+    [JsonIgnore]
+    public string AfterDisplayText => IsDeletion
+        ? LocalizationService.Instance.Get("Writing.Redundancy.DeletionPlaceholder")
+        : AfterText;
+}
+
+public sealed class RedundancyCheckResult
+{
+    public string Summary { get; set; } = string.Empty;
+    public List<RedundancySuggestion> Suggestions { get; set; } = [];
+
+    [JsonIgnore]
+    public string CheckedBodySnapshot { get; set; } = string.Empty;
+}
+
 public sealed class IllustrationProposalItem
 {
     public string Title { get; set; } = string.Empty;

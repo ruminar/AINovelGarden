@@ -90,6 +90,7 @@
                             <WrapPanel VerticalAlignment="Center">
                                 <Button Content="{infra:Loc Writing.RubyButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding InsertRubyTemplateCommand}" Margin="0,0,6,4" ToolTip="{infra:Loc Writing.RubyButtonTooltip}" />
                                 <Button Content="{infra:Loc Writing.SceneBreakButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding InsertSceneBreakCommand}" Margin="0,0,6,4" ToolTip="{infra:Loc Writing.SceneBreakButtonTooltip}" />
+                                <Button Content="{infra:Loc Writing.Redundancy.CheckButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding CheckRedundancyCommand}" Margin="0,0,6,4" ToolTip="{infra:Loc Writing.Redundancy.CheckButtonTooltip}" />
                                 <Button Content="{infra:Loc Illustrations.ProposeButton}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding ProposeIllustrationsCommand}" Margin="0,0,6,4" />
                                 <Button Content="{infra:Loc Main.Nav.Preview}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11.5" Command="{Binding NavigateCommand}" CommandParameter="Preview" Margin="0,0,0,4" />
                             </WrapPanel>
@@ -124,12 +125,15 @@
                 <DockPanel>
                     <!-- Sub-tabs -->
                     <Border DockPanel.Dock="Top" Background="{DynamicResource SubTabStripBgBrush}" CornerRadius="8" Padding="3" Margin="0,0,0,10">
-                        <UniformGrid Columns="3">
+                        <UniformGrid Columns="4">
                             <Button Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsAiWriteSideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="AiWrite">
                                 <TextBlock Text="{infra:Loc Writing.SideTab.AiWrite}" TextTrimming="CharacterEllipsis" />
                             </Button>
                             <Button Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsConsultSideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="Consult">
                                 <TextBlock Text="{infra:Loc Writing.SideTab.Consult}" TextTrimming="CharacterEllipsis" />
+                            </Button>
+                            <Button Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsRedundancySideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="Redundancy">
+                                <TextBlock Text="{Binding RedundancyTabLabel}" TextTrimming="CharacterEllipsis" />
                             </Button>
                             <Button Style="{StaticResource SubTabButtonStyle}" Tag="{Binding IsQuickBibleSideActive}" Command="{Binding SwitchEditorSideTabCommand}" CommandParameter="QuickBible">
                                 <TextBlock Text="{infra:Loc Writing.SideTab.QuickBible}" TextTrimming="CharacterEllipsis" />
@@ -157,18 +161,23 @@
 
                                 <!-- Draft from Outline -->
                                 <TextBlock Text="{infra:Loc Writing.AiWrite.DraftTitle}" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" TextWrapping="Wrap" />
-                                <TextBox Text="{Binding EpisodeOutlineMemo, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox x:Name="DraftOutlineTextBox"
+                                         Text="{Binding EpisodeOutlineMemo, UpdateSourceTrigger=PropertyChanged}"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
                                          VerticalContentAlignment="Top"
                                          VerticalScrollBarVisibility="Auto"
                                          Height="115"
                                          Margin="0,0,0,8"
+                                         PreviewKeyDown="DraftInput_PreviewKeyDown"
                                          ToolTip="{infra:Loc Writing.AiWrite.DraftTooltip}" />
                                 <DockPanel Margin="0,0,0,14">
                                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
                                         <TextBlock Text="{infra:Loc Writing.AiWrite.TargetLengthLabel}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                        <TextBox Text="{Binding EpisodeTargetWordCount, UpdateSourceTrigger=PropertyChanged}" Width="70" />
+                                        <TextBox x:Name="DraftTargetWordCountTextBox"
+                                                 Text="{Binding EpisodeTargetWordCount, UpdateSourceTrigger=PropertyChanged}"
+                                                 Width="70"
+                                                 PreviewKeyDown="DraftInput_PreviewKeyDown" />
                                     </StackPanel>
                                     <Button DockPanel.Dock="Right" Content="{infra:Loc Writing.AiWrite.DraftButton}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding DraftEpisodeCommand}" />
                                 </DockPanel>
@@ -177,18 +186,23 @@
 
                                 <!-- Continue Writing -->
                                 <TextBlock Text="{infra:Loc Writing.AiWrite.ContinueTitle}" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" TextWrapping="Wrap" />
-                                <TextBox Text="{Binding ContinuationGuidance, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox x:Name="ContinueGuidanceTextBox"
+                                         Text="{Binding ContinuationGuidance, UpdateSourceTrigger=PropertyChanged}"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
                                          VerticalContentAlignment="Top"
                                          VerticalScrollBarVisibility="Auto"
                                          Height="64"
                                          Margin="0,0,0,8"
+                                         PreviewKeyDown="ContinueInput_PreviewKeyDown"
                                          ToolTip="{infra:Loc Writing.AiWrite.ContinueTooltip}" />
                                 <DockPanel Margin="0,0,0,14">
                                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
                                         <TextBlock Text="{infra:Loc Writing.AiWrite.AddLengthLabel}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                        <TextBox Text="{Binding ContinueAdditionalWordCount, UpdateSourceTrigger=PropertyChanged}" Width="70" />
+                                        <TextBox x:Name="ContinueAdditionalWordCountTextBox"
+                                                 Text="{Binding ContinueAdditionalWordCount, UpdateSourceTrigger=PropertyChanged}"
+                                                 Width="70"
+                                                 PreviewKeyDown="ContinueInput_PreviewKeyDown" />
                                     </StackPanel>
                                     <Button DockPanel.Dock="Right" Content="{infra:Loc Writing.AiWrite.ContinueButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ContinueEpisodeCommand}" />
                                 </DockPanel>
@@ -197,13 +211,15 @@
 
                                 <!-- Partial / Full Revision -->
                                 <TextBlock Text="{infra:Loc Writing.AiWrite.ReviseTitle}" Style="{StaticResource SectionTitleStyle}" FontSize="13.5" TextWrapping="Wrap" />
-                                <TextBox Text="{Binding RevisionInstruction, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox x:Name="RevisionInstructionTextBox"
+                                         Text="{Binding RevisionInstruction, UpdateSourceTrigger=PropertyChanged}"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
                                          VerticalContentAlignment="Top"
                                          VerticalScrollBarVisibility="Auto"
                                          Height="72"
                                          Margin="0,0,0,8"
+                                         PreviewKeyDown="RevisionInput_PreviewKeyDown"
                                          ToolTip="{infra:Loc Writing.AiWrite.ReviseTooltip}" />
                                 <UniformGrid Columns="2" Margin="0,0,0,14">
                                     <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReviseSelectedExcerptCommand}" Margin="0,0,4,0">
@@ -312,6 +328,135 @@
                                      FontSize="{Binding ConsultationFontSize}"
                                      Background="{DynamicResource SurfaceSubtleBrush}"
                                      PreviewMouseWheel="ConsultationArea_PreviewMouseWheel" />
+                        </DockPanel>
+
+                        <!-- Panel D: Redundancy Check & Structured Patch Approval -->
+                        <DockPanel Visibility="{Binding IsRedundancySideActive, Converter={StaticResource BoolToVis}}">
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right"
+                                            Content="{infra:Loc Writing.Redundancy.RunButton}"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Padding="10,4" FontSize="11.5" Margin="8,0,0,0"
+                                            Command="{Binding CheckRedundancyCommand}" />
+                                    <TextBlock Text="{infra:Loc Writing.Redundancy.Header}"
+                                               Style="{StaticResource SectionTitleStyle}"
+                                               FontSize="13.5" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </DockPanel>
+
+                                <TextBlock Text="{infra:Loc Writing.Redundancy.Hint}"
+                                           FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,4" />
+
+                                <TextBlock Text="{Binding RedundancyComparedEpisodesInfo}"
+                                           FontSize="11" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Visibility="{Binding HasRedundancyComparedEpisodesInfo, Converter={StaticResource BoolToVis}}" />
+
+                                <!-- Stale warning when body changed after check -->
+                                <Border Background="{DynamicResource DangerSoftBrush}"
+                                        BorderBrush="{DynamicResource DangerBorderBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,8"
+                                        Visibility="{Binding IsRedundancyCheckStale, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{infra:Loc Writing.Redundancy.StaleWarning}"
+                                               FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
+                                </Border>
+
+                                <!-- Overall AI summary -->
+                                <Border Background="{DynamicResource SurfaceSubtleBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,8"
+                                        Visibility="{Binding HasRedundancySummary, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding RedundancySummary}" FontSize="12" TextWrapping="Wrap" />
+                                </Border>
+
+                                <!-- Bulk action bar -->
+                                <UniformGrid Columns="2" Visibility="{Binding HasRedundancySuggestions, Converter={StaticResource BoolToVis}}">
+                                    <Button Content="{infra:Loc Writing.Redundancy.ApproveAllButton}"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Padding="8,5" FontSize="11.5" Margin="0,0,4,0"
+                                            Command="{Binding ApproveAllRedundancySuggestionsCommand}" />
+                                    <Button Content="{infra:Loc Writing.Redundancy.DismissAllButton}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Padding="8,5" FontSize="11.5" Margin="4,0,0,0"
+                                            Command="{Binding DismissAllRedundancySuggestionsCommand}" />
+                                </UniformGrid>
+                            </StackPanel>
+
+                            <Grid>
+                                <TextBlock Text="{infra:Loc Writing.Redundancy.EmptyState}"
+                                           FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           TextAlignment="Center" TextWrapping="Wrap" Margin="12"
+                                           Visibility="{Binding HasRedundancySuggestions, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
+
+                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              Visibility="{Binding HasRedundancySuggestions, Converter={StaticResource BoolToVis}}">
+                                    <ItemsControl ItemsSource="{Binding RedundancySuggestions}" Margin="0,0,4,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border BorderBrush="{DynamicResource BorderBrush}"
+                                                        BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8"
+                                                        Background="{DynamicResource SurfaceSubtleBrush}">
+                                                    <StackPanel>
+                                                        <DockPanel Margin="0,0,0,6">
+                                                            <Button DockPanel.Dock="Right"
+                                                                    Content="{infra:Loc Writing.Redundancy.LocateButton}"
+                                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                                    Padding="7,2" FontSize="10.5" Margin="6,0,0,0"
+                                                                    Command="{Binding DataContext.FocusRedundancySuggestionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" />
+                                                            <WrapPanel VerticalAlignment="Center">
+                                                                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="99" Padding="7,2" Margin="0,0,5,2">
+                                                                    <TextBlock Text="{Binding CategoryDisplayName}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                                                                </Border>
+                                                                <Border Background="{DynamicResource SurfaceMutedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                                                        CornerRadius="99" Padding="7,1" Margin="0,0,0,2"
+                                                                        Visibility="{Binding HasReferenceNote, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="{Binding ReferenceNote}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                                </Border>
+                                                            </WrapPanel>
+                                                        </DockPanel>
+
+                                                        <!-- Before -->
+                                                        <TextBlock Text="{infra:Loc Writing.Redundancy.BeforeLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerBrush}" Margin="0,0,0,2" />
+                                                        <Border Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource DangerBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="7,5" Margin="0,0,0,6">
+                                                            <TextBox Text="{Binding BeforeText, Mode=OneWay}"
+                                                                     IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0"
+                                                                     TextWrapping="Wrap" FontSize="12" />
+                                                        </Border>
+
+                                                        <!-- After -->
+                                                        <TextBlock Text="{infra:Loc Writing.Redundancy.AfterLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,2" />
+                                                        <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="6" Padding="7,5" Margin="0,0,0,6">
+                                                            <TextBox Text="{Binding AfterDisplayText, Mode=OneWay}"
+                                                                     IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0"
+                                                                     TextWrapping="Wrap" FontSize="12" />
+                                                        </Border>
+
+                                                        <!-- Reason -->
+                                                        <TextBlock Text="{infra:Loc Writing.Redundancy.ReasonLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,2" />
+                                                        <TextBlock Text="{Binding Reason}" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                                                        <!-- Individual Approve / Dismiss -->
+                                                        <UniformGrid Columns="2">
+                                                            <Button Content="{infra:Loc Writing.Redundancy.ApproveButton}"
+                                                                    Style="{StaticResource PrimaryButtonStyle}"
+                                                                    Padding="8,4" FontSize="11.5" Margin="0,0,4,0"
+                                                                    Command="{Binding DataContext.ApproveRedundancySuggestionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" />
+                                                            <Button Content="{infra:Loc Writing.Redundancy.DismissButton}"
+                                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                                    Padding="8,4" FontSize="11.5" Margin="4,0,0,0"
+                                                                    Command="{Binding DataContext.DismissRedundancySuggestionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </UniformGrid>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
                         </DockPanel>
                     </Grid>
                 </DockPanel>

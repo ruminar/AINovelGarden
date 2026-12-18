@@ -40,11 +40,12 @@ public static class StoryBibleService
             sb.AppendLine(bible.StyleGuide);
         }
 
-        if (bible.Characters.Count > 0)
+        var activeCharacters = bible.Characters.Where(c => c.IsEnabled).ToList();
+        if (activeCharacters.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine(loc.GetPrompt("Bible.Context.CharactersHeading"));
-            foreach (var c in bible.Characters)
+            foreach (var c in activeCharacters)
             {
                 var reading = string.IsNullOrWhiteSpace(c.Reading) ? string.Empty : $" ({c.Reading})";
                 sb.AppendLine($"- **{c.DisplayName}{reading}** [{c.Role}]");
@@ -56,21 +57,23 @@ public static class StoryBibleService
             }
         }
 
-        if (bible.Relationships.Count > 0)
+        var activeRelationships = bible.Relationships.Where(r => r.IsEnabled).ToList();
+        if (activeRelationships.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine(loc.GetPrompt("Bible.Context.RelationshipsHeading"));
-            foreach (var r in bible.Relationships)
+            foreach (var r in activeRelationships)
             {
                 sb.AppendLine(loc.FormatPrompt("Bible.Context.RelationshipLine", r.FromCharacterName, r.ToCharacterName, r.RelationType, r.Description));
             }
         }
 
-        if (bible.LoreEntries.Count > 0)
+        var activeLore = bible.LoreEntries.Where(l => l.IsEnabled).ToList();
+        if (activeLore.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine(loc.GetPrompt("Bible.Context.LoreHeading"));
-            foreach (var l in bible.LoreEntries)
+            foreach (var l in activeLore)
             {
                 sb.AppendLine($"- [{l.CategoryDisplayName}] **{l.Name}**: {l.Summary}");
                 if (!string.IsNullOrWhiteSpace(l.Details))
@@ -94,11 +97,12 @@ public static class StoryBibleService
             }
         }
 
-        if (bible.TimelineEvents.Count > 0)
+        var activeTimelineEvents = bible.TimelineEvents.Where(ev => ev.IsEnabled).ToList();
+        if (activeTimelineEvents.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine(loc.GetPrompt("Bible.Context.TimelineHeading"));
-            foreach (var ev in bible.TimelineEvents)
+            foreach (var ev in activeTimelineEvents)
             {
                 var ep = string.IsNullOrWhiteSpace(ev.EpisodeLabel) ? "" : $"[{ev.EpisodeLabel}] ";
                 sb.AppendLine($"- {ep}**{ev.Title}**: {ev.Description}");
@@ -173,7 +177,9 @@ public static class StoryBibleService
             foreach (var c in novel.Bible.Characters)
             {
                 var reading = string.IsNullOrWhiteSpace(c.Reading) ? "" : $" ({c.Reading})";
-                sb.AppendLine($"### {c.DisplayName}{reading}");
+                var mgmt = string.IsNullOrWhiteSpace(c.ManagementLabel) ? "" : $" [{c.ManagementLabel.Trim()}]";
+                var disabledTag = c.IsEnabled ? "" : $" ({loc.Get("Bible.Char.DisabledBadge")})";
+                sb.AppendLine($"### {c.DisplayName}{reading}{mgmt}{disabledTag}");
                 if (!string.IsNullOrWhiteSpace(c.Role)) sb.AppendLine(loc.Format("Service.BibleMdRole", c.Role));
                 if (!string.IsNullOrWhiteSpace(c.Appearance)) sb.AppendLine(loc.Format("Service.BibleMdAppearance", c.Appearance));
                 if (!string.IsNullOrWhiteSpace(c.Personality)) sb.AppendLine(loc.Format("Service.BibleMdPersonality", c.Personality));
@@ -189,7 +195,8 @@ public static class StoryBibleService
             sb.AppendLine(loc.Get("Service.BibleMdRelationships"));
             foreach (var r in novel.Bible.Relationships)
             {
-                sb.AppendLine($"- **{r.FromCharacterName} ⇔ {r.ToCharacterName}** ({r.RelationType}): {r.Description}");
+                var disabledTag = r.IsEnabled ? "" : $" ({loc.Get("Bible.Char.DisabledBadge")})";
+                sb.AppendLine($"- **{r.FromCharacterName} ⇔ {r.ToCharacterName}** ({r.RelationType}){disabledTag}: {r.Description}");
             }
             sb.AppendLine();
         }
@@ -199,7 +206,9 @@ public static class StoryBibleService
             sb.AppendLine(loc.Get("Service.BibleMdLore"));
             foreach (var l in novel.Bible.LoreEntries)
             {
-                sb.AppendLine($"### [{l.CategoryDisplayName}] {l.Name}");
+                var mgmt = string.IsNullOrWhiteSpace(l.ManagementLabel) ? "" : $" [{l.ManagementLabel.Trim()}]";
+                var disabledTag = l.IsEnabled ? "" : $" ({loc.Get("Bible.Char.DisabledBadge")})";
+                sb.AppendLine($"### [{l.CategoryDisplayName}] {l.Name}{mgmt}{disabledTag}");
                 if (!string.IsNullOrWhiteSpace(l.Summary)) sb.AppendLine(l.Summary);
                 if (!string.IsNullOrWhiteSpace(l.Details))
                 {
@@ -227,7 +236,8 @@ public static class StoryBibleService
             sb.AppendLine(loc.Get("Service.BibleMdTimeline"));
             foreach (var ev in novel.Bible.TimelineEvents)
             {
-                sb.AppendLine($"- **[{ev.EpisodeLabel}] {ev.Title}**: {ev.Description}");
+                var disabledTag = ev.IsEnabled ? "" : $" ({loc.Get("Bible.Char.DisabledBadge")})";
+                sb.AppendLine($"- **[{ev.EpisodeLabel}] {ev.Title}**{disabledTag}: {ev.Description}");
                 if (!string.IsNullOrWhiteSpace(ev.CharacterChanges))
                     sb.AppendLine(loc.Format("Service.BibleMdChange", ev.CharacterChanges));
             }
@@ -251,6 +261,58 @@ public static class StoryBibleService
     }
 
     /// <summary>
+    /// Filters reference assets provided to AI illustration proposal/matching so assets belonging
+    /// exclusively to disabled character cards are excluded, while assets linked to enabled character
+    /// cards (including shared/duplicated sheets) and non-character assets remain eligible.
+    /// </summary>
+    public static List<ReferenceAsset> GetAiEligibleReferenceAssets(
+        NovelProject novel,
+        IEnumerable<ReferenceAsset> candidateAssets)
+    {
+        var enabledCharIds = new HashSet<string>(StringComparer.Ordinal);
+        var disabledCharIds = new HashSet<string>(StringComparer.Ordinal);
+        var enabledLinkedAssetIds = new HashSet<string>(StringComparer.Ordinal);
+        var disabledLinkedAssetIds = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var ch in novel.Bible.Characters)
+        {
+            if (ch.IsEnabled)
+            {
+                enabledCharIds.Add(ch.Id);
+                foreach (var aid in ch.ReferenceAssetIds)
+                    enabledLinkedAssetIds.Add(aid);
+            }
+            else
+            {
+                disabledCharIds.Add(ch.Id);
+                foreach (var aid in ch.ReferenceAssetIds)
+                    disabledLinkedAssetIds.Add(aid);
+            }
+        }
+
+        var result = new List<ReferenceAsset>();
+        foreach (var asset in candidateAssets)
+        {
+            var linkedToEnabled = enabledLinkedAssetIds.Contains(asset.Id) ||
+                                  (!string.IsNullOrWhiteSpace(asset.CharacterId) && enabledCharIds.Contains(asset.CharacterId));
+            if (linkedToEnabled)
+            {
+                result.Add(asset);
+                continue;
+            }
+
+            var linkedOnlyToDisabled = disabledLinkedAssetIds.Contains(asset.Id) ||
+                                       (!string.IsNullOrWhiteSpace(asset.CharacterId) && disabledCharIds.Contains(asset.CharacterId));
+            if (!linkedOnlyToDisabled)
+            {
+                result.Add(asset);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Adopts an AI-extracted setting candidate into the novel's StoryBible (updating an existing matching entry or adding a new one).
     /// </summary>
     public static string AdoptCandidate(StoryBible bible, SettingCandidate candidate)
@@ -260,6 +322,7 @@ public static class StoryBibleService
         {
             case SettingCandidateKind.Character:
                 var existingChar = bible.Characters.FirstOrDefault(c =>
+                    c.IsEnabled &&
                     string.Equals(c.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
                 if (existingChar is not null)
                 {
@@ -297,10 +360,11 @@ public static class StoryBibleService
                 var relType = string.IsNullOrWhiteSpace(candidate.ExtraField2) ? candidate.SubCategory.Trim() : candidate.ExtraField2.Trim();
                 var desc = string.IsNullOrWhiteSpace(candidate.Details) ? candidate.Summary.Trim() : candidate.Details.Trim();
                 var existingRel = bible.Relationships.FirstOrDefault(r =>
-                    (string.Equals(r.FromCharacterName.Trim(), fromName, StringComparison.OrdinalIgnoreCase) &&
-                     string.Equals(r.ToCharacterName.Trim(), toName, StringComparison.OrdinalIgnoreCase)) ||
-                    (string.Equals(r.FromCharacterName.Trim(), toName, StringComparison.OrdinalIgnoreCase) &&
-                     string.Equals(r.ToCharacterName.Trim(), fromName, StringComparison.OrdinalIgnoreCase)));
+                    r.IsEnabled &&
+                    ((string.Equals(r.FromCharacterName.Trim(), fromName, StringComparison.OrdinalIgnoreCase) &&
+                      string.Equals(r.ToCharacterName.Trim(), toName, StringComparison.OrdinalIgnoreCase)) ||
+                     (string.Equals(r.FromCharacterName.Trim(), toName, StringComparison.OrdinalIgnoreCase) &&
+                      string.Equals(r.ToCharacterName.Trim(), fromName, StringComparison.OrdinalIgnoreCase))));
                 if (existingRel is not null)
                 {
                     if (!string.IsNullOrWhiteSpace(relType)) existingRel.RelationType = relType;
@@ -322,6 +386,7 @@ public static class StoryBibleService
 
             case SettingCandidateKind.Lore:
                 var existingLore = bible.LoreEntries.FirstOrDefault(l =>
+                    l.IsEnabled &&
                     string.Equals(l.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
                 if (existingLore is not null)
                 {

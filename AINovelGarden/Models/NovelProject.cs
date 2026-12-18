@@ -43,6 +43,19 @@ public sealed class CharacterProfile
 {
     public string Id { get; set; } = $"char-{Guid.NewGuid().ToString("N")[..8]}";
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Optional management label to distinguish multiple cards with the same in-story Name
+    /// (e.g., "入学当初", "修行後", "魔法大会編", "終盤"). Does not affect the in-story Name.
+    /// </summary>
+    public string ManagementLabel { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether this character card is active for AI Story Bible context.
+    /// Defaults to true so all existing and newly created cards remain enabled.
+    /// </summary>
+    public bool IsEnabled { get; set; } = true;
+
     public string Reading { get; set; } = string.Empty;
     public string Role { get; set; } = string.Empty;
     public string Appearance { get; set; } = string.Empty;
@@ -58,11 +71,17 @@ public sealed class CharacterProfile
 
     [JsonIgnore]
     public string DisplayName => string.IsNullOrWhiteSpace(Name) ? LocalizationService.Instance.Get("Common.UnnamedCharacter") : Name;
+
+    [JsonIgnore]
+    public string ScopeDisplayName => string.IsNullOrWhiteSpace(ManagementLabel)
+        ? DisplayName
+        : $"{DisplayName} [{ManagementLabel.Trim()}]";
 }
 
 public sealed class CharacterRelationship
 {
     public string Id { get; set; } = $"rel-{Guid.NewGuid().ToString("N")[..8]}";
+    public bool IsEnabled { get; set; } = true;
     public string FromCharacterName { get; set; } = string.Empty;
     public string ToCharacterName { get; set; } = string.Empty;
     public string RelationType { get; set; } = string.Empty;
@@ -77,11 +96,28 @@ public sealed class LoreEntry
     public string Id { get; set; } = $"lore-{Guid.NewGuid().ToString("N")[..8]}";
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Optional management label to distinguish multiple lore cards with the same in-story Name
+    /// (e.g., "崩壊前", "再建後", "初期設定", "終盤"). Does not affect the in-story Name.
+    /// </summary>
+    public string ManagementLabel { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether this lore card is active for AI Story Bible context.
+    /// Defaults to true so all existing and newly created cards remain enabled.
+    /// </summary>
+    public bool IsEnabled { get; set; } = true;
+
     [JsonConverter(typeof(JsonStringEnumConverter<LoreCategory>))]
     public LoreCategory Category { get; set; } = LoreCategory.Location;
 
     public string Summary { get; set; } = string.Empty;
     public string Details { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public string ScopeDisplayName => string.IsNullOrWhiteSpace(ManagementLabel)
+        ? Name
+        : $"{Name} [{ManagementLabel.Trim()}]";
 
     [JsonIgnore]
     public string CategoryDisplayName => Category switch
@@ -121,10 +157,16 @@ public sealed class ForeshadowingEntry
 public sealed class TimelineEvent
 {
     public string Id { get; set; } = $"ev-{Guid.NewGuid().ToString("N")[..8]}";
+    public bool IsEnabled { get; set; } = true;
     public string EpisodeLabel { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public string CharacterChanges { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public string DisplayLabel => string.IsNullOrWhiteSpace(EpisodeLabel)
+        ? Title
+        : string.IsNullOrWhiteSpace(Title) ? EpisodeLabel : $"[{EpisodeLabel}] {Title}";
 }
 
 public sealed class ConsultationMessage

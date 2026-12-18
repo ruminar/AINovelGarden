@@ -166,7 +166,30 @@ public sealed class EpisodeItemViewModel : ObservableObject
     }
 }
 
-public sealed class CharacterItemViewModel : ObservableObject
+public abstract class ReorderableBibleItemViewModel : ObservableObject
+{
+    private bool _isDropInsertBefore;
+    public bool IsDropInsertBefore
+    {
+        get => _isDropInsertBefore;
+        set => SetProperty(ref _isDropInsertBefore, value);
+    }
+
+    private bool _isDropInsertAfter;
+    public bool IsDropInsertAfter
+    {
+        get => _isDropInsertAfter;
+        set => SetProperty(ref _isDropInsertAfter, value);
+    }
+
+    public void ClearDropIndicators()
+    {
+        IsDropInsertBefore = false;
+        IsDropInsertAfter = false;
+    }
+}
+
+public sealed class CharacterItemViewModel : ReorderableBibleItemViewModel
 {
     public CharacterProfile Model { get; }
 
@@ -180,8 +203,53 @@ public sealed class CharacterItemViewModel : ObservableObject
     public string Name
     {
         get => Model.Name;
-        set { if (Model.Name != value) { Model.Name = value; OnPropertyChanged(); OnPropertyChanged(nameof(DisplayName)); } }
+        set
+        {
+            if (Model.Name != value)
+            {
+                Model.Name = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(DisplayName));
+                OnPropertyChanged(nameof(ScopeDisplayName));
+            }
+        }
     }
+
+    public string ManagementLabel
+    {
+        get => Model.ManagementLabel;
+        set
+        {
+            var normalized = value ?? string.Empty;
+            if (Model.ManagementLabel != normalized)
+            {
+                Model.ManagementLabel = normalized;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasManagementLabel));
+                OnPropertyChanged(nameof(ScopeDisplayName));
+            }
+        }
+    }
+
+    public bool HasManagementLabel => !string.IsNullOrWhiteSpace(Model.ManagementLabel);
+
+    public bool IsEnabled
+    {
+        get => Model.IsEnabled;
+        set
+        {
+            if (Model.IsEnabled != value)
+            {
+                Model.IsEnabled = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsDisabled));
+                OnPropertyChanged(nameof(CardOpacity));
+            }
+        }
+    }
+
+    public bool IsDisabled => !Model.IsEnabled;
+    public double CardOpacity => Model.IsEnabled ? 1.0 : 0.52;
 
     public string Reading
     {
@@ -226,13 +294,18 @@ public sealed class CharacterItemViewModel : ObservableObject
     }
 
     public string DisplayName => Model.DisplayName;
+    public string ScopeDisplayName => Model.ScopeDisplayName;
     public int LinkedAssetCount => Model.ReferenceAssetIds.Count;
 
     public void RefreshAssetCount() => OnPropertyChanged(nameof(LinkedAssetCount));
-    public void NotifyLanguageChanged() => OnPropertyChanged(nameof(DisplayName));
+    public void NotifyLanguageChanged()
+    {
+        OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(ScopeDisplayName));
+    }
 }
 
-public sealed class RelationshipItemViewModel : ObservableObject
+public sealed class RelationshipItemViewModel : ReorderableBibleItemViewModel
 {
     public CharacterRelationship Model { get; }
 
@@ -240,6 +313,26 @@ public sealed class RelationshipItemViewModel : ObservableObject
     {
         Model = model;
     }
+
+    public string Id => Model.Id;
+
+    public bool IsEnabled
+    {
+        get => Model.IsEnabled;
+        set
+        {
+            if (Model.IsEnabled != value)
+            {
+                Model.IsEnabled = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsDisabled));
+                OnPropertyChanged(nameof(CardOpacity));
+            }
+        }
+    }
+
+    public bool IsDisabled => !Model.IsEnabled;
+    public double CardOpacity => Model.IsEnabled ? 1.0 : 0.52;
 
     public string FromCharacterName
     {
@@ -268,7 +361,7 @@ public sealed class RelationshipItemViewModel : ObservableObject
     public string SummaryLine => Model.SummaryLine;
 }
 
-public sealed class LoreItemViewModel : ObservableObject
+public sealed class LoreItemViewModel : ReorderableBibleItemViewModel
 {
     public LoreEntry Model { get; }
 
@@ -277,11 +370,58 @@ public sealed class LoreItemViewModel : ObservableObject
         Model = model;
     }
 
+    public string Id => Model.Id;
+
     public string Name
     {
         get => Model.Name;
-        set { if (Model.Name != value) { Model.Name = value; OnPropertyChanged(); } }
+        set
+        {
+            if (Model.Name != value)
+            {
+                Model.Name = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(ScopeDisplayName));
+            }
+        }
     }
+
+    public string ManagementLabel
+    {
+        get => Model.ManagementLabel;
+        set
+        {
+            var normalized = value ?? string.Empty;
+            if (Model.ManagementLabel != normalized)
+            {
+                Model.ManagementLabel = normalized;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasManagementLabel));
+                OnPropertyChanged(nameof(ScopeDisplayName));
+            }
+        }
+    }
+
+    public bool HasManagementLabel => !string.IsNullOrWhiteSpace(Model.ManagementLabel);
+
+    public bool IsEnabled
+    {
+        get => Model.IsEnabled;
+        set
+        {
+            if (Model.IsEnabled != value)
+            {
+                Model.IsEnabled = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsDisabled));
+                OnPropertyChanged(nameof(CardOpacity));
+            }
+        }
+    }
+
+    public bool IsDisabled => !Model.IsEnabled;
+    public double CardOpacity => Model.IsEnabled ? 1.0 : 0.52;
+    public string ScopeDisplayName => Model.ScopeDisplayName;
 
     public LoreCategory Category
     {
@@ -305,7 +445,7 @@ public sealed class LoreItemViewModel : ObservableObject
     public void NotifyLanguageChanged() => OnPropertyChanged(nameof(CategoryDisplayName));
 }
 
-public sealed class ForeshadowingItemViewModel : ObservableObject
+public sealed class ForeshadowingItemViewModel : ReorderableBibleItemViewModel
 {
     public ForeshadowingEntry Model { get; }
 
@@ -348,7 +488,7 @@ public sealed class ForeshadowingItemViewModel : ObservableObject
     public void NotifyLanguageChanged() => OnPropertyChanged(nameof(StatusDisplayName));
 }
 
-public sealed class TimelineEventItemViewModel : ObservableObject
+public sealed class TimelineEventItemViewModel : ReorderableBibleItemViewModel
 {
     public TimelineEvent Model { get; }
 
@@ -357,16 +497,36 @@ public sealed class TimelineEventItemViewModel : ObservableObject
         Model = model;
     }
 
+    public string Id => Model.Id;
+
+    public bool IsEnabled
+    {
+        get => Model.IsEnabled;
+        set
+        {
+            if (Model.IsEnabled != value)
+            {
+                Model.IsEnabled = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsDisabled));
+                OnPropertyChanged(nameof(CardOpacity));
+            }
+        }
+    }
+
+    public bool IsDisabled => !Model.IsEnabled;
+    public double CardOpacity => Model.IsEnabled ? 1.0 : 0.52;
+
     public string EpisodeLabel
     {
         get => Model.EpisodeLabel;
-        set { if (Model.EpisodeLabel != value) { Model.EpisodeLabel = value; OnPropertyChanged(); } }
+        set { if (Model.EpisodeLabel != value) { Model.EpisodeLabel = value; OnPropertyChanged(); OnPropertyChanged(nameof(DisplayLabel)); } }
     }
 
     public string Title
     {
         get => Model.Title;
-        set { if (Model.Title != value) { Model.Title = value; OnPropertyChanged(); } }
+        set { if (Model.Title != value) { Model.Title = value; OnPropertyChanged(); OnPropertyChanged(nameof(DisplayLabel)); } }
     }
 
     public string Description
@@ -380,6 +540,8 @@ public sealed class TimelineEventItemViewModel : ObservableObject
         get => Model.CharacterChanges;
         set { if (Model.CharacterChanges != value) { Model.CharacterChanges = value; OnPropertyChanged(); } }
     }
+
+    public string DisplayLabel => Model.DisplayLabel;
 }
 
 public sealed class CandidateItemViewModel : ObservableObject
@@ -415,6 +577,33 @@ public sealed class CandidateItemViewModel : ObservableObject
                 .Where(s => !string.IsNullOrWhiteSpace(s));
             return string.Join(" / ", parts);
         }
+    }
+}
+
+public sealed class RedundancySuggestionViewModel : ObservableObject
+{
+    public RedundancySuggestion Model { get; }
+
+    public RedundancySuggestionViewModel(RedundancySuggestion model)
+    {
+        Model = model;
+    }
+
+    public string Id => Model.Id;
+    public RedundancyCategory Category => Model.Category;
+    public string CategoryDisplayName => Model.CategoryDisplayName;
+    public string BeforeText => Model.BeforeText;
+    public string AfterText => Model.AfterText;
+    public string AfterDisplayText => Model.AfterDisplayText;
+    public bool IsDeletion => Model.IsDeletion;
+    public string Reason => Model.Reason;
+    public string ReferenceNote => Model.ReferenceNote;
+    public bool HasReferenceNote => !string.IsNullOrWhiteSpace(Model.ReferenceNote);
+
+    public void NotifyLanguageChanged()
+    {
+        OnPropertyChanged(nameof(CategoryDisplayName));
+        OnPropertyChanged(nameof(AfterDisplayText));
     }
 }
 

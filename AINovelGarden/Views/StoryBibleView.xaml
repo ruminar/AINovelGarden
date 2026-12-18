@@ -98,18 +98,60 @@
                                  BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,6" Background="{DynamicResource CardBgBrush}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding DisplayName}" FontWeight="Bold" FontSize="13" />
-                                            <TextBlock Text="{Binding Role}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                                <TextBlock Text="{infra:Loc Main.Nav.Assets}" FontSize="10.5" Foreground="{DynamicResource AccentBrush}" />
-                                                <TextBlock Text=": " FontSize="10.5" Foreground="{DynamicResource AccentBrush}" />
-                                                <TextBlock Text="{Binding LinkedAssetCount}" FontSize="10.5" Foreground="{DynamicResource AccentBrush}" />
-                                                <TextBlock Text="{infra:Loc Bible.Char.LinkedRefsSuffix}" FontSize="10.5" Foreground="{DynamicResource AccentBrush}" Margin="2,0,0,0" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Border>
+                                    <StackPanel Background="Transparent"
+                                                AllowDrop="True"
+                                                PreviewMouseLeftButtonDown="BibleItem_PreviewMouseLeftButtonDown"
+                                                PreviewMouseMove="BibleItem_PreviewMouseMove"
+                                                DragOver="BibleItem_DragOver"
+                                                DragLeave="BibleItem_DragLeave"
+                                                Drop="BibleItem_Drop"
+                                                ContextMenuOpening="CharacterCard_ContextMenuOpening">
+                                        <StackPanel.ContextMenu>
+                                            <ContextMenu />
+                                        </StackPanel.ContextMenu>
+                                        <Border Height="2.5" CornerRadius="1.25" Background="{DynamicResource AccentBrush}" Margin="2,0,2,2"
+                                                Visibility="{Binding IsDropInsertBefore, Converter={StaticResource BoolToVis}}" />
+                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,6" Background="{DynamicResource CardBgBrush}"
+                                                Opacity="{Binding CardOpacity}">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Left" Text="⋮⋮" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"
+                                                           VerticalAlignment="Center" Margin="0,0,7,0" Cursor="SizeAll" ToolTip="{infra:Loc Bible.DragHandleTooltip}" />
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <Border DockPanel.Dock="Right"
+                                                                Background="{DynamicResource SurfaceMutedBrush}"
+                                                                BorderBrush="{DynamicResource BorderBrush}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="99"
+                                                                Padding="6,1"
+                                                                Margin="6,0,0,0"
+                                                                VerticalAlignment="Center"
+                                                                Visibility="{Binding IsDisabled, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock Text="{infra:Loc Bible.Char.DisabledBadge}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                        </Border>
+                                                        <TextBlock Text="{Binding DisplayName}" FontWeight="Bold" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    </DockPanel>
+                                                    <Border Background="{DynamicResource AccentSoftBrush}"
+                                                            CornerRadius="4"
+                                                            Padding="5,1"
+                                                            HorizontalAlignment="Left"
+                                                            Margin="0,3,0,1"
+                                                            Visibility="{Binding HasManagementLabel, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="{Binding ManagementLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Role}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                        <TextBlock Text="{infra:Loc Main.Nav.Assets}" FontSize="10.5" Foreground="{DynamicResource AccentBrush}" />
+                                                        <TextBlock Text=": " FontSize="10.5" Foreground="{DynamicResource AccentBrush}" />
+                                                        <TextBlock Text="{Binding LinkedAssetCount}" FontSize="10.5" Foreground="{DynamicResource AccentBrush}" />
+                                                        <TextBlock Text="{infra:Loc Bible.Char.LinkedRefsSuffix}" FontSize="10.5" Foreground="{DynamicResource AccentBrush}" Margin="2,0,0,0" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                        <Border Height="2.5" CornerRadius="1.25" Background="{DynamicResource AccentBrush}" Margin="2,-4,2,4"
+                                                Visibility="{Binding IsDropInsertAfter, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
@@ -123,8 +165,16 @@
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelectedCharacter, Converter={StaticResource BoolToVis}}">
                             <StackPanel DataContext="{Binding SelectedCharacter}">
                                 <DockPanel Margin="0,0,0,10">
-                                    <Button DockPanel.Dock="Right" Content="{infra:Loc Bible.Char.DeleteButton}" Style="{StaticResource DangerButtonStyle}"
-                                            Command="{Binding DataContext.DeleteCharacterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    <Border DockPanel.Dock="Right"
+                                            Background="{DynamicResource SurfaceMutedBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="99"
+                                            Padding="9,3"
+                                            VerticalAlignment="Center"
+                                            Visibility="{Binding IsDisabled, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{infra:Loc Bible.Char.DisabledNotice}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    </Border>
                                     <TextBlock Text="{infra:Loc Bible.Char.ProfileHeader}" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
                                 </DockPanel>
                                 <Grid Margin="0,0,0,10">
@@ -132,18 +182,25 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="10" />
                                         <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="10" />
-                                        <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="8" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Grid.Row="0" Grid.Column="0">
                                         <TextBlock Text="{infra:Loc Bible.Char.NameLabel}" Style="{StaticResource FieldLabelStyle}" />
                                         <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2">
+                                    <StackPanel Grid.Row="0" Grid.Column="2">
+                                        <TextBlock Text="{infra:Loc Bible.Char.ManagementLabel}" Style="{StaticResource FieldLabelStyle}" ToolTip="{infra:Loc Bible.Char.ManagementLabelTooltip}" />
+                                        <TextBox Text="{Binding ManagementLabel, UpdateSourceTrigger=PropertyChanged}" ToolTip="{infra:Loc Bible.Char.ManagementLabelTooltip}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.Column="0">
                                         <TextBlock Text="{infra:Loc Bible.Char.ReadingLabel}" Style="{StaticResource FieldLabelStyle}" />
                                         <TextBox Text="{Binding Reading, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="4">
+                                    <StackPanel Grid.Row="2" Grid.Column="2">
                                         <TextBlock Text="{infra:Loc Bible.Char.RoleLabel}" Style="{StaticResource FieldLabelStyle}" />
                                         <TextBox Text="{Binding Role, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
@@ -210,28 +267,52 @@
                         <ItemsControl ItemsSource="{Binding BibleRelationships}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8" Background="{DynamicResource SurfaceSubtleBrush}">
-                                        <StackPanel>
-                                            <Grid Margin="0,0,0,6">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="26" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="10" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBox Grid.Column="0" Text="{Binding FromCharacterName, UpdateSourceTrigger=PropertyChanged}" ToolTip="{infra:Loc Bible.Rel.FromLabel}" />
-                                                <TextBlock Grid.Column="1" Text="⇔" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" />
-                                                <TextBox Grid.Column="2" Text="{Binding ToCharacterName, UpdateSourceTrigger=PropertyChanged}" ToolTip="{infra:Loc Bible.Rel.ToLabel}" />
-                                                <TextBox Grid.Column="4" Text="{Binding RelationType, UpdateSourceTrigger=PropertyChanged}" ToolTip="{infra:Loc Bible.Rel.TypeLabel}" />
-                                                <Button Grid.Column="5" Content="{infra:Loc Common.Delete}" Style="{StaticResource DangerButtonStyle}" Padding="8,4" Margin="8,0,0,0"
-                                                        Command="{Binding DataContext.DeleteRelationshipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}" />
-                                            </Grid>
-                                            <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" ToolTip="{infra:Loc Bible.Rel.DescLabel}" />
-                                        </StackPanel>
-                                    </Border>
+                                    <StackPanel Background="Transparent"
+                                                AllowDrop="True"
+                                                PreviewMouseLeftButtonDown="BibleItem_PreviewMouseLeftButtonDown"
+                                                PreviewMouseMove="BibleItem_PreviewMouseMove"
+                                                DragOver="BibleItem_DragOver"
+                                                DragLeave="BibleItem_DragLeave"
+                                                Drop="BibleItem_Drop">
+                                        <Border Height="2.5" CornerRadius="1.25" Background="{DynamicResource AccentBrush}" Margin="2,0,2,3"
+                                                Visibility="{Binding IsDropInsertBefore, Converter={StaticResource BoolToVis}}" />
+                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8" Background="{DynamicResource SurfaceSubtleBrush}"
+                                                Opacity="{Binding CardOpacity}">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Left" Background="Transparent" Padding="2,4,6,4" VerticalAlignment="Stretch" Cursor="SizeAll" ToolTip="{infra:Loc Bible.DragHandleTooltip}">
+                                                    <TextBlock Text="⋮⋮" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                                                </Border>
+                                                <CheckBox DockPanel.Dock="Left"
+                                                          IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                          VerticalAlignment="Center"
+                                                          Margin="0,0,8,0"
+                                                          ToolTip="{infra:Loc Bible.Rel.EnableTooltip}" />
+                                                <StackPanel>
+                                                    <Grid Margin="0,0,0,6">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="26" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="10" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBox Grid.Column="0" Text="{Binding FromCharacterName, UpdateSourceTrigger=PropertyChanged}" ToolTip="{infra:Loc Bible.Rel.FromLabel}" />
+                                                        <TextBlock Grid.Column="1" Text="⇔" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" />
+                                                        <TextBox Grid.Column="2" Text="{Binding ToCharacterName, UpdateSourceTrigger=PropertyChanged}" ToolTip="{infra:Loc Bible.Rel.ToLabel}" />
+                                                        <TextBox Grid.Column="4" Text="{Binding RelationType, UpdateSourceTrigger=PropertyChanged}" ToolTip="{infra:Loc Bible.Rel.TypeLabel}" />
+                                                        <Button Grid.Column="5" Content="⋯" Style="{StaticResource SecondaryButtonStyle}"
+                                                                FontWeight="Bold" Padding="9,4" Margin="8,0,0,0" MinWidth="32"
+                                                                Click="RelationshipMenuButton_Click"
+                                                                ToolTip="{infra:Loc Bible.Rel.MenuTooltip}" />
+                                                    </Grid>
+                                                    <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" ToolTip="{infra:Loc Bible.Rel.DescLabel}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                        <Border Height="2.5" CornerRadius="1.25" Background="{DynamicResource AccentBrush}" Margin="2,-5,2,5"
+                                                Visibility="{Binding IsDropInsertAfter, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -256,13 +337,55 @@
                                  BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,6" Background="{DynamicResource CardBgBrush}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding CategoryDisplayName}" FontSize="10.5" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
-                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" />
-                                            <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                    </Border>
+                                    <StackPanel Background="Transparent"
+                                                AllowDrop="True"
+                                                PreviewMouseLeftButtonDown="BibleItem_PreviewMouseLeftButtonDown"
+                                                PreviewMouseMove="BibleItem_PreviewMouseMove"
+                                                DragOver="BibleItem_DragOver"
+                                                DragLeave="BibleItem_DragLeave"
+                                                Drop="BibleItem_Drop"
+                                                ContextMenuOpening="LoreCard_ContextMenuOpening">
+                                        <StackPanel.ContextMenu>
+                                            <ContextMenu />
+                                        </StackPanel.ContextMenu>
+                                        <Border Height="2.5" CornerRadius="1.25" Background="{DynamicResource AccentBrush}" Margin="2,0,2,2"
+                                                Visibility="{Binding IsDropInsertBefore, Converter={StaticResource BoolToVis}}" />
+                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,6" Background="{DynamicResource CardBgBrush}"
+                                                Opacity="{Binding CardOpacity}">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Left" Text="⋮⋮" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"
+                                                           VerticalAlignment="Center" Margin="0,0,7,0" Cursor="SizeAll" ToolTip="{infra:Loc Bible.DragHandleTooltip}" />
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <Border DockPanel.Dock="Right"
+                                                                Background="{DynamicResource SurfaceMutedBrush}"
+                                                                BorderBrush="{DynamicResource BorderBrush}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="99"
+                                                                Padding="6,1"
+                                                                Margin="6,0,0,0"
+                                                                VerticalAlignment="Center"
+                                                                Visibility="{Binding IsDisabled, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock Text="{infra:Loc Bible.Char.DisabledBadge}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                        </Border>
+                                                        <TextBlock Text="{Binding CategoryDisplayName}" FontSize="10.5" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                                    <Border Background="{DynamicResource AccentSoftBrush}"
+                                                            CornerRadius="4"
+                                                            Padding="5,1"
+                                                            HorizontalAlignment="Left"
+                                                            Margin="0,3,0,1"
+                                                            Visibility="{Binding HasManagementLabel, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="{Binding ManagementLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                        <Border Height="2.5" CornerRadius="1.25" Background="{DynamicResource AccentBrush}" Margin="2,-4,2,4"
+                                                Visibility="{Binding IsDropInsertAfter, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
@@ -276,13 +399,23 @@
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelectedLore, Converter={StaticResource BoolToVis}}">
                             <StackPanel DataContext="{Binding SelectedLore}">
                                 <DockPanel Margin="0,0,0,10">
-                                    <Button DockPanel.Dock="Right" Content="{infra:Loc Bible.Lore.DeleteButton}" Style="{StaticResource DangerButtonStyle}"
-                                            Command="{Binding DataContext.DeleteLoreEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    <Border DockPanel.Dock="Right"
+                                            Background="{DynamicResource SurfaceMutedBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="99"
+                                            Padding="9,3"
+                                            VerticalAlignment="Center"
+                                            Visibility="{Binding IsDisabled, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{infra:Loc Bible.Char.DisabledNotice}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    </Border>
                                     <TextBlock Text="{infra:Loc Bible.Lore.DetailHeader}" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
                                 </DockPanel>
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="1.4*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="10" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
@@ -291,6 +424,10 @@
                                         <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
+                                        <TextBlock Text="{infra:Loc Bible.Char.ManagementLabel}" Style="{StaticResource FieldLabelStyle}" ToolTip="{infra:Loc Bible.Lore.ManagementLabelTooltip}" />
+                                        <TextBox Text="{Binding ManagementLabel, UpdateSourceTrigger=PropertyChanged}" ToolTip="{infra:Loc Bible.Lore.ManagementLabelTooltip}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
                                         <TextBlock Text="{infra:Loc Bible.Lore.CategoryLabel}" Style="{StaticResource FieldLabelStyle}" />
                                         <ComboBox ItemsSource="{Binding DataContext.LoreCategoryOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                   DisplayMemberPath="DisplayName"
@@ -320,25 +457,49 @@
                             <ItemsControl ItemsSource="{Binding BibleTimelineEvents}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8" Background="{DynamicResource SurfaceSubtleBrush}">
-                                            <StackPanel>
-                                                <Grid Margin="0,0,0,6">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="120" />
-                                                        <ColumnDefinition Width="8" />
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBox Grid.Column="0" Text="{Binding EpisodeLabel, UpdateSourceTrigger=PropertyChanged}" ToolTip="{infra:Loc Bible.Timeline.EpisodeLabel}" />
-                                                    <TextBox Grid.Column="2" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold" ToolTip="{infra:Loc Bible.Timeline.TitleLabel}" />
-                                                    <Button Grid.Column="3" Content="{infra:Loc Common.Delete}" Style="{StaticResource DangerButtonStyle}" Padding="8,4" Margin="8,0,0,0"
-                                                            Command="{Binding DataContext.DeleteTimelineEventCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                            CommandParameter="{Binding}" />
-                                                </Grid>
-                                                <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,5" ToolTip="{infra:Loc Bible.Timeline.DescLabel}" />
-                                                <TextBox Text="{Binding CharacterChanges, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" ToolTip="{infra:Loc Bible.Timeline.ChangesLabel}" />
-                                            </StackPanel>
-                                        </Border>
+                                        <StackPanel Background="Transparent"
+                                                    AllowDrop="True"
+                                                    PreviewMouseLeftButtonDown="BibleItem_PreviewMouseLeftButtonDown"
+                                                    PreviewMouseMove="BibleItem_PreviewMouseMove"
+                                                    DragOver="BibleItem_DragOver"
+                                                    DragLeave="BibleItem_DragLeave"
+                                                    Drop="BibleItem_Drop">
+                                            <Border Height="2.5" CornerRadius="1.25" Background="{DynamicResource AccentBrush}" Margin="2,0,2,3"
+                                                    Visibility="{Binding IsDropInsertBefore, Converter={StaticResource BoolToVis}}" />
+                                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8" Background="{DynamicResource SurfaceSubtleBrush}"
+                                                    Opacity="{Binding CardOpacity}">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Left" Background="Transparent" Padding="2,4,6,4" VerticalAlignment="Stretch" Cursor="SizeAll" ToolTip="{infra:Loc Bible.DragHandleTooltip}">
+                                                        <TextBlock Text="⋮⋮" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <CheckBox DockPanel.Dock="Left"
+                                                              IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                              VerticalAlignment="Center"
+                                                              Margin="0,0,8,0"
+                                                              ToolTip="{infra:Loc Bible.Timeline.EnableTooltip}" />
+                                                    <StackPanel>
+                                                        <Grid Margin="0,0,0,6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="120" />
+                                                                <ColumnDefinition Width="8" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBox Grid.Column="0" Text="{Binding EpisodeLabel, UpdateSourceTrigger=PropertyChanged}" ToolTip="{infra:Loc Bible.Timeline.EpisodeLabel}" />
+                                                            <TextBox Grid.Column="2" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold" ToolTip="{infra:Loc Bible.Timeline.TitleLabel}" />
+                                                            <Button Grid.Column="3" Content="⋯" Style="{StaticResource SecondaryButtonStyle}"
+                                                                    FontWeight="Bold" Padding="9,4" Margin="8,0,0,0" MinWidth="32"
+                                                                    Click="TimelineEventMenuButton_Click"
+                                                                    ToolTip="{infra:Loc Bible.Timeline.MenuTooltip}" />
+                                                        </Grid>
+                                                        <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,5" ToolTip="{infra:Loc Bible.Timeline.DescLabel}" />
+                                                        <TextBox Text="{Binding CharacterChanges, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" ToolTip="{infra:Loc Bible.Timeline.ChangesLabel}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                            <Border Height="2.5" CornerRadius="1.25" Background="{DynamicResource AccentBrush}" Margin="2,-5,2,5"
+                                                    Visibility="{Binding IsDropInsertAfter, Converter={StaticResource BoolToVis}}" />
+                                        </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -385,19 +546,35 @@
                                  BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,6" Background="{DynamicResource CardBgBrush}">
-                                        <StackPanel>
-                                            <Border Background="{Binding Status, Converter={StaticResource FshStatusToBrush}}" CornerRadius="99" Padding="7,1" HorizontalAlignment="Left" Margin="0,0,0,4">
-                                                <TextBlock Text="{Binding StatusDisplayName}" Foreground="#FFFFFF" FontSize="10" FontWeight="SemiBold" />
-                                            </Border>
-                                            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="13" TextTrimming="CharacterEllipsis" />
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{infra:Loc Bible.Fsh.PlantedLabel}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                <TextBlock Text=": " FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                <TextBlock Text="{Binding PlantedInEpisode}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Border>
+                                    <StackPanel Background="Transparent"
+                                                AllowDrop="True"
+                                                PreviewMouseLeftButtonDown="BibleItem_PreviewMouseLeftButtonDown"
+                                                PreviewMouseMove="BibleItem_PreviewMouseMove"
+                                                DragOver="BibleItem_DragOver"
+                                                DragLeave="BibleItem_DragLeave"
+                                                Drop="BibleItem_Drop">
+                                        <Border Height="2.5" CornerRadius="1.25" Background="{DynamicResource AccentBrush}" Margin="2,0,2,2"
+                                                Visibility="{Binding IsDropInsertBefore, Converter={StaticResource BoolToVis}}" />
+                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,6" Background="{DynamicResource CardBgBrush}">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Left" Text="⋮⋮" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"
+                                                           VerticalAlignment="Center" Margin="0,0,7,0" Cursor="SizeAll" ToolTip="{infra:Loc Bible.DragHandleTooltip}" />
+                                                <StackPanel>
+                                                    <Border Background="{Binding Status, Converter={StaticResource FshStatusToBrush}}" CornerRadius="99" Padding="7,1" HorizontalAlignment="Left" Margin="0,0,0,4">
+                                                        <TextBlock Text="{Binding StatusDisplayName}" Foreground="#FFFFFF" FontSize="10" FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{infra:Loc Bible.Fsh.PlantedLabel}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                        <TextBlock Text=": " FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                        <TextBlock Text="{Binding PlantedInEpisode}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                        <Border Height="2.5" CornerRadius="1.25" Background="{DynamicResource AccentBrush}" Margin="2,-4,2,4"
+                                                Visibility="{Binding IsDropInsertAfter, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>

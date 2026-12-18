@@ -12,18 +12,19 @@
 
 **AINovelGarden** は、AIと相談しながら物語や登場人物、世界観、挿絵を育てて長編・連載小説を共同執筆するための Windows x64 向けポータブルデスクトップアプリ（**.NET 10 / WPF**）です。
 
-Google AI Pro サブスクリプション枠を利用する **Antigravity CLI（`agy`）** を標準バックエンドとして採用し、無断で従量課金 API へ切り替えない安全な設計、独自データベースを使わない汎用ファイル保存、青空文庫形式を含む 4 形式エクスポート、署名検証・起動確認・自動復旧付きの **自動アップデート** を備えています。
+Google AI Pro サブスクリプション枠を利用する **Antigravity CLI（`agy`）** に加えて、ローカル／LAN 上の LLM サーバーと連携できる **Ollama** に対応し（サブスクリプション未契約でも小説執筆が可能）、無断で他のエンジンや従量課金 API へ切り替えない安全な設計、独自データベースを使わない汎用ファイル保存、青空文庫形式を含む 4 形式エクスポート、署名検証・起動確認・自動復旧付きの **自動アップデート** を備えています。
 
 ### 主な機能
 
 1. **作品・章・話の3階層ツリー管理 & AI共同執筆**
    - 左ペインの3階層ツリービュー（**作品 → 章／未分類 → 話** および **未所属の話**）で長編・連載から単発原稿まで一元管理できます。
-   - **作品表示管理ウインドウ**でツリーに表示する作品を選択でき（非表示でもデータは一切削除されません）、作品・章・話の**ドラッグ＆ドロップ並べ替え**（番号とは独立管理・保存復元）、**名称変更**、**所属変更・解除（未分類／未所属）**、**章番号・話番号の振り直し／番号順復元**に対応しています。
+   - **作品表示管理ウインドウ**でツリーに表示する作品を選択でき（非表示でもデータは一切削除されません）、作品・章・話の**ドラッグ＆ドロップ並べ替え**（番号とは独立管理・保存復元）、**名称変更**、**所属変更・解除（未分類／未所属）**、**章番号・話番号の振り直し／番号順復元**、および「話」の右クリックメニューからの**新規話追加**に対応しています。
    - 作品・章ごとの最後に執筆していた話の記憶・復元、展開状態の保存、変更追跡とキャッシュによる高速な起動・切り替えを備えています。
-   - 大まかな展開メモや箇条書き指示から、ブログ記事風ではなく小説として自然な地の文・会話文・情景描写を生成し、本文の手動編集・選択箇所の部分修正・全体修正・続きの執筆・過去話の修正に対応します（未所属の話でも執筆・AI生成・挿絵生成・プレビュー・4形式出力が可能）。
-   - **AI相談室（チャット）** で作品の設定資料とあらすじを踏まえながら展開や伏線回収を相談できます（`Ctrl＋Enter` で送信、`Enter` 単独で改行、日本語 IME 変換確定時の誤送信防止、応答待ち中の重複送信防止に対応）。
+   - 大まかな展開メモや箇条書き指示から、ブログ記事風ではなく小説として自然な地の文・会話文・情景描写を生成し、本文の手動編集・選択箇所の部分修正・全体修正・続きの執筆・過去話の修正に対応します（未所属の話でも執筆・AI生成・挿絵生成・プレビュー・4形式出力が可能）。「AI執筆・修正」エリアおよび **AI相談室（チャット）** の入力欄すべてで `Ctrl＋Enter` 送信（`Enter` 単独で改行、日本語 IME 変換確定時の誤送信防止、応答待ち中の重複送信防止）に対応しています。
+   - **冗長性チェック機能（Antigravity / Ollama 両対応）**：現在の話と直前の数話を比較資料としてAIへ渡し、容姿・情景・心理・設定説明・意味／展開の重複や過剰な修飾を構造化データで検出します（意図的な反復表現や伏線・必要情報は保持）。変更前・変更後・変更理由を確認しながら**個別承認・一括承認**でき、承認された箇所のみを本文全体を再生成せずに直接修正します（検査時点から本文が手動変更された場合は適用を安全にブロックします）。
 2. **作品単位の設定資料（Story Bible）管理 & 矛盾チェック**
-   - 世界観・舞台設定、文体ルール、登場人物（容姿・性格・口調・能力・変化・専用参考画像）、人物間の関係、固有設定（地名・施設・組織・魔法・道具・文化）、過去エピソードのあらすじ、重要な出来事・年表、未回収の伏線を管理できます。
+   - 世界観・舞台設定、文体ルール、登場人物（容姿・性格・口調・能力・変化・専用参考画像）、人物間の関係、固有設定（地名・施設・組織・魔法・道具・文化）、過去エピソードのあらすじ、重要な出来事・年表、未回収の伏線を管理でき、追加可能な各一覧は**ドラッグ＆ドロップで並べ替え**できます。
+   - 登場人物・固有設定・人物関係・出来事・年表は**複製・有効化・無効化・削除**に対応しており、物語の進行に伴う変化を別カードとして保持しながら、有効なカードのみを AI へ参照させられます（登場人物・固有設定では同名カード識別用の**管理用名称**も設定可能）。
    - AIが執筆中に新しく考案した人物・設定・伏線を **「AI新設定候補」** として抽出し、ワンクリックで正式な設定資料へ取り込めます。
    - 人間が設定を変更すると以降の AI 執筆へ即座に反映され、**「設定変更と過去本文の矛盾チェック」** で過去エピソードとの食い違いを確認できます。
 3. **承認フロー付き Nano Banana 挿絵生成**
@@ -44,9 +45,9 @@ Google AI Pro サブスクリプション枠を利用する **Antigravity CLI（
      - **Markdown ＋ 画像ファイル**
      - **青空文庫形式 ＋ 画像ファイル**（正式なルビ `｜漢字《かんじ》`・傍点・大/中/小見出し・改ページ・区切り線・実寸付き挿絵 `［＃説明（images/..., 横W×縦H）入る］`・`［＃キャプション］` 注記対応）
      - **HTML ＋ 画像ファイル**（ルビ・挿絵・横書き/縦書き切替・文字サイズ調整対応）
-6. **サブスクリプション枠保護 & 専用 CLI 作業領域**
-   - 未ログイン・クォータ上限・エラー時も無断で従量課金 API へ切り替えず、子プロセスから API キー環境変数を除外します。
-   - `agy` の作業ディレクトリは常に `data/cli-workspace/<job>/` に隔離されます。
+6. **複数文章生成エンジン（Antigravity CLI / Ollama） & サブスクリプション枠保護**
+   - 文章生成エンジンとして **Antigravity CLI（Google AI Pro サブスクリプション枠）** と **Ollama（ローカル／LAN LLM・サブスクリプション不要）** を自由に選択でき、挿絵生成方法（Nano Banana またはローカル画像差し替え）とは独立して管理できます。
+   - 未ログイン・接続失敗・クォータ上限・エラー時も無断で他のエンジンや従量課金 API へ切り替えず、Antigravity CLI 子プロセスからは API キー環境変数を除外して `data/cli-workspace/<job>/` に隔離します。
 7. **署名検証・起動確認・自動復旧付きの自動アップデート**
    - `ruminar/AINovelGarden` 専用の署名鍵（RSA-PSS / SHA-256）でマニフェストと ZIP を検証し、読み取り専用 `--probe` 起動確認に失敗した場合は自動で旧バージョンへ復旧します。**`data/` 配下の小説原稿・設定資料・挿絵・参考画像・設定・認証情報は一切消失しません。**
 
@@ -71,6 +72,23 @@ AINovelGarden は以下の **10言語** に対応しています（設定画面�
 - **変更手順**：アプリ上部の **「設定」** → **「0. 言語・表示・エディタ設定」** → **「表示言語・AI執筆言語」** から「システムに従う」または任意の言語を選択します。確認ダイアログで承認すると、アプリを再起動せずに即座に反映され `data/config/settings.json` へ保存されます。
 - **AI執筆との同期と安全性**：言語変更後、AI が新たに生成する小説本文・執筆相談・新設定候補・矛盾チェック・あらすじ・挿絵作画指示・キャプションなども選択言語で生成されます。既存の原稿・登場人物・世界観・プロット・参考画像などのユーザデータは一切変更・翻訳されず、AI の生成処理中は誤変更を防ぐため言語切替が無効化されます。
 
+### Ollama の接続・利用方法（Google AI サブスクリプション不要）
+
+ローカル PC または LAN 内の別 PC で稼働する **Ollama** を文章生成エンジンとして利用できます（Antigravity CLI のインストールやログインは不要です）。
+
+1. 利用する PC に [Ollama](https://ollama.com/) をインストールして起動し、任意のモデルをダウンロードしておきます。
+   ```powershell
+   ollama pull qwen2.5:14b
+   ```
+   - LAN 内の別 PC から接続する場合は、サーバー側 PC で環境変数 `OLLAMA_HOST=0.0.0.0:11434` を設定して Ollama を起動し、ファイアウォールでポート `11434` を許可してください。
+2. AINovelGarden の **「設定」→「1. 本文執筆・相談AI連携」** で **「Ollama（ローカル / LAN LLM・サブスクリプション不要）」** を選択します。
+3. **接続先 URL**（既定: `http://localhost:11434`、LAN 接続時は例: `http://192.168.1.50:11434`）を入力し、**「接続確認」** または **「モデル一覧を再取得」** を押します。
+4. 取得された一覧から使用する **モデル** を選択します。
+5. 必要に応じて **生成パラメータ**（コンテキストサイズ `num_ctx` / Temperature / Top P / 最大生成トークン数 `num_predict` / タイムアウト）を設定し、**「設定を保存」** を押します。
+   - 各パラメータは **空欄のままにするとモデル固有の既定値** が使用されます。
+   - 長編小説では設定資料や過去の話を含むため、**コンテキストサイズ（`num_ctx`）を `8192`〜`32768` 以上** に設定することを推奨します（入力が上限を超える場合は設定資料や指示を無断で切り捨てず、警告を表示して中断します）。
+6. 挿絵生成は文章生成エンジンとは独立しているため、Nano Banana の利用はもちろん、Nano Banana を使わない環境でも挿絵管理画面から **ローカル画像ファイルの選択・差し替え**、統合プレビュー、4 形式エクスポートをすべて利用できます。
+
 ### クイックスタート
 
 1. [GitHub Releases](https://github.com/ruminar/AINovelGarden/releases) から最新の `AINovelGarden-<version>-win-x64.zip` をダウンロードし、任意のフォルダへ展開します（インストーラー不要）。
@@ -88,7 +106,7 @@ AINovelGarden は以下の **10言語** に対応しています（設定画面�
 - **OS**: Windows 10 / 11 (x64)
 - **.NET ランタイム**: **.NET 10 Windows Desktop Runtime (x64)**（Framework-dependent 方式のため配布 ZIP に .NET ランタイムは同梱しません）
 - **WebView2 Runtime**: Windows 11 は標準搭載（Windows 10 で未導入の場合は Microsoft Edge WebView2 Runtime が必要）
-- **Antigravity CLI (`agy`)**: Google AI Pro サブスクリプション枠での小説執筆・Nano Banana 挿絵生成に必要
+- **Antigravity CLI (`agy`) または Ollama**: Google AI Pro サブスクリプション枠で利用する場合は Antigravity CLI、ローカル／LAN LLM で執筆する場合は Ollama が必要です（どちらか一方で利用可能）
 
 ### ポータブルディレクトリ構成
 
@@ -157,9 +175,11 @@ It uses **Antigravity CLI (`agy`)** by default on your Google AI Pro subscriptio
 
 ### Key Features
 
-- **3-Level Explorer Tree & Co-Writing**: Manage Novels → Chapters / Uncategorized → Stories plus Standalone Stories in a fast, persistent tree view with drag-and-drop reordering (independent of numbers), novel visibility filtering, renumbering & restore-by-number, and last-worked story restoration. Draft natural literary Japanese prose from outlines, continue writing, revise excerpts or full stories, and brainstorm in the AI Consultation chat (`Ctrl+Enter` to send, `Enter` for newline, Japanese IME-safe, duplicate-send guarded).
-- **Story Bible & Consistency Checking**: Manage world settings, writing style, characters (appearance, personality, speech style, abilities, linked character sheets), relationships, lore entries, episode summaries, timeline events, and foreshadowing—with AI candidate extraction and Bible-vs-manuscript consistency checks.
+- **3-Level Explorer Tree & Co-Writing**: Manage Novels → Chapters / Uncategorized → Stories plus Standalone Stories in a fast, persistent tree view with drag-and-drop reordering (independent of numbers), novel visibility filtering, renumbering & restore-by-number, adding a new story directly from a story node's context menu, and last-worked story restoration. Draft natural literary prose from outlines, continue writing, revise excerpts or full stories, and brainstorm in the AI Consultation chat—with IME-safe, duplicate-send-guarded `Ctrl+Enter` submission across both AI Writing/Revision panels and Consultation chat.
+- **Redundancy Check with Structured Patch Approval (Antigravity & Ollama)**: Compares the current story against recent preceding stories (read-only reference) to detect repeated appearance/scenery/psychology/exposition/plot details and excessive modifiers while preserving intentional repetition and foreshadowing. Displays before/after/reason cards with individual & bulk approval, directly patching only approved spans (no full-body regeneration) and safely blocking edits if the manuscript changed since the check.
+- **Story Bible, Card Lifecycle & Consistency Checking**: Manage world settings, writing style, characters, relationships, lore entries, episode summaries, timeline events, and foreshadowing—all addable lists support drag-and-drop reordering. Characters, lore entries, relationships, and timeline events support duplication (starting disabled), enable/disable toggling (filtering AI context cleanly), and deletion, with optional management labels for distinguishing same-name character/lore cards—plus AI candidate extraction and Bible-vs-manuscript consistency checks.
 - **Approval-Gated Nano Banana Illustrations**: AI illustration & placement suggestions, explicit approval gate, multi-reference image support per novel/character, version history (`v1`, `v2`, ...), local replacement, and integrated WebView2 preview.
+- **Flexible Text AI Engines (Antigravity CLI & Ollama)**: Choose between **Antigravity CLI** (Google AI Pro subscription) and **Ollama** (local or LAN LLM — no Google AI subscription or CLI login required) independently from illustration generation. Supports connection testing, model listing/refresh, optional generation parameters (`num_ctx`, `temperature`, `top_p`, `num_predict`, timeout — blank uses model defaults), streaming progress with cancellation, pre-flight context overflow warnings without silent truncation, strict JSON validation to protect existing manuscripts, and zero silent fallback to other engines or pay-as-you-go APIs.
 - **Multi-Language UI & Synchronized AI Writing (10 Languages)**: Supports Japanese (`ja`), English (`en`), Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), Korean (`ko`), German (`de`), French (`fr`), Spanish (`es`), Brazilian Portuguese (`pt-BR`), and Russian (`ru`). Defaults to your OS display language (falling back to English for unsupported locales) and switches live without restarting under **Settings → 0. Language, Display & Editor Settings → Display & AI Writing Language**. Future AI prose, consultations, setting extractions, consistency checks, and illustration prompts follow the selected language while existing user manuscripts and Story Bible data are never altered or translated; Japanese features (Aozora Bunko, vertical writing, ruby, paragraph indentation) remain available in all languages.
 - **Customizable Reading & Writing Experience**: Instant Light / Dark / System theme switching, Mincho / Gothic body font toggle, `Ctrl+MouseWheel` font zoom with safe bounds, independent horizontal/vertical paragraph indentation (non-destructive, no double-indentation, reflected in preview and exports), and saved resizable split panels.
 - **4 Standalone Export Formats**: UTF-8 Plain Text, Markdown + Images, Aozora Bunko + Images (ruby, emphasis dots, headings, page breaks, dimensioned illustrations, captions), and HTML + Images (horizontal/vertical reading toggle).

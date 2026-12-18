@@ -416,6 +416,111 @@ public sealed class ChapterStructureAndReorderingTests : IDisposable
         Assert.True(reloadedChA1Node.IsExpanded);
     }
 
+    [Fact]
+    public void StoryBibleDragReorder_ReordersAllAddableSections_PersistsOrderAndReflectsInMarkdownAndAi()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+
+        var ch1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" };
+        var novel = new NovelProject
+        {
+            Title = "設定資料並べ替え作品",
+            Chapters = [ch1],
+            Bible = new StoryBible
+            {
+                Characters =
+                [
+                    new CharacterProfile { Name = "キャラA", Role = "主人公" },
+                    new CharacterProfile { Name = "キャラB", Role = "相棒" },
+                    new CharacterProfile { Name = "キャラC", Role = "宿敵" }
+                ],
+                Relationships =
+                [
+                    new CharacterRelationship { FromCharacterName = "キャラA", ToCharacterName = "キャラB", RelationType = "相棒" },
+                    new CharacterRelationship { FromCharacterName = "キャラA", ToCharacterName = "キャラC", RelationType = "宿敵" },
+                    new CharacterRelationship { FromCharacterName = "キャラB", ToCharacterName = "キャラC", RelationType = "元同門" }
+                ],
+                LoreEntries =
+                [
+                    new LoreEntry { Name = "固有設定1", Category = LoreCategory.Location, Summary = "港町" },
+                    new LoreEntry { Name = "固有設定2", Category = LoreCategory.MagicOrSystem, Summary = "星術" },
+                    new LoreEntry { Name = "固有設定3", Category = LoreCategory.Organization, Summary = "観測団" }
+                ],
+                TimelineEvents =
+                [
+                    new TimelineEvent { EpisodeLabel = "第1話", Title = "出来事1" },
+                    new TimelineEvent { EpisodeLabel = "第2話", Title = "出来事2" },
+                    new TimelineEvent { EpisodeLabel = "第3話", Title = "出来事3" }
+                ],
+                Foreshadowings =
+                [
+                    new ForeshadowingEntry { Title = "伏線1", PlantedInEpisode = "第1話" },
+                    new ForeshadowingEntry { Title = "伏線2", PlantedInEpisode = "第2話" },
+                    new ForeshadowingEntry { Title = "伏線3", PlantedInEpisode = "第3話" }
+                ]
+            }
+        };
+        repo.SaveNovel(novel, []);
+        var ep1 = new NovelEpisode { NovelId = novel.Id, ChapterId = ch1.Id, EpisodeNumber = 1, Title = "第1話", BodyText = "本文" };
+        repo.SaveEpisode(novel, ep1);
+
+        var vm = new MainViewModel(paths);
+        vm.ActiveTab = "Bible";
+
+        // 1. Characters: move C before A -> [C, A, B]
+        var charA = vm.BibleCharacters[0];
+        var charC = vm.BibleCharacters[2];
+        var charCId = charC.Id;
+        Assert.False(vm.ReorderBibleCharacter(charC, charC, insertAfter: false));
+        Assert.True(vm.ReorderBibleCharacter(charC, charA, insertAfter: false));
+        Assert.Equal(["キャラC", "キャラA", "キャラB"], vm.BibleCharacters.Select(c => c.Name).ToArray());
+        Assert.Equal(charCId, vm.BibleCharacters[0].Id);
+        Assert.Same(charC, vm.SelectedCharacter);
+
+        // 2. Relationships: move Rel0 after Rel2 -> [Rel1, Rel2, Rel0]
+        var rel0 = vm.BibleRelationships[0];
+        var rel2 = vm.BibleRelationships[2];
+        Assert.True(vm.ReorderBibleRelationship(rel0, rel2, insertAfter: true));
+        Assert.Equal(["宿敵", "元同門", "相棒"], vm.BibleRelationships.Select(r => r.RelationType).ToArray());
+
+        // 3. Lore entries: move Lore2 before Lore1 -> [Lore1(0), Lore3(2), Lore2(1)]
+        var lore1 = vm.BibleLoreEntries[1];
+        var lore2 = vm.BibleLoreEntries[2];
+        Assert.True(vm.ReorderBibleLoreEntry(lore2, lore1, insertAfter: false));
+        Assert.Equal(["固有設定1", "固有設定3", "固有設定2"], vm.BibleLoreEntries.Select(l => l.Name).ToArray());
+
+        // 4. Timeline events: move Event0 after Event1 -> [Event2, Event1, Event3]
+        var ev0 = vm.BibleTimelineEvents[0];
+        var ev1 = vm.BibleTimelineEvents[1];
+        Assert.True(vm.ReorderBibleTimelineEvent(ev0, ev1, insertAfter: true));
+        Assert.Equal(["出来事2", "出来事1", "出来事3"], vm.BibleTimelineEvents.Select(e => e.Title).ToArray());
+
+        // 5. Foreshadowings: move Fsh2 before Fsh0 -> [伏線3, 伏線1, 伏線2]
+        var fsh0 = vm.BibleForeshadowings[0];
+        var fsh2 = vm.BibleForeshadowings[2];
+        Assert.True(vm.ReorderBibleForeshadowing(fsh2, fsh0, insertAfter: false));
+        Assert.Equal(["伏線3", "伏線1", "伏線2"], vm.BibleForeshadowings.Select(f => f.Title).ToArray());
+
+        // 6. Reload in fresh MainViewModel -> all 5 orders persist cleanly
+        var vmReloaded = new MainViewModel(paths);
+        vmReloaded.ActiveTab = "Bible";
+        Assert.Equal(["キャラC", "キャラA", "キャラB"], vmReloaded.BibleCharacters.Select(c => c.Name).ToArray());
+        Assert.Equal(["宿敵", "元同門", "相棒"], vmReloaded.BibleRelationships.Select(r => r.RelationType).ToArray());
+        Assert.Equal(["固有設定1", "固有設定3", "固有設定2"], vmReloaded.BibleLoreEntries.Select(l => l.Name).ToArray());
+        Assert.Equal(["出来事2", "出来事1", "出来事3"], vmReloaded.BibleTimelineEvents.Select(e => e.Title).ToArray());
+        Assert.Equal(["伏線3", "伏線1", "伏線2"], vmReloaded.BibleForeshadowings.Select(f => f.Title).ToArray());
+
+        // 7. Reflected in story-bible.md and AI prompt context
+        var md = File.ReadAllText(Path.Combine(paths.GetNovelDirectory(novel.FolderName), "story-bible.md"));
+        Assert.True(md.IndexOf("キャラC", StringComparison.Ordinal) < md.IndexOf("キャラA", StringComparison.Ordinal));
+        Assert.True(md.IndexOf("伏線3", StringComparison.Ordinal) < md.IndexOf("伏線1", StringComparison.Ordinal));
+
+        var promptContext = StoryBibleService.BuildPromptContext(vmReloaded.SelectedNovel!.Model);
+        Assert.True(promptContext.IndexOf("キャラC", StringComparison.Ordinal) < promptContext.IndexOf("キャラA", StringComparison.Ordinal));
+        Assert.True(promptContext.IndexOf("出来事2", StringComparison.Ordinal) < promptContext.IndexOf("出来事1", StringComparison.Ordinal));
+    }
+
     private sealed class CapturingAiService : INovelAiService
     {
         public List<string>? LastContinuePreviousIds { get; private set; }
@@ -431,6 +536,7 @@ public sealed class ChapterStructureAndReorderingTests : IDisposable
         public Task<ConsultationResult> ConsultStoryAsync(ConsultationRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<EpisodeAnalysisResult> AnalyzeEpisodeAndExtractSettingsAsync(NovelProject novel, NovelEpisode episode, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ConsistencyCheckResult> CheckConsistencyAsync(NovelProject novel, IReadOnlyList<NovelEpisode> targetEpisodes, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<RedundancyCheckResult> CheckRedundancyAsync(RedundancyCheckRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IllustrationProposalResult> ProposeIllustrationsAsync(NovelProject novel, NovelEpisode episode, IReadOnlyList<ReferenceAsset> availableAssets, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
     }
 }

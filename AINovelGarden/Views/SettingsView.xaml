@@ -9,9 +9,9 @@
                 <TextBlock Text="{infra:Loc Settings.Title}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap" />
             </DockPanel>
 
-            <!-- Strict Subscription Protection Banner -->
+            <!-- Strict Safety & No-Fallback Banner -->
             <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,14">
-                <TextBlock Text="{infra:Loc Settings.Section1.SafetyNote}"
+                <TextBlock Text="{infra:Loc Settings.Section1.SafetyNoteOllama}"
                            FontSize="12"
                            Foreground="{DynamicResource AccentBrush}"
                            FontWeight="SemiBold"
@@ -164,73 +164,201 @@
                 </StackPanel>
             </Border>
 
-            <!-- 1. Text AI Provider -->
+            <!-- 1. Text AI Provider (Antigravity CLI / Ollama / Gemini API) -->
             <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="{infra:Loc Settings.Section1.Header}" Style="{StaticResource SectionTitleStyle}" TextWrapping="Wrap" />
 
-                    <WrapPanel Margin="0,0,0,12">
+                    <StackPanel Margin="0,0,0,12">
                         <RadioButton Content="{infra:Loc Settings.Section1.ProviderCliOption}"
-                                     IsChecked="{Binding Settings.TextAiProvider, Converter={StaticResource EnumEquals}, ConverterParameter=AntigravityCli}"
-                                     Margin="0,0,20,6" FontWeight="SemiBold" />
+                                     GroupName="TextAiProviderGroup"
+                                     IsChecked="{Binding TextAiProvider, Converter={StaticResource EnumEquals}, ConverterParameter=AntigravityCli}"
+                                     Margin="0,0,0,6" FontWeight="SemiBold" />
+                        <RadioButton Content="{infra:Loc Settings.Section1.ProviderOllamaOption}"
+                                     GroupName="TextAiProviderGroup"
+                                     IsChecked="{Binding TextAiProvider, Converter={StaticResource EnumEquals}, ConverterParameter=Ollama}"
+                                     Margin="0,0,0,6" FontWeight="SemiBold" />
                         <RadioButton Content="{infra:Loc Settings.Section1.ProviderApiOption}"
-                                     IsChecked="{Binding Settings.TextAiProvider, Converter={StaticResource EnumEquals}, ConverterParameter=GeminiApi}"
-                                     Margin="0,0,0,6" />
-                    </WrapPanel>
+                                     GroupName="TextAiProviderGroup"
+                                     IsChecked="{Binding TextAiProvider, Converter={StaticResource EnumEquals}, ConverterParameter=GeminiApi}" />
+                    </StackPanel>
 
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="190" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="135" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="120" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="{infra:Loc Settings.Section1.CliExecLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
-                            <TextBox Text="{Binding Settings.AntigravityCliExecutable, UpdateSourceTrigger=PropertyChanged}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="{infra:Loc Settings.Section1.CliModelLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
-                            <ComboBox IsEditable="True"
-                                      ItemsSource="{Binding AntigravityModelPresets}"
-                                      Text="{Binding Settings.AntigravityCliModel, UpdateSourceTrigger=PropertyChanged}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="4">
-                            <TextBlock Text="{infra:Loc Settings.Section1.CliEffortLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
-                            <ComboBox ItemsSource="{Binding AntigravityEffortPresets}"
-                                      SelectedItem="{Binding Settings.AntigravityCliEffort, Mode=TwoWay}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="6">
-                            <TextBlock Text="{infra:Loc Settings.Section1.TimeoutLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
-                            <TextBox Text="{Binding Settings.AiTimeoutSeconds, UpdateSourceTrigger=PropertyChanged}" />
-                        </StackPanel>
-                    </Grid>
+                    <!-- 1A. Antigravity CLI Configuration -->
+                    <StackPanel Visibility="{Binding IsAntigravityCliSelected, Converter={StaticResource BoolToVis}}">
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="190" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="135" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="120" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="{infra:Loc Settings.Section1.CliExecLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
+                                <TextBox Text="{Binding Settings.AntigravityCliExecutable, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="{infra:Loc Settings.Section1.CliModelLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
+                                <ComboBox IsEditable="True"
+                                          ItemsSource="{Binding AntigravityModelPresets}"
+                                          Text="{Binding Settings.AntigravityCliModel, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="{infra:Loc Settings.Section1.CliEffortLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
+                                <ComboBox ItemsSource="{Binding AntigravityEffortPresets}"
+                                          SelectedItem="{Binding Settings.AntigravityCliEffort, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="6">
+                                <TextBlock Text="{infra:Loc Settings.Section1.TimeoutLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
+                                <TextBox Text="{Binding Settings.AiTimeoutSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </Grid>
 
-                    <TextBlock Text="{infra:Loc Settings.Section1.ExtraArgsLabel}" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBox Text="{Binding Settings.AntigravityCliExtraArgs, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+                        <TextBlock Text="{infra:Loc Settings.Section1.ExtraArgsLabel}" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Text="{Binding Settings.AntigravityCliExtraArgs, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
 
-                    <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10">
-                        <StackPanel>
-                            <WrapPanel Margin="0,0,0,6">
-                                <Button Content="{infra:Loc Settings.Section1.DiagnoseButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding DiagnoseCliCommand}" Margin="0,0,10,4" />
-                                <TextBlock Text="agy --version / login --status / usage / models"
-                                           FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                            </WrapPanel>
-                            <TextBox Text="{Binding CliDiagnosticMessage, Mode=OneWay}"
-                                     IsReadOnly="True"
-                                     TextWrapping="Wrap"
-                                     AcceptsReturn="True"
-                                     VerticalContentAlignment="Top"
-                                     Background="{DynamicResource InputBgBrush}"
-                                     FontFamily="Consolas, Yu Gothic UI"
-                                     FontSize="11.5"
-                                     MaxHeight="135"
-                                     VerticalScrollBarVisibility="Auto" />
-                        </StackPanel>
-                    </Border>
+                        <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10">
+                            <StackPanel>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <Button Content="{infra:Loc Settings.Section1.DiagnoseButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding DiagnoseCliCommand}" Margin="0,0,10,4" />
+                                    <TextBlock Text="agy --version / login --status / usage / models"
+                                               FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </WrapPanel>
+                                <TextBox Text="{Binding CliDiagnosticMessage, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         TextWrapping="Wrap"
+                                         AcceptsReturn="True"
+                                         VerticalContentAlignment="Top"
+                                         Background="{DynamicResource InputBgBrush}"
+                                         FontFamily="Consolas, Yu Gothic UI"
+                                         FontSize="11.5"
+                                         MaxHeight="135"
+                                         VerticalScrollBarVisibility="Auto" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 1B. Ollama Configuration (Local / LAN LLM) -->
+                    <StackPanel Visibility="{Binding IsOllamaSelected, Converter={StaticResource BoolToVis}}">
+                        <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="{infra:Loc Settings.Section1.OllamaHeader}" FontSize="13" FontWeight="Bold" Margin="0,0,0,8" />
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="{infra:Loc Settings.Section1.OllamaUrlLabel}" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding OllamaBaseUrl, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
+                                        <Button Content="{infra:Loc Settings.Section1.OllamaTestButton}"
+                                                Style="{StaticResource PrimaryButtonStyle}"
+                                                Command="{Binding TestOllamaConnectionCommand}"
+                                                Margin="0,0,8,0" />
+                                        <Button Content="{infra:Loc Settings.Section1.OllamaRefreshModelsButton}"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding RefreshOllamaModelsCommand}" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="{infra:Loc Settings.Section1.OllamaUrlHint}"
+                                           FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                                <TextBlock Text="{infra:Loc Settings.Section1.OllamaModelLabel}" Style="{StaticResource FieldLabelStyle}" />
+                                <ComboBox IsEditable="True"
+                                          ItemsSource="{Binding OllamaModelNames}"
+                                          Text="{Binding OllamaModel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          Margin="0,0,0,12" />
+
+                                <!-- Optional Generation Parameters (blank = model default) -->
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right"
+                                            Content="{infra:Loc Settings.Section1.OllamaResetParamsButton}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Padding="8,3"
+                                            FontSize="11"
+                                            Command="{Binding ResetOllamaParamsToDefaultCommand}" />
+                                    <TextBlock Text="{infra:Loc Settings.Section1.OllamaParamsHeader}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </DockPanel>
+
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="{infra:Loc Settings.Section1.OllamaNumCtxLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" ToolTip="{infra:Loc Settings.Section1.OllamaNumCtxHint}" />
+                                        <TextBox Text="{Binding OllamaContextLengthText, UpdateSourceTrigger=PropertyChanged}" ToolTip="{infra:Loc Settings.Section1.OllamaNumCtxHint}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="{infra:Loc Settings.Section1.OllamaTemperatureLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
+                                        <TextBox Text="{Binding OllamaTemperatureText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="{infra:Loc Settings.Section1.OllamaTopPLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
+                                        <TextBox Text="{Binding OllamaTopPText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="6">
+                                        <TextBlock Text="{infra:Loc Settings.Section1.OllamaMaxTokensLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
+                                        <TextBox Text="{Binding OllamaMaxTokensText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="8">
+                                        <TextBlock Text="{infra:Loc Settings.Section1.OllamaTimeoutLabel}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
+                                        <TextBox Text="{Binding OllamaTimeoutSecondsText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="{infra:Loc Settings.Section1.OllamaNumCtxHint}"
+                                           FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                <TextBlock Text="{infra:Loc Settings.Section1.OllamaSetupNote}"
+                                           FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                                <TextBox Text="{Binding OllamaDiagnosticMessage, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         TextWrapping="Wrap"
+                                         AcceptsReturn="True"
+                                         VerticalContentAlignment="Top"
+                                         Background="{DynamicResource InputBgBrush}"
+                                         FontFamily="Consolas, Yu Gothic UI"
+                                         FontSize="11.5"
+                                         MaxHeight="145"
+                                         VerticalScrollBarVisibility="Auto" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 1C. Gemini API Configuration -->
+                    <StackPanel Visibility="{Binding IsGeminiApiSelected, Converter={StaticResource BoolToVis}}">
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="140" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="{infra:Loc Settings.Section1.GeminiModelLabel}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding Settings.GeminiApiTextModel, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="{infra:Loc Settings.Section1.TimeoutLabel}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding Settings.AiTimeoutSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{infra:Loc Settings.Section1.GeminiOnlyNote}"
+                                   FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
@@ -238,6 +366,8 @@
             <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="{infra:Loc Settings.Section2.Header}" Style="{StaticResource SectionTitleStyle}" TextWrapping="Wrap" />
+                    <TextBlock Text="{infra:Loc Settings.Section2.IndependentNote}"
+                               FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                     <StackPanel Margin="0,0,0,12">
                         <RadioButton Content="{infra:Loc Settings.Section2.ProviderCliOption}"

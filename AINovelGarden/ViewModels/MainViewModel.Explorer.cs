@@ -1446,6 +1446,18 @@ public sealed partial class MainViewModel
                 CreateNewEpisodeInChapter(node.Chapter.Id);
                 break;
 
+            case ExplorerNodeKind.Episode:
+                if (node.Novel is not null)
+                {
+                    if (SelectedNovel != node.Novel) SelectedNovel = node.Novel;
+                    CreateNewEpisodeInChapter(node.Chapter?.Id ?? string.Empty);
+                }
+                else
+                {
+                    CreateStandaloneEpisode();
+                }
+                break;
+
             case ExplorerNodeKind.Novel when node.Novel is not null:
                 if (SelectedNovel != node.Novel) SelectedNovel = node.Novel;
                 CreateNewEpisode();
