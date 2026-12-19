@@ -394,6 +394,11 @@ public partial class MainWindow : Window, IManagedNovelWindow
                 break;
 
             case ExplorerNodeKind.Novel:
+                if (_viewModel.IsMainWindow)
+                {
+                    AddContextMenuItem($"＋ {loc.Get("Explorer.Context.NewNovel")}", _viewModel.NewNovelCommand, null);
+                    ExplorerNodeContextMenu.Items.Add(new Separator());
+                }
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStory")}", _viewModel.AddEpisodeToNodeCommand, node);
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddChapter")}", _viewModel.AddChapterToNovelNodeCommand, node);
                 AddContextMenuItem($"✏ {loc.Get("Explorer.Context.RenameNovel")}...", _viewModel.RenameTreeNodeCommand, node);

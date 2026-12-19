@@ -1336,22 +1336,14 @@ public sealed partial class MainViewModel : ObservableObject
             }
         };
         Repository.SaveNovel(novel, []);
-
-        var ep1 = new NovelEpisode
-        {
-            NovelId = novel.Id,
-            ChapterId = ch1.Id,
-            EpisodeNumber = 1,
-            Title = loc.Format("Common.EpisodeNumberLabel", 1),
-            TargetWordCount = Settings.DefaultEpisodeWordCount
-        };
-        Repository.SaveEpisode(novel, ep1);
-        _episodesByNovelId[novel.Id] = [ep1];
+        _episodesByNovelId[novel.Id] = [];
 
         var vm = new NovelItemViewModel(novel);
         Novels.Insert(0, vm);
         SelectedNovel = vm;
-        RebuildExplorerTree(ExplorerTreeNodeViewModel.BuildEpisodeKey(ep1));
+        var novelKey = ExplorerTreeNodeViewModel.BuildNovelKey(novel.Id);
+        _expandedNodeKeys.Add(novelKey);
+        RebuildExplorerTree(novelKey);
         StatusMessage = loc.Format("Status.NovelCreated", novel.DisplayTitle);
     }
 

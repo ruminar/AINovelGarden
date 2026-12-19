@@ -766,6 +766,98 @@ public sealed class BatchWritingTests : IDisposable
         Assert.Null(repo.LoadBatchRunState(result.DuplicatedNovel!));
     }
 
+    [Fact]
+    public async Task CreateNewNovel_CreatesZeroEpisodes_AndBatchExistingChapterNeverCreatesDuplicateChapter()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        repo.SaveSettings(CreateOllamaSettings());
+
+        var fakeOllama = new ControlledFakeOllamaClient("qwen2.5:14b");
+        var fakeAi = new ControlledBatchFakeAiService();
+
+        var vm = new MainViewModel(paths, aiService: fakeAi, ollamaClient: fakeOllama);
+        await vm.LoadWorkspaceAsync();
+
+        // ② CreateNewNovel should create 1 chapter and 0 episodes (ready for batch writing from Ep 1)
+        vm.CreateNewNovel();
+        var createdNovel = vm.SelectedNovel;
+        Assert.NotNull(createdNovel);
+        Assert.Single(createdNovel!.Model.Chapters);
+        var existingChapterId = createdNovel.Model.Chapters[0].Id;
+        Assert.Empty(repo.LoadEpisodesForNovel(createdNovel.Model, loadBodies: false));
+        Assert.Null(vm.SelectedEpisode);
+
+        // ③ Open Batch tab in ExistingChapter mode, simulate WPF ComboBox pushing null on ItemsSource rebuild
+        vm.ActiveTab = "Batch";
+        Assert.Equal(BatchTargetChapterMode.ExistingChapter, vm.BatchTargetChapterMode);
+        Assert.Equal(existingChapterId, vm.BatchTargetChapterId);
+        vm.BatchTargetChapterId = null; // WPF ComboBox Clear() side-effect MUST be ignored!
+        Assert.Equal(existingChapterId, vm.BatchTargetChapterId);
+
+        vm.BatchOverallConcept = "第一章に3話構成を作る";
+        vm.BatchEpisodeCountToAdd = 3;
+        Assert.True(await vm.ProposeBatchOutlineAsync());
+
+        // Commit -> MUST add all 3 episodes into the EXISTING chapter (ZERO new chapters created!)
+        var commit = vm.CommitBatchPlan();
+        Assert.NotNull(commit);
+        Assert.Empty(commit!.CreatedChapters);
+        Assert.Equal(3, commit.CreatedEpisodes.Count);
+        Assert.Single(createdNovel.Model.Chapters);
+        Assert.All(commit.CreatedEpisodes, ep => Assert.Equal(existingChapterId, ep.ChapterId));
+        Assert.Equal([1, 2, 3], commit.CreatedEpisodes.Select(e => e.EpisodeNumber).ToList());
+    }
+
+    [Fact]
+    public async Task CollapseActiveNovelInTree_StaysCollapsedWithoutSwitchingStory_AndClickingOtherNovelExpandsOnlyOtherNovel()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+
+        var novelA = CreateTestNovel(repo, "作品A");
+        var epA1 = new NovelEpisode { NovelId = novelA.Id, ChapterId = novelA.Chapters[0].Id, EpisodeNumber = 1, Title = "A第1話" };
+        repo.SaveEpisode(novelA, epA1);
+        repo.SaveNovel(novelA, [epA1]);
+
+        var novelB = CreateTestNovel(repo, "作品B");
+        var epB1 = new NovelEpisode { NovelId = novelB.Id, ChapterId = novelB.Chapters[0].Id, EpisodeNumber = 1, Title = "B第1話" };
+        repo.SaveEpisode(novelB, epB1);
+        repo.SaveNovel(novelB, [epB1]);
+
+        var vm = new MainViewModel(paths);
+        await vm.LoadWorkspaceAsync();
+
+        var nodeA = vm.ExplorerTreeRoots.Single(n => n.Kind == ExplorerNodeKind.Novel && n.Novel?.Id == novelA.Id);
+        var nodeB = vm.ExplorerTreeRoots.Single(n => n.Kind == ExplorerNodeKind.Novel && n.Novel?.Id == novelB.Id);
+
+        // Select epA1 under novelA (novelA and its chapter are expanded)
+        vm.ActivateTreeNode(nodeA);
+        Assert.Equal(epA1.Id, vm.SelectedEpisode?.Id);
+        Assert.True(nodeA.IsExpanded);
+
+        // Simulate WPF collapsing novelA while descendant epA1 is selected:
+        // 1) ToggleButton sets nodeA.IsExpanded = false
+        // 2) WPF TreeViewItem.OnCollapsed automatically sets SelectedTreeNode = nodeA
+        nodeA.IsExpanded = false;
+        vm.SelectedTreeNode = nodeA;
+
+        // novelA MUST remain collapsed (NOT bounce back open!) and epA1 remains open in editor
+        Assert.False(nodeA.IsExpanded);
+        Assert.Equal(epA1.Id, vm.SelectedEpisode?.Id);
+
+        // Clicking another novel (novelB) opens novelB to its last-worked story while novelA stays collapsed!
+        vm.SelectedTreeNode = nodeB;
+        Assert.True(nodeB.IsExpanded);
+        Assert.Equal(epB1.Id, vm.SelectedEpisode?.Id);
+        Assert.False(nodeA.IsExpanded);
+
+        // Clicking novelA's row again re-expands novelA to reveal epA1!
+        vm.ActivateTreeNode(nodeA);
+        Assert.True(nodeA.IsExpanded);
+        Assert.Equal(epA1.Id, vm.SelectedEpisode?.Id);
+    }
+
     // --- Controlled Test Doubles (Deterministic Mock Responses, Separate from Live Ollama) ---
 
     private sealed class ControlledFakeOllamaClient : IOllamaClient

@@ -18,6 +18,7 @@ public sealed partial class MainViewModel
     private readonly List<ConsultationMessage> _standaloneConsultationHistory = [];
 
     private bool _suppressTreeEvents;
+    private string? _suppressActivateOnCollapseNodeKey;
     private NovelEpisode? _pendingEpisodeToSelectOnNovelSwitch;
     private ExplorerTreeNodeViewModel? _selectedTreeNode;
     private ExplorerTreeNodeViewModel? _editingCurrentTreeNode;
@@ -64,7 +65,17 @@ public sealed partial class MainViewModel
             OnPropertyChanged();
             if (!_suppressTreeEvents && value is not null)
             {
-                ActivateTreeNode(value);
+                if (string.Equals(_suppressActivateOnCollapseNodeKey, value.Key, StringComparison.Ordinal))
+                {
+                    // Ignore WPF's automatic collapse-induced parent selection so collapsing an active novel/chapter
+                    // stays collapsed without immediately re-expanding or switching the active story.
+                    _suppressActivateOnCollapseNodeKey = null;
+                }
+                else
+                {
+                    _suppressActivateOnCollapseNodeKey = null;
+                    ActivateTreeNode(value);
+                }
             }
         }
     }
@@ -344,12 +355,35 @@ public sealed partial class MainViewModel
         if (isExpanded)
         {
             _expandedNodeKeys.Add(node.Key);
+            if (string.Equals(_suppressActivateOnCollapseNodeKey, node.Key, StringComparison.Ordinal))
+            {
+                _suppressActivateOnCollapseNodeKey = null;
+            }
         }
         else
         {
             _expandedNodeKeys.Remove(node.Key);
+            // WPF TreeView automatically moves selection to the collapsing ancestor when a descendant is selected.
+            if (IsDescendantTreeNode(_selectedTreeNode, node))
+            {
+                _suppressActivateOnCollapseNodeKey = node.Key;
+            }
         }
         Settings.TreeNavigation.HasSavedState = true;
+    }
+
+    private static bool IsDescendantTreeNode(ExplorerTreeNodeViewModel? candidate, ExplorerTreeNodeViewModel ancestor)
+    {
+        var cur = candidate?.Parent;
+        while (cur is not null)
+        {
+            if (ReferenceEquals(cur, ancestor) || string.Equals(cur.Key, ancestor.Key, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            cur = cur.Parent;
+        }
+        return false;
     }
 
     private List<NovelEpisode> GetOrLoadCachedEpisodes(NovelProject novel)

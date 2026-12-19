@@ -104,10 +104,21 @@ public static class BatchPlanService
 
             switch (draft.TargetChapterMode)
             {
-                case BatchTargetChapterMode.ExistingChapter when targetChapter is not null:
-                    existingChapterId = targetChapter.Id;
-                    chapterTitle = targetChapter.DisplayTitle;
+                case BatchTargetChapterMode.ExistingChapter:
+                {
+                    var resolvedExisting = targetChapter ?? NovelStructureOrder.OrderChapters(novel).LastOrDefault();
+                    if (resolvedExisting is not null)
+                    {
+                        existingChapterId = resolvedExisting.Id;
+                        chapterTitle = resolvedExisting.DisplayTitle;
+                    }
+                    else
+                    {
+                        chapterKey = singleNewChapterKey;
+                        chapterTitle = LocalizationService.Instance.Format("Common.ChapterNumberLabel", 1);
+                    }
                     break;
+                }
 
                 case BatchTargetChapterMode.NewChapter:
                     chapterKey = singleNewChapterKey;
@@ -327,6 +338,14 @@ public static class BatchPlanService
                 novel.Chapters.Any(c => string.Equals(c.Id, item.ExistingChapterId, StringComparison.Ordinal)))
             {
                 resolvedChapterId = item.ExistingChapterId;
+            }
+            else if (draft.TargetChapterMode == BatchTargetChapterMode.ExistingChapter && novel.Chapters.Count > 0)
+            {
+                // Defensive fallback: in ExistingChapter mode, never create an unwanted new chapter
+                var targetExisting = !string.IsNullOrWhiteSpace(draft.TargetChapterId)
+                    ? novel.Chapters.FirstOrDefault(c => string.Equals(c.Id, draft.TargetChapterId, StringComparison.Ordinal))
+                    : null;
+                resolvedChapterId = (targetExisting ?? NovelStructureOrder.OrderChapters(novel).Last()).Id;
             }
             else if (!string.IsNullOrWhiteSpace(item.ProposedChapterKey))
             {
