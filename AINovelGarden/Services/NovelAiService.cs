@@ -14,13 +14,20 @@ public interface INovelAiService
     Task<ConsultationResult> ConsultStoryAsync(ConsultationRequest request, AppSettings settings, CancellationToken ct = default);
     Task<EpisodeAnalysisResult> AnalyzeEpisodeAndExtractSettingsAsync(NovelProject novel, NovelEpisode episode, AppSettings settings, CancellationToken ct = default);
     Task<ConsistencyCheckResult> CheckConsistencyAsync(NovelProject novel, IReadOnlyList<NovelEpisode> targetEpisodes, AppSettings settings, CancellationToken ct = default);
+    Task<ConsistencyCheckResult> CheckConsistencyAsync(NovelProject novel, IReadOnlyList<NovelEpisode> targetEpisodes, IReadOnlyList<NovelEpisode>? precedingContextEpisodes, AppSettings settings, CancellationToken ct = default)
+        => CheckConsistencyAsync(novel, targetEpisodes, settings, ct);
     Task<RedundancyCheckResult> CheckRedundancyAsync(RedundancyCheckRequest request, AppSettings settings, CancellationToken ct = default);
     Task<IllustrationProposalResult> ProposeIllustrationsAsync(NovelProject novel, NovelEpisode episode, IReadOnlyList<ReferenceAsset> availableAssets, AppSettings settings, CancellationToken ct = default);
+    Task<BatchOutlineProposalResult> ProposeBatchOutlineAsync(BatchOutlineProposalRequest request, AppSettings settings, CancellationToken ct = default)
+        => throw new NotSupportedException("Batch outline proposal is not implemented by this AI service.");
+    Task<BatchSingleEpisodeReproposalResult> ReproposeBatchEpisodeAsync(BatchSingleEpisodeReproposalRequest request, AppSettings settings, CancellationToken ct = default)
+        => throw new NotSupportedException("Single-episode reproposal is not implemented by this AI service.");
 }
 
 public interface IAiGenerationStatusReporter
 {
     string? LastGenerationWarning { get; }
+    string? LastDoneReason { get; }
     event EventHandler<string>? GenerationStatusUpdated;
 }
 
@@ -192,12 +199,48 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
 }
 """;
 
+    private const string BatchOutlineProposalJsonSchema = """
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string" },
+    "episodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "chapterTitle": { "type": "string" },
+          "title": { "type": "string" },
+          "outlineMemo": { "type": "string" },
+          "targetWordCount": { "type": "integer" }
+        },
+        "required": ["chapterTitle", "title", "outlineMemo", "targetWordCount"]
+      }
+    }
+  },
+  "required": ["summary", "episodes"]
+}
+""";
+
+    private const string BatchSingleReproposalJsonSchema = """
+{
+  "type": "object",
+  "properties": {
+    "title": { "type": "string" },
+    "outlineMemo": { "type": "string" },
+    "targetWordCount": { "type": "integer" }
+  },
+  "required": ["title", "outlineMemo", "targetWordCount"]
+}
+""";
+
     private readonly AntigravityCliRunner _cliRunner;
     private readonly ISecretStore _secretStore;
     private readonly HttpClient _httpClient;
     private readonly IOllamaClient _ollamaClient;
 
     public string? LastGenerationWarning { get; private set; }
+    public string? LastDoneReason { get; private set; }
     public event EventHandler<string>? GenerationStatusUpdated;
 
     public NovelAiService(
@@ -251,13 +294,21 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         return ParseAnalysisResult(raw, $"{episode.EpisodeLabel}『{episode.DisplayTitle}』", strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
-    public async Task<ConsistencyCheckResult> CheckConsistencyAsync(
+    public Task<ConsistencyCheckResult> CheckConsistencyAsync(
         NovelProject novel,
         IReadOnlyList<NovelEpisode> targetEpisodes,
         AppSettings settings,
         CancellationToken ct = default)
+        => CheckConsistencyAsync(novel, targetEpisodes, precedingContextEpisodes: null, settings, ct);
+
+    public async Task<ConsistencyCheckResult> CheckConsistencyAsync(
+        NovelProject novel,
+        IReadOnlyList<NovelEpisode> targetEpisodes,
+        IReadOnlyList<NovelEpisode>? precedingContextEpisodes,
+        AppSettings settings,
+        CancellationToken ct = default)
     {
-        var prompt = BuildConsistencyCheckPrompt(novel, targetEpisodes);
+        var prompt = BuildConsistencyCheckPrompt(novel, targetEpisodes, precedingContextEpisodes);
         var raw = await InvokeTextAiAsync(prompt, ConsistencyJsonSchema, settings, ct);
         return ParseConsistencyResult(raw, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
@@ -287,9 +338,33 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         return ParseIllustrationProposalResult(raw);
     }
 
+    public async Task<BatchOutlineProposalResult> ProposeBatchOutlineAsync(
+        BatchOutlineProposalRequest request,
+        AppSettings settings,
+        CancellationToken ct = default)
+    {
+        var prompt = BuildBatchOutlineProposalPrompt(request);
+        var raw = await InvokeTextAiAsync(prompt, BatchOutlineProposalJsonSchema, settings, ct);
+        return ParseBatchOutlineProposalResult(raw, request.EpisodeCountToAdd, request.DefaultTargetWordCount);
+    }
+
+    public async Task<BatchSingleEpisodeReproposalResult> ReproposeBatchEpisodeAsync(
+        BatchSingleEpisodeReproposalRequest request,
+        AppSettings settings,
+        CancellationToken ct = default)
+    {
+        var prompt = BuildBatchSingleReproposalPrompt(request);
+        var raw = await InvokeTextAiAsync(prompt, BatchSingleReproposalJsonSchema, settings, ct);
+        var fallbackWords = request.TargetItemIndex >= 0 && request.TargetItemIndex < request.AllPlanItems.Count
+            ? request.AllPlanItems[request.TargetItemIndex].TargetWordCount
+            : 3000;
+        return ParseBatchSingleReproposalResult(raw, fallbackWords);
+    }
+
     private async Task<string> InvokeTextAiAsync(string prompt, string jsonSchema, AppSettings settings, CancellationToken ct)
     {
         LastGenerationWarning = null;
+        LastDoneReason = null;
 
         if (settings.TextAiProvider == TextAiProviderKind.Ollama)
         {
@@ -312,6 +387,7 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
                 ct);
 
             LastGenerationWarning = res.ContextWarning;
+            LastDoneReason = res.DoneReason;
             return res.Content;
         }
 
@@ -405,11 +481,17 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         var style = !string.IsNullOrWhiteSpace(request.Novel.Bible.StyleGuide)
             ? request.Novel.Bible.StyleGuide.Trim()
             : loc.GetPrompt("Common.NaturalNovelStyle");
-        var bibleContext = StoryBibleService.BuildPromptContext(request.Novel, request.PreviousEpisodes);
+        var bibleContext = !string.IsNullOrWhiteSpace(request.OverrideBibleContext)
+            ? request.OverrideBibleContext
+            : StoryBibleService.BuildPromptContext(request.Novel, request.PreviousEpisodes);
         var chapterLabel = request.Chapter?.DisplayTitle ?? loc.GetPrompt("Common.Unspecified");
         var titleHint = string.IsNullOrWhiteSpace(request.EpisodeTitleHint)
             ? loc.GetPrompt("Common.Unspecified")
             : request.EpisodeTitleHint.Trim();
+
+        var outlineBlock = string.IsNullOrWhiteSpace(request.AdditionalPromptGuidance)
+            ? request.OutlineMemo
+            : $"{request.OutlineMemo}\n\n{request.AdditionalPromptGuidance.Trim()}";
 
         return loc.FormatPrompt(
             "Draft.Prompt",
@@ -420,7 +502,7 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
             chapterLabel,
             request.EpisodeNumber,
             titleHint,
-            request.OutlineMemo);
+            outlineBlock);
     }
 
     public static string BuildContinuePrompt(EpisodeContinueRequest request)
@@ -515,10 +597,13 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
             episode.BodyText);
     }
 
-    public static string BuildConsistencyCheckPrompt(NovelProject novel, IReadOnlyList<NovelEpisode> targetEpisodes)
+    public static string BuildConsistencyCheckPrompt(
+        NovelProject novel,
+        IReadOnlyList<NovelEpisode> targetEpisodes,
+        IReadOnlyList<NovelEpisode>? precedingContextEpisodes = null)
     {
         var loc = LocalizationService.Instance;
-        var bibleContext = StoryBibleService.BuildPromptContext(novel, includeResolvedForeshadowing: true);
+        var bibleContext = StoryBibleService.BuildPromptContext(novel, precedingContextEpisodes, includeResolvedForeshadowing: true);
         var episodesSb = new StringBuilder();
         foreach (var ep in NovelStructureOrder.OrderEpisodes(novel, targetEpisodes))
         {
@@ -989,6 +1074,198 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         }
 
         throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiNoJson"));
+    }
+
+    public static string BuildBatchOutlineProposalPrompt(BatchOutlineProposalRequest request)
+    {
+        var loc = LocalizationService.Instance;
+        var writtenEpisodes = NovelStructureOrder.OrderEpisodes(request.Novel, request.ExistingEpisodes)
+            .Where(e => !string.IsNullOrWhiteSpace(e.BodyText) || !string.IsNullOrWhiteSpace(e.Summary))
+            .ToList();
+        var bibleContext = StoryBibleService.BuildPromptContext(request.Novel, writtenEpisodes, includeResolvedForeshadowing: false);
+
+        var chapterInstruction = request.TargetChapterMode switch
+        {
+            BatchTargetChapterMode.ExistingChapter when request.TargetChapter is not null =>
+                loc.FormatPrompt("Batch.Outline.ChapterModeExisting", request.TargetChapter.DisplayTitle),
+            BatchTargetChapterMode.NewChapter =>
+                loc.FormatPrompt("Batch.Outline.ChapterModeNew",
+                    string.IsNullOrWhiteSpace(request.NewChapterTitleHint)
+                        ? loc.GetPrompt("Common.Unspecified")
+                        : request.NewChapterTitleHint.Trim()),
+            BatchTargetChapterMode.Uncategorized =>
+                loc.GetPrompt("Batch.Outline.ChapterModeUncategorized"),
+            _ =>
+                loc.GetPrompt("Batch.Outline.ChapterModeAutoMulti")
+        };
+
+        return loc.FormatPrompt(
+            "Batch.Outline.Prompt",
+            request.EpisodeCountToAdd,
+            request.DefaultTargetWordCount,
+            chapterInstruction,
+            bibleContext,
+            request.OverallConceptAndEnding.Trim());
+    }
+
+    public static string BuildBatchSingleReproposalPrompt(BatchSingleEpisodeReproposalRequest request)
+    {
+        var loc = LocalizationService.Instance;
+        var bibleContext = StoryBibleService.BuildPromptContext(request.Novel, request.ExistingWrittenEpisodes, includeResolvedForeshadowing: false);
+        var planLines = new StringBuilder();
+        for (var i = 0; i < request.AllPlanItems.Count; i++)
+        {
+            var item = request.AllPlanItems[i];
+            var marker = i == request.TargetItemIndex ? "[TARGET]" : $"[{i + 1}]";
+            var ch = string.IsNullOrWhiteSpace(item.ProposedChapterTitle) ? "-" : item.ProposedChapterTitle;
+            planLines.AppendLine($"{marker} ({ch}) #{item.DisplayEpisodeNumber} \"{item.Title}\" (~{item.TargetWordCount}):");
+            planLines.AppendLine(string.IsNullOrWhiteSpace(item.OutlineMemo) ? loc.GetPrompt("Common.Unset") : item.OutlineMemo.Trim());
+            planLines.AppendLine();
+        }
+
+        var targetItem = request.AllPlanItems[request.TargetItemIndex];
+        return loc.FormatPrompt(
+            "Batch.Repropose.Prompt",
+            targetItem.DisplayEpisodeNumber,
+            targetItem.TargetWordCount,
+            bibleContext,
+            request.OverallConceptAndEnding.Trim(),
+            planLines.ToString().TrimEnd());
+    }
+
+    public static BatchOutlineProposalResult ParseBatchOutlineProposalResult(string raw, int expectedCount, int fallbackWordCount)
+    {
+        var json = ExtractJsonBlock(raw);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            var summary = TryGetStringProperty(root, "summary")?.Trim() ?? string.Empty;
+            if (!TryGetPropertyIgnoreCase(root, "episodes", out var epsEl) || epsEl.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            var episodes = new List<BatchOutlineProposalEpisode>();
+            foreach (var item in epsEl.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+                }
+
+                var chapterTitle = TryGetStringProperty(item, "chapterTitle")?.Trim() ?? string.Empty;
+                var title = TryGetStringProperty(item, "title")?.Trim() ?? string.Empty;
+                var outline = TryGetStringProperty(item, "outlineMemo")?.Trim() ?? string.Empty;
+                var wordCount = fallbackWordCount;
+                if (TryGetPropertyIgnoreCase(item, "targetWordCount", out var wcEl) &&
+                    wcEl.ValueKind == JsonValueKind.Number &&
+                    wcEl.TryGetInt32(out var parsedWc) &&
+                    parsedWc >= 300 && parsedWc <= 30000)
+                {
+                    wordCount = parsedWc;
+                }
+
+                if (string.IsNullOrWhiteSpace(outline))
+                {
+                    throw new InvalidOperationException(LocalizationService.Instance.Get("Batch.Error.OutlineEmptyItem"));
+                }
+
+                episodes.Add(new BatchOutlineProposalEpisode
+                {
+                    ChapterTitle = chapterTitle,
+                    Title = title,
+                    OutlineMemo = outline,
+                    TargetWordCount = wordCount
+                });
+            }
+
+            if (episodes.Count == 0)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Batch.Error.OutlineEmptyList"));
+            }
+
+            if (expectedCount > 0 && episodes.Count != expectedCount)
+            {
+                throw new InvalidOperationException(
+                    LocalizationService.Instance.Format("Batch.Error.OutlineCountMismatch", expectedCount, episodes.Count));
+            }
+
+            return new BatchOutlineProposalResult
+            {
+                Summary = summary,
+                Episodes = episodes,
+                RawResponse = raw
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+    }
+
+    public static BatchSingleEpisodeReproposalResult ParseBatchSingleReproposalResult(string raw, int fallbackWordCount)
+    {
+        var json = ExtractJsonBlock(raw);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            var title = TryGetStringProperty(root, "title")?.Trim() ?? string.Empty;
+            var outline = TryGetStringProperty(root, "outlineMemo")?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(outline))
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Batch.Error.OutlineEmptyItem"));
+            }
+
+            var wordCount = fallbackWordCount;
+            if (TryGetPropertyIgnoreCase(root, "targetWordCount", out var wcEl) &&
+                wcEl.ValueKind == JsonValueKind.Number &&
+                wcEl.TryGetInt32(out var parsedWc) &&
+                parsedWc >= 300 && parsedWc <= 30000)
+            {
+                wordCount = parsedWc;
+            }
+
+            return new BatchSingleEpisodeReproposalResult
+            {
+                Title = title,
+                OutlineMemo = outline,
+                TargetWordCount = wordCount
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
     }
 
     public static string? ExtractJsonBlock(string text)

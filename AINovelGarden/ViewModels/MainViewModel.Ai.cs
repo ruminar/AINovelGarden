@@ -612,6 +612,60 @@ public sealed partial class MainViewModel
         NotifyRedundancyCollectionProperties();
     }
 
+    internal void RestorePersistedRedundancyCheckForEpisode(NovelEpisode episode)
+    {
+        var persisted = episode.LastRedundancyCheck;
+        if (persisted is null)
+        {
+            return;
+        }
+
+        _redundancyCheckedEpisodeId = episode.Id;
+        _redundancyBaselineBody = persisted.CheckedBodySnapshot ?? string.Empty;
+        RedundancySummary = persisted.Summary ?? string.Empty;
+        RedundancyComparedEpisodesInfo = persisted.ComparedEpisodesInfo ?? string.Empty;
+        RedundancySuggestions.Clear();
+        foreach (var suggestion in persisted.Suggestions ?? [])
+        {
+            RedundancySuggestions.Add(new RedundancySuggestionViewModel(suggestion));
+        }
+        IsRedundancyCheckStale = !string.Equals(episode.BodyText ?? string.Empty, _redundancyBaselineBody, StringComparison.Ordinal);
+        NotifyRedundancyCollectionProperties();
+    }
+
+    internal void RestorePersistedConsistencyCheckForEpisode(NovelEpisode episode)
+    {
+        var persisted = episode.LastConsistencyCheck;
+        if (persisted is null)
+        {
+            return;
+        }
+
+        ConsistencySummary = persisted.Summary ?? string.Empty;
+        ConsistencyIssues.Clear();
+        foreach (var issue in persisted.Issues ?? [])
+        {
+            ConsistencyIssues.Add(issue);
+        }
+    }
+
+    private void PersistCurrentRedundancyStateToEpisode()
+    {
+        if (SelectedEpisode is null || !string.Equals(SelectedEpisode.Id, _redundancyCheckedEpisodeId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        SelectedEpisode.Model.LastRedundancyCheck = new PersistedRedundancyCheck
+        {
+            Summary = RedundancySummary,
+            ComparedEpisodesInfo = RedundancyComparedEpisodesInfo,
+            CheckedBodySnapshot = _redundancyBaselineBody ?? EpisodeBodyText,
+            Suggestions = RedundancySuggestions.Select(s => s.Model).ToList(),
+            CheckedAt = DateTimeOffset.Now
+        };
+    }
+
     private void OnEpisodeBodyTextChangedForRedundancyCheck(string newBody)
     {
         if (_isApplyingRedundancyPatch || _redundancyBaselineBody is null)
@@ -696,6 +750,8 @@ public sealed partial class MainViewModel
             }
 
             IsRedundancyCheckStale = !string.Equals(EpisodeBodyText, snapshotBody, StringComparison.Ordinal);
+            PersistCurrentRedundancyStateToEpisode();
+            SaveCurrentEpisode(showStatus: false);
             NotifyRedundancyCollectionProperties();
 
             ActiveTab = "Writing";
@@ -746,6 +802,7 @@ public sealed partial class MainViewModel
 
         IsRedundancyCheckStale = false;
         RedundancySuggestions.Remove(item);
+        PersistCurrentRedundancyStateToEpisode();
         SaveCurrentEpisode(showStatus: false);
         NotifyRedundancyCollectionProperties();
         StatusMessage = loc.Get("Status.RedundancyAppliedOne");
@@ -801,6 +858,7 @@ public sealed partial class MainViewModel
             }
         }
 
+        PersistCurrentRedundancyStateToEpisode();
         SaveCurrentEpisode(showStatus: false);
         NotifyRedundancyCollectionProperties();
         StatusMessage = result.SkippedCount > 0
@@ -814,6 +872,8 @@ public sealed partial class MainViewModel
         if (item is null) return;
         if (RedundancySuggestions.Remove(item))
         {
+            PersistCurrentRedundancyStateToEpisode();
+            SaveCurrentEpisode(showStatus: false);
             NotifyRedundancyCollectionProperties();
             StatusMessage = LocalizationService.Instance.Get("Status.RedundancyDismissedOne");
         }
@@ -823,6 +883,8 @@ public sealed partial class MainViewModel
     {
         if (RedundancySuggestions.Count == 0) return;
         RedundancySuggestions.Clear();
+        PersistCurrentRedundancyStateToEpisode();
+        SaveCurrentEpisode(showStatus: false);
         NotifyRedundancyCollectionProperties();
         StatusMessage = LocalizationService.Instance.Get("Status.RedundancyDismissedAll");
     }
@@ -961,8 +1023,9 @@ public sealed partial class MainViewModel
         EpisodeBodyText = NovelExportService.InsertMarkerInBody(
             EpisodeBodyText,
             SelectedIllustration.Id,
-            null,
+            SelectedIllustration.Model.PendingInsertAfterLine,
             SelectedIllustration.IsCoverOrFrontispiece);
+        SelectedIllustration.Model.IsMarkerInserted = true;
         SaveCurrentEpisode(showStatus: false);
         StatusMessage = LocalizationService.Instance.Format("Status.IllMarkerInserted", SelectedIllustration.MarkerToken);
     }
@@ -987,6 +1050,15 @@ public sealed partial class MainViewModel
             SelectedIllustration.Model.Status = IllustrationStatus.Approved;
             SelectedIllustration.Model.ApprovedAt = DateTimeOffset.Now;
             SelectedIllustration.Model.LastError = null;
+            if (!SelectedIllustration.Model.IsMarkerInserted && SelectedEpisode is not null)
+            {
+                EpisodeBodyText = NovelExportService.InsertMarkerInBody(
+                    EpisodeBodyText,
+                    SelectedIllustration.Id,
+                    SelectedIllustration.Model.PendingInsertAfterLine,
+                    SelectedIllustration.IsCoverOrFrontispiece);
+                SelectedIllustration.Model.IsMarkerInserted = true;
+            }
             StatusMessage = loc.Format("Status.IllApproved", SelectedIllustration.Title);
         }
         SelectedIllustration.RefreshVersions();

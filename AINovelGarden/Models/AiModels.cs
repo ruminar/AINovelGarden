@@ -27,6 +27,16 @@ public sealed class EpisodeDraftRequest
     public string OutlineMemo { get; set; } = string.Empty;
     public int TargetWordCount { get; set; } = 3000;
     public List<NovelEpisode> PreviousEpisodes { get; set; } = [];
+
+    /// <summary>
+    /// Optional pre-assembled Story Bible + past context override (used by batch writing for strict token budgeting).
+    /// </summary>
+    public string? OverrideBibleContext { get; set; }
+
+    /// <summary>
+    /// Optional extra rules appended to the outline section (e.g., anti-spoiler boundaries in batch writing).
+    /// </summary>
+    public string? AdditionalPromptGuidance { get; set; }
 }
 
 public sealed class EpisodeDraftResult
@@ -99,7 +109,7 @@ public sealed class ConsistencyIssue
     public string EpisodeLabel { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<ConsistencySeverity>))]
     public ConsistencySeverity Severity { get; set; } = ConsistencySeverity.Medium;
 
     public string Excerpt { get; set; } = string.Empty;
@@ -148,7 +158,7 @@ public sealed class RedundancySuggestion
 {
     public string Id { get; set; } = $"red-{Guid.NewGuid().ToString("N")[..8]}";
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<RedundancyCategory>))]
     public RedundancyCategory Category { get; set; } = RedundancyCategory.Other;
 
     public string BeforeText { get; set; } = string.Empty;

@@ -83,12 +83,17 @@ public sealed partial class MainViewModel : ObservableObject
                 OnPropertyChanged(nameof(IsBibleActive));
                 OnPropertyChanged(nameof(IsIllustrationsActive));
                 OnPropertyChanged(nameof(IsPreviewActive));
+                OnPropertyChanged(nameof(IsBatchActive));
                 OnPropertyChanged(nameof(IsAssetsActive));
                 OnPropertyChanged(nameof(IsSettingsActive));
 
                 if (value == "Preview")
                 {
                     RefreshPreview();
+                }
+                else if (value == "Batch")
+                {
+                    EnsureBatchWorkspaceLoaded();
                 }
                 else if (value == "Writing")
                 {
@@ -121,6 +126,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsBibleActive => ActiveTab == "Bible";
     public bool IsIllustrationsActive => ActiveTab == "Illustrations";
     public bool IsPreviewActive => ActiveTab == "Preview";
+    public bool IsBatchActive => ActiveTab == "Batch";
     public bool IsAssetsActive => ActiveTab == "Assets";
     public bool IsSettingsActive => ActiveTab == "Settings";
 
@@ -280,10 +286,21 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 _isCurrentNovelDirty = false;
                 _bibleSyncedNovelId = null;
+                _batchLoadedNovelId = null;
                 _assetsCollectionsDirty = true;
                 _consultationSynced = false;
 
                 LoadSelectedNovelWorkspace();
+                if (IsBatchActive)
+                {
+                    EnsureBatchWorkspaceLoaded(forceReload: true);
+                }
+                else
+                {
+                    OnPropertyChanged(nameof(IsSelectedNovelLockedByBatch));
+                    OnPropertyChanged(nameof(HasBatchTargetNovel));
+                    OnPropertyChanged(nameof(BatchTargetNovelTitle));
+                }
                 OnPropertyChanged(nameof(HasSelectedNovel));
                 OnPropertyChanged(nameof(CanSendConsultation));
                 OnPropertyChanged(nameof(CanExportFullNovel));
@@ -901,7 +918,8 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshOllamaModelsCommand = new AsyncRelayCommand(RefreshOllamaModelsAsync, () => !IsBusy, HandleAsyncError);
         ResetOllamaParamsToDefaultCommand = new RelayCommand(ResetOllamaParametersToDefaults);
         OpenDataFolderCommand = new RelayCommand(() => OpenFolderInExplorer(Paths.DataDirectory));
-        CheckForUpdatesCommand = new AsyncRelayCommand(CheckForUpdatesAsync, () => !IsCheckingUpdate, HandleAsyncError);
+        CheckForUpdatesCommand = new AsyncRelayCommand(CheckForUpdatesAsync, () => !IsCheckingUpdate && !IsAnyBatchRunning, HandleAsyncError);
+        InitializeBatchCommands();
 
         ThemeService.EffectiveThemeChanged += (_, isDark) =>
         {
@@ -1262,6 +1280,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 CurrentIllustrations.Add(CreateSlotViewModel(slot));
             }
+            RestorePersistedRedundancyCheckForEpisode(SelectedEpisode.Model);
         }
 
         SelectedIllustration = CurrentIllustrations.FirstOrDefault();
@@ -1338,7 +1357,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void SaveCurrentNovel(bool showStatus)
     {
-        if (SelectedNovel is null) return;
+        if (SelectedNovel is null || IsNovelLockedByBatch(SelectedNovel.Id)) return;
         var episodes = _episodesByNovelId.TryGetValue(SelectedNovel.Id, out var cached)
             ? cached
             : CurrentEpisodes.Select(e => e.Model).ToList();
@@ -1434,6 +1453,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (SelectedEpisode is null) return;
         var ownerNovel = GetRealOwnerNovel(SelectedEpisode.Model);
+        if (ownerNovel is not null && IsNovelLockedByBatch(ownerNovel.Id)) return;
         Repository.SaveEpisode(ownerNovel, SelectedEpisode.Model);
         _isCurrentEpisodeDirty = false;
         SelectedEpisode.NotifyChanged();

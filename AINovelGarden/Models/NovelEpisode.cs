@@ -113,6 +113,16 @@ public sealed class NovelEpisode
     /// </summary>
     public List<SettingCandidate> ExtractedCandidates { get; set; } = [];
 
+    /// <summary>
+    /// Persisted latest redundancy & proofreading check result (optional, preserved across restarts).
+    /// </summary>
+    public PersistedRedundancyCheck? LastRedundancyCheck { get; set; }
+
+    /// <summary>
+    /// Persisted latest Story Bible consistency check result for this episode (optional, preserved across restarts).
+    /// </summary>
+    public PersistedConsistencyCheck? LastConsistencyCheck { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
 

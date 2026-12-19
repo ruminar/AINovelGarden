@@ -31,6 +31,11 @@ public sealed class WindowWorkspaceCoordinator
     private readonly Dictionary<string, IManagedNovelWindow> _detachedByNovelId = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, IManagedNovelWindow> _windowsById = [];
     private readonly HashSet<string> _detachingNovelIds = new(StringComparer.Ordinal);
+    private readonly object _batchLockGate = new();
+    private string? _activeBatchNovelId;
+    private Guid? _activeBatchOwnerWindowId;
+
+    public event EventHandler? BatchLockChanged;
 
     public IManagedNovelWindow? MainWindowHost { get; private set; }
 
@@ -40,6 +45,85 @@ public sealed class WindowWorkspaceCoordinator
 
     public bool IsAnyWindowBusy =>
         _windowsById.Values.Any(w => w.ViewModel.IsBusy || w.ViewModel.IsSendingConsultation);
+
+    public bool IsAnyBatchRunning
+    {
+        get
+        {
+            lock (_batchLockGate)
+            {
+                return !string.IsNullOrWhiteSpace(_activeBatchNovelId);
+            }
+        }
+    }
+
+    public string? ActiveBatchNovelId
+    {
+        get
+        {
+            lock (_batchLockGate)
+            {
+                return _activeBatchNovelId;
+            }
+        }
+    }
+
+    public bool IsNovelLockedByBatch(string? novelId)
+    {
+        if (string.IsNullOrWhiteSpace(novelId))
+        {
+            return false;
+        }
+
+        lock (_batchLockGate)
+        {
+            return string.Equals(_activeBatchNovelId, novelId, StringComparison.Ordinal);
+        }
+    }
+
+    public bool TryAcquireBatchLock(string novelId, Guid ownerWindowId, out string? conflictReason)
+    {
+        conflictReason = null;
+        if (string.IsNullOrWhiteSpace(novelId))
+        {
+            return false;
+        }
+
+        lock (_batchLockGate)
+        {
+            if (!string.IsNullOrWhiteSpace(_activeBatchNovelId))
+            {
+                conflictReason = LocalizationService.Instance.Get("Batch.Error.AnotherBatchRunning");
+                return false;
+            }
+
+            _activeBatchNovelId = novelId;
+            _activeBatchOwnerWindowId = ownerWindowId;
+        }
+
+        BatchLockChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    public void ReleaseBatchLock(string novelId, Guid ownerWindowId)
+    {
+        var released = false;
+        lock (_batchLockGate)
+        {
+            if (string.Equals(_activeBatchNovelId, novelId, StringComparison.Ordinal) &&
+                _activeBatchOwnerWindowId == ownerWindowId)
+            {
+                _activeBatchNovelId = null;
+                _activeBatchOwnerWindowId = null;
+                released = true;
+            }
+        }
+
+        if (released)
+        {
+            BatchLockChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     public void RegisterMainWindow(IManagedNovelWindow mainWindow)
     {
@@ -89,6 +173,12 @@ public sealed class WindowWorkspaceCoordinator
 
         if (string.IsNullOrWhiteSpace(novelId) || MainWindowHost is null)
         {
+            return false;
+        }
+
+        if (IsNovelLockedByBatch(novelId))
+        {
+            errorMessage = LocalizationService.Instance.Get("Batch.Error.TargetNovelLocked");
             return false;
         }
 

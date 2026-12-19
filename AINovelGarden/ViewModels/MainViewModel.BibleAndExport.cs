@@ -611,7 +611,7 @@ public sealed partial class MainViewModel
 
     // --- UI & Synchronized AI Generation Language ---
     public Func<string, string, bool>? ConfirmLanguageChangeHandler { get; set; }
-    public bool CanChangeUiLanguage => !IsBusy && !IsSendingConsultation && !(_windowCoordinator?.IsAnyWindowBusy ?? false);
+    public bool CanChangeUiLanguage => !IsBusy && !IsSendingConsultation && !IsAnyBatchRunning && !(_windowCoordinator?.IsAnyWindowBusy ?? false);
 
     public string SelectedUiLanguage
     {
@@ -821,6 +821,11 @@ public sealed partial class MainViewModel
             AssetNovelScopeOptions[0].DisplayName = loc.Get("Assets.ScopeAllNovelsOption");
         if (AssetCharacterScopeOptions.Count > 0 && AssetCharacterScopeOptions[0].Id is null)
             AssetCharacterScopeOptions[0].DisplayName = loc.Get("Assets.ScopeNoCharacterOption");
+
+        RebuildBatchChapterModeOptions();
+        foreach (var bi in BatchPlanItems) bi.NotifyAllDisplayProperties();
+        UpdateBatchBannersFromState();
+        NotifyBatchSummaryOnly();
 
         foreach (var n in Novels) n.NotifyChanged();
         foreach (var c in CurrentChapters) c.NotifyChanged();

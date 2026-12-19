@@ -31,6 +31,12 @@ public sealed partial class MainViewModel
             return false;
         }
 
+        if (IsNovelLockedByBatch(novelId))
+        {
+            errorMessage = loc.Get("Batch.Error.TargetNovelLocked");
+            return false;
+        }
+
         if ((IsBusy || IsSendingConsultation) &&
             SelectedNovel is not null &&
             string.Equals(SelectedNovel.Id, novelId, StringComparison.Ordinal))
@@ -192,7 +198,7 @@ public sealed partial class MainViewModel
         errorMessage = null;
         var loc = LocalizationService.Instance;
 
-        if (IsBusy || IsSendingConsultation)
+        if (IsBusy || IsSendingConsultation || IsBatchRunning)
         {
             errorMessage = loc.Get("Dialog.CloseBlockedBusy.Body");
             return false;

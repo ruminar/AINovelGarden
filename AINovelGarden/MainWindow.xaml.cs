@@ -87,6 +87,8 @@ public partial class MainWindow : Window, IManagedNovelWindow
             MessageBox.Show(this, body, title, MessageBoxButton.OK, MessageBoxImage.Error);
         _viewModel.ConfirmLanguageChangeHandler = (title, body) =>
             MessageBox.Show(this, body, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        _viewModel.ConfirmBatchActionHandler = (title, body) =>
+            MessageBox.Show(this, body, title, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         LocalizationService.Instance.LanguageChanged += OnWindowLanguageChanged;
         DataContext = _viewModel;
@@ -195,6 +197,9 @@ public partial class MainWindow : Window, IManagedNovelWindow
                 break;
             case "Preview":
                 PreviewHost.Content ??= new PreviewExportView();
+                break;
+            case "Batch":
+                BatchHost.Content ??= new BatchWritingView();
                 break;
             case "Assets":
                 AssetsHost.Content ??= new ReferenceAssetsView();

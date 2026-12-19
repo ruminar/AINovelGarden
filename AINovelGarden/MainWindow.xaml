@@ -86,6 +86,13 @@
                             <TextBlock Text="{infra:Loc Main.Nav.Preview}" />
                         </StackPanel>
                     </Button>
+                    <TextBlock Text="›" Foreground="{DynamicResource ChevronBrush}" VerticalAlignment="Center" Margin="2,0" />
+                    <Button Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsBatchActive}" Command="{Binding NavigateCommand}" CommandParameter="Batch">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🌙 " />
+                            <TextBlock Text="{infra:Loc Main.Nav.Batch}" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -219,6 +226,7 @@
                 <ContentControl x:Name="BibleHost" Visibility="{Binding IsBibleActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
                 <ContentControl x:Name="IllustrationsHost" Visibility="{Binding IsIllustrationsActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
                 <ContentControl x:Name="PreviewHost" Visibility="{Binding IsPreviewActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
+                <ContentControl x:Name="BatchHost" Visibility="{Binding IsBatchActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
                 <ContentControl x:Name="AssetsHost" Visibility="{Binding IsAssetsActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
                 <ContentControl x:Name="SettingsHost" Visibility="{Binding IsSettingsActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
             </Grid>

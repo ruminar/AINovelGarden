@@ -1010,6 +1010,11 @@ public sealed partial class MainViewModel
         if (epVm is null) return;
 
         var episode = epVm.Model;
+        if ((!episode.IsStandalone && IsNovelLockedByBatch(episode.NovelId)) ||
+            (targetNovelVm is not null && IsNovelLockedByBatch(targetNovelVm.Id)))
+        {
+            return;
+        }
         var wasSelected = SelectedEpisode is not null && ReferenceEquals(SelectedEpisode.Model, episode);
 
         // Save any unsaved edits on this episode BEFORE moving its folder
@@ -1289,6 +1294,8 @@ public sealed partial class MainViewModel
     public void DeleteEpisode(EpisodeItemViewModel targetVm, bool skipConfirmation = false)
     {
         if (targetVm is null) return;
+        var ownerNovelCheck = GetRealOwnerNovel(targetVm.Model);
+        if (ownerNovelCheck is not null && IsNovelLockedByBatch(ownerNovelCheck.Id)) return;
         var label = targetVm.Model.IsStandalone
             ? targetVm.DisplayTitle
             : $"{targetVm.EpisodeLabel} {targetVm.DisplayTitle}";
@@ -1367,7 +1374,7 @@ public sealed partial class MainViewModel
 
     public void DeleteNovel(NovelItemViewModel targetVm, bool skipConfirmation = false)
     {
-        if (targetVm is null) return;
+        if (targetVm is null || IsNovelLockedByBatch(targetVm.Id)) return;
         if (!skipConfirmation)
         {
             var res = MessageBox.Show(
@@ -1420,7 +1427,7 @@ public sealed partial class MainViewModel
         Action<NovelProject, IReadOnlyList<NovelEpisode>>? saveNovelAction = null,
         Action<NovelProject, NovelEpisode>? saveEpisodeAction = null)
     {
-        if (sourceVm is null || !IsMainWindow || IsNovelDetached(sourceVm.Id))
+        if (sourceVm is null || !IsMainWindow || IsNovelDetached(sourceVm.Id) || IsNovelLockedByBatch(sourceVm.Id))
         {
             return null;
         }
