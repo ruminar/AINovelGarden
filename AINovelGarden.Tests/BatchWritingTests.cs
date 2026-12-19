@@ -788,8 +788,12 @@ public sealed class BatchWritingTests : IDisposable
         Assert.Empty(repo.LoadEpisodesForNovel(createdNovel.Model, loadBodies: false));
         Assert.Null(vm.SelectedEpisode);
 
-        // ③ Open Batch tab in ExistingChapter mode, simulate WPF ComboBox pushing null on ItemsSource rebuild
+        // ③ Open Batch tab in ExistingChapter mode, verify all 3 post-check options default to ON,
+        //    and simulate WPF ComboBox pushing null on ItemsSource rebuild
         vm.ActiveTab = "Batch";
+        Assert.True(vm.BatchRunRedundancyCheck);
+        Assert.True(vm.BatchRunConsistencyCheck);
+        Assert.True(vm.BatchRunIllustrationProposal);
         Assert.Equal(BatchTargetChapterMode.ExistingChapter, vm.BatchTargetChapterMode);
         Assert.Equal(existingChapterId, vm.BatchTargetChapterId);
         vm.BatchTargetChapterId = null; // WPF ComboBox Clear() side-effect MUST be ignored!

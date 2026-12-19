@@ -46,9 +46,9 @@ public enum BatchEpisodeStatus
 
 public sealed class BatchExecutionOptions
 {
-    public bool RunRedundancyCheck { get; set; }
-    public bool RunConsistencyCheck { get; set; }
-    public bool RunIllustrationProposal { get; set; }
+    public bool RunRedundancyCheck { get; set; } = true;
+    public bool RunConsistencyCheck { get; set; } = true;
+    public bool RunIllustrationProposal { get; set; } = true;
     public int MaxRetriesPerStep { get; set; } = 2;
 
     public BatchExecutionOptions Clone() => new()

@@ -203,7 +203,7 @@ public sealed partial class MainViewModel
 
     public bool BatchRunRedundancyCheck
     {
-        get => _currentBatchDraft?.Options.RunRedundancyCheck ?? false;
+        get => _currentBatchDraft?.Options.RunRedundancyCheck ?? true;
         set
         {
             if (_currentBatchDraft is null || _currentBatchDraft.Options.RunRedundancyCheck == value) return;
@@ -215,7 +215,7 @@ public sealed partial class MainViewModel
 
     public bool BatchRunConsistencyCheck
     {
-        get => _currentBatchDraft?.Options.RunConsistencyCheck ?? false;
+        get => _currentBatchDraft?.Options.RunConsistencyCheck ?? true;
         set
         {
             if (_currentBatchDraft is null || _currentBatchDraft.Options.RunConsistencyCheck == value) return;
@@ -227,7 +227,7 @@ public sealed partial class MainViewModel
 
     public bool BatchRunIllustrationProposal
     {
-        get => _currentBatchDraft?.Options.RunIllustrationProposal ?? false;
+        get => _currentBatchDraft?.Options.RunIllustrationProposal ?? true;
         set
         {
             if (_currentBatchDraft is null || _currentBatchDraft.Options.RunIllustrationProposal == value) return;
