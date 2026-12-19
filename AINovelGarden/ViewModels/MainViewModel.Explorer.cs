@@ -1765,6 +1765,10 @@ public sealed partial class MainViewModel
             _isUpdatingChapterChoices = false;
         }
         OnPropertyChanged(nameof(EpisodeChapterId));
+        if (IsBatchActive)
+        {
+            RefreshBatchTargetChapterOptions();
+        }
     }
 
     private void NotifyTreeNodeUpdatedForEpisode(NovelEpisode ep)

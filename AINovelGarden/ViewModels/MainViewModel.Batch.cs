@@ -115,13 +115,17 @@ public sealed partial class MainViewModel
             _currentBatchDraft.TargetChapterMode = value;
             if (value == BatchTargetChapterMode.ExistingChapter && SelectedNovel is not null && SelectedNovel.Model.Chapters.Count > 0)
             {
+                var orderedChapters = NovelStructureOrder.OrderChapters(SelectedNovel.Model);
                 var valid = !string.IsNullOrWhiteSpace(_currentBatchDraft.TargetChapterId) &&
-                            SelectedNovel.Model.Chapters.Any(c => string.Equals(c.Id, _currentBatchDraft.TargetChapterId, StringComparison.Ordinal));
+                            orderedChapters.Any(c => string.Equals(c.Id, _currentBatchDraft.TargetChapterId, StringComparison.Ordinal));
                 if (!valid)
                 {
-                    _currentBatchDraft.TargetChapterId = NovelStructureOrder.OrderChapters(SelectedNovel.Model).Last().Id;
+                    _currentBatchDraft.TargetChapterId = orderedChapters[^1].Id;
                     OnPropertyChanged(nameof(BatchTargetChapterId));
                 }
+            }
+            if (value is BatchTargetChapterMode.ExistingChapter or BatchTargetChapterMode.NewChapter or BatchTargetChapterMode.Uncategorized)
+            {
                 SyncUncommittedDraftRowsToTargetChapter();
             }
             OnPropertyChanged();
@@ -163,6 +167,10 @@ public sealed partial class MainViewModel
             if (_currentBatchDraft is null || _currentBatchDraft.NewChapterTitle == value) return;
             _currentBatchDraft.NewChapterTitle = value ?? string.Empty;
             OnPropertyChanged();
+            if (_currentBatchDraft.TargetChapterMode == BatchTargetChapterMode.NewChapter)
+            {
+                SyncUncommittedDraftRowsToTargetChapter();
+            }
             SaveBatchDraftIfReady();
         }
     }
@@ -357,6 +365,16 @@ public sealed partial class MainViewModel
     private void RebuildBatchChapterModeOptions()
     {
         var loc = LocalizationService.Instance;
+        if (BatchChapterModeOptions.Count == 4)
+        {
+            // Update labels IN-PLACE so WPF ComboBox SelectedValue never resets to null!
+            BatchChapterModeOptions[0].DisplayName = loc.Get("Batch.ChapterMode.Existing");
+            BatchChapterModeOptions[1].DisplayName = loc.Get("Batch.ChapterMode.New");
+            BatchChapterModeOptions[2].DisplayName = loc.Get("Batch.ChapterMode.AutoMulti");
+            BatchChapterModeOptions[3].DisplayName = loc.Get("Batch.ChapterMode.Uncategorized");
+            return;
+        }
+
         BatchChapterModeOptions.Clear();
         BatchChapterModeOptions.Add(new BatchChapterModeOption(BatchTargetChapterMode.ExistingChapter, loc.Get("Batch.ChapterMode.Existing")));
         BatchChapterModeOptions.Add(new BatchChapterModeOption(BatchTargetChapterMode.NewChapter, loc.Get("Batch.ChapterMode.New")));
@@ -372,7 +390,9 @@ public sealed partial class MainViewModel
             _currentBatchDraft = null;
             _currentBatchRunState = null;
             BatchPlanItems.Clear();
-            BatchTargetChapterOptions.Clear();
+            _isUpdatingBatchChapterChoices = true;
+            try { BatchTargetChapterOptions.Clear(); }
+            finally { _isUpdatingBatchChapterChoices = false; }
             BatchPreFlightMessages.Clear();
             BatchProgressHeadline = string.Empty;
             BatchErrorBanner = string.Empty;
@@ -392,21 +412,27 @@ public sealed partial class MainViewModel
         _suppressBatchDraftSave = true;
         try
         {
-            RefreshBatchTargetChapterOptions();
             var novel = SelectedNovel.Model;
+            var orderedChapters = NovelStructureOrder.OrderChapters(novel);
 
+            // Load draft FIRST so RefreshBatchTargetChapterOptions validates against the real draft!
             _currentBatchDraft = Repository.LoadBatchPlanDraft(novel) ?? new BatchPlanDraft
             {
                 NovelId = novel.Id,
-                TargetChapterMode = novel.Chapters.Count > 0 ? BatchTargetChapterMode.ExistingChapter : BatchTargetChapterMode.NewChapter,
-                TargetChapterId = novel.Chapters.LastOrDefault()?.Id,
+                TargetChapterMode = orderedChapters.Count > 0 ? BatchTargetChapterMode.ExistingChapter : BatchTargetChapterMode.NewChapter,
+                TargetChapterId = orderedChapters.LastOrDefault()?.Id,
                 EpisodeCountToAdd = 3,
                 DefaultTargetWordCount = Settings.DefaultEpisodeWordCount
             };
 
-            if (string.IsNullOrWhiteSpace(_currentBatchDraft.TargetChapterId) && novel.Chapters.Count > 0)
+            if (orderedChapters.Count > 0)
             {
-                _currentBatchDraft.TargetChapterId = novel.Chapters.Last().Id;
+                var hasValidTarget = !string.IsNullOrWhiteSpace(_currentBatchDraft.TargetChapterId) &&
+                                     orderedChapters.Any(c => string.Equals(c.Id, _currentBatchDraft.TargetChapterId, StringComparison.Ordinal));
+                if (!hasValidTarget)
+                {
+                    _currentBatchDraft.TargetChapterId = orderedChapters[^1].Id;
+                }
             }
 
             // Load persisted run state (crash recovery: NEVER auto-runs AI on startup!)
@@ -424,6 +450,7 @@ public sealed partial class MainViewModel
                 }
             }
 
+            RefreshBatchTargetChapterOptions();
             RebuildBatchPlanItemViewModels();
             UpdateBatchBannersFromState();
             NotifyAllBatchProperties();
@@ -434,27 +461,68 @@ public sealed partial class MainViewModel
         }
     }
 
-    private void RefreshBatchTargetChapterOptions()
+    internal void RefreshBatchTargetChapterOptions()
     {
+        if (SelectedNovel is null)
+        {
+            if (BatchTargetChapterOptions.Count > 0)
+            {
+                _isUpdatingBatchChapterChoices = true;
+                try { BatchTargetChapterOptions.Clear(); }
+                finally { _isUpdatingBatchChapterChoices = false; }
+            }
+            return;
+        }
+
+        var orderedChapters = NovelStructureOrder.OrderChapters(SelectedNovel.Model);
+
+        // Validate _currentBatchDraft.TargetChapterId against live ordered chapters FIRST
+        if (_currentBatchDraft is not null && orderedChapters.Count > 0)
+        {
+            var hasValid = !string.IsNullOrWhiteSpace(_currentBatchDraft.TargetChapterId) &&
+                           orderedChapters.Any(c => string.Equals(c.Id, _currentBatchDraft.TargetChapterId, StringComparison.Ordinal));
+            if (!hasValid)
+            {
+                _currentBatchDraft.TargetChapterId = orderedChapters[^1].Id;
+            }
+        }
+
+        // Fast path: if chapter ID sequence is unchanged, update DisplayName IN-PLACE!
+        // Never calls Clear(), so WPF ComboBox NEVER loses its visual selection!
+        var sameSequence = BatchTargetChapterOptions.Count == orderedChapters.Count;
+        if (sameSequence)
+        {
+            for (var i = 0; i < orderedChapters.Count; i++)
+            {
+                if (!string.Equals(BatchTargetChapterOptions[i].Id, orderedChapters[i].Id, StringComparison.Ordinal))
+                {
+                    sameSequence = false;
+                    break;
+                }
+            }
+        }
+
+        if (sameSequence)
+        {
+            for (var i = 0; i < orderedChapters.Count; i++)
+            {
+                if (BatchTargetChapterOptions[i].DisplayName != orderedChapters[i].DisplayTitle)
+                {
+                    BatchTargetChapterOptions[i].DisplayName = orderedChapters[i].DisplayTitle;
+                }
+            }
+            OnPropertyChanged(nameof(BatchTargetChapterId));
+            return;
+        }
+
+        // Chapters actually changed (added/removed/reordered/switched novel): rebuild safely
         _isUpdatingBatchChapterChoices = true;
         try
         {
             BatchTargetChapterOptions.Clear();
-            if (SelectedNovel is null) return;
-            var orderedChapters = NovelStructureOrder.OrderChapters(SelectedNovel.Model);
             foreach (var ch in orderedChapters)
             {
                 BatchTargetChapterOptions.Add(new ScopeOption { Id = ch.Id, DisplayName = ch.DisplayTitle });
-            }
-
-            if (_currentBatchDraft is not null && orderedChapters.Count > 0)
-            {
-                var hasValid = !string.IsNullOrWhiteSpace(_currentBatchDraft.TargetChapterId) &&
-                               orderedChapters.Any(c => string.Equals(c.Id, _currentBatchDraft.TargetChapterId, StringComparison.Ordinal));
-                if (!hasValid)
-                {
-                    _currentBatchDraft.TargetChapterId = orderedChapters[^1].Id;
-                }
             }
         }
         finally
@@ -468,18 +536,53 @@ public sealed partial class MainViewModel
     private void SyncUncommittedDraftRowsToTargetChapter()
     {
         if (SelectedNovel is null || _currentBatchDraft is null) return;
-        var targetCh = !string.IsNullOrWhiteSpace(_currentBatchDraft.TargetChapterId)
-            ? SelectedNovel.Model.Chapters.FirstOrDefault(c => string.Equals(c.Id, _currentBatchDraft.TargetChapterId, StringComparison.Ordinal))
-            : NovelStructureOrder.OrderChapters(SelectedNovel.Model).LastOrDefault();
-        if (targetCh is null) return;
 
-        foreach (var itemVm in BatchPlanItems)
+        var mode = _currentBatchDraft.TargetChapterMode;
+        if (mode == BatchTargetChapterMode.ExistingChapter)
         {
-            if (itemVm.IsCommitted) continue;
-            itemVm.Model.ExistingChapterId = targetCh.Id;
-            itemVm.Model.ProposedChapterKey = string.Empty;
-            itemVm.Model.ProposedChapterTitle = targetCh.DisplayTitle;
-            itemVm.NotifyAllDisplayProperties();
+            var orderedChapters = NovelStructureOrder.OrderChapters(SelectedNovel.Model);
+            var targetCh = !string.IsNullOrWhiteSpace(_currentBatchDraft.TargetChapterId)
+                ? orderedChapters.FirstOrDefault(c => string.Equals(c.Id, _currentBatchDraft.TargetChapterId, StringComparison.Ordinal))
+                : orderedChapters.LastOrDefault();
+            if (targetCh is null) return;
+
+            foreach (var itemVm in BatchPlanItems)
+            {
+                if (itemVm.IsCommitted) continue;
+                itemVm.Model.ExistingChapterId = targetCh.Id;
+                itemVm.Model.ProposedChapterKey = string.Empty;
+                itemVm.Model.ProposedChapterTitle = targetCh.DisplayTitle;
+                itemVm.NotifyAllDisplayProperties();
+            }
+        }
+        else if (mode == BatchTargetChapterMode.NewChapter)
+        {
+            var sharedKey = BatchPlanItems.FirstOrDefault(i => !i.IsCommitted && !string.IsNullOrWhiteSpace(i.Model.ProposedChapterKey))?.Model.ProposedChapterKey
+                ?? $"newch-{Guid.NewGuid().ToString("N")[..6]}";
+            var title = !string.IsNullOrWhiteSpace(_currentBatchDraft.NewChapterTitle)
+                ? _currentBatchDraft.NewChapterTitle.Trim()
+                : LocalizationService.Instance.Format("Common.ChapterNumberLabel", SelectedNovel.Model.Chapters.Count + 1);
+
+            foreach (var itemVm in BatchPlanItems)
+            {
+                if (itemVm.IsCommitted) continue;
+                itemVm.Model.ExistingChapterId = null;
+                itemVm.Model.ProposedChapterKey = sharedKey;
+                itemVm.Model.ProposedChapterTitle = title;
+                itemVm.NotifyAllDisplayProperties();
+            }
+        }
+        else if (mode == BatchTargetChapterMode.Uncategorized)
+        {
+            var uncat = LocalizationService.Instance.Get("Common.Uncategorized");
+            foreach (var itemVm in BatchPlanItems)
+            {
+                if (itemVm.IsCommitted) continue;
+                itemVm.Model.ExistingChapterId = string.Empty;
+                itemVm.Model.ProposedChapterKey = string.Empty;
+                itemVm.Model.ProposedChapterTitle = uncat;
+                itemVm.NotifyAllDisplayProperties();
+            }
         }
     }
 
@@ -500,7 +603,27 @@ public sealed partial class MainViewModel
             ? SelectedNovel.Model.Chapters.ToDictionary(c => c.Id, StringComparer.Ordinal)
             : new Dictionary<string, NovelChapter>(StringComparer.Ordinal);
 
-        foreach (var item in _currentBatchDraft.Items.OrderBy(i => i.OrderIndex))
+        // Prune orphaned committed rows (deleted in Explorer tree) when no resumable run state references them
+        var hasResumableRun = _currentBatchRunState is not null &&
+                              _currentBatchRunState.Status is BatchRunStatus.Paused or BatchRunStatus.Failed or BatchRunStatus.Canceled or BatchRunStatus.Running;
+        if (!hasResumableRun && SelectedNovel is not null)
+        {
+            var removed = _currentBatchDraft.Items.RemoveAll(i =>
+                i.IsCommitted &&
+                !string.IsNullOrWhiteSpace(i.ExistingEpisodeId) &&
+                !liveEpisodesById.ContainsKey(i.ExistingEpisodeId));
+            if (removed > 0)
+            {
+                BatchPlanService.ReindexDraftItems(_currentBatchDraft);
+                if (!_readOnlyProbe)
+                {
+                    Repository.SaveBatchPlanDraft(SelectedNovel.Model, _currentBatchDraft);
+                }
+            }
+        }
+
+        BatchPlanService.ReindexDraftItems(_currentBatchDraft);
+        foreach (var item in _currentBatchDraft.Items)
         {
             if (item.IsCommitted && !string.IsNullOrWhiteSpace(item.ExistingEpisodeId) &&
                 liveEpisodesById.TryGetValue(item.ExistingEpisodeId, out var liveEp))
@@ -580,10 +703,16 @@ public sealed partial class MainViewModel
             }
         }
 
-        var targetChapter = _currentBatchDraft.TargetChapterMode == BatchTargetChapterMode.ExistingChapter &&
-                            !string.IsNullOrWhiteSpace(_currentBatchDraft.TargetChapterId)
-            ? novel.Chapters.FirstOrDefault(c => string.Equals(c.Id, _currentBatchDraft.TargetChapterId, StringComparison.Ordinal))
+        var targetChapter = _currentBatchDraft.TargetChapterMode == BatchTargetChapterMode.ExistingChapter
+            ? (!string.IsNullOrWhiteSpace(_currentBatchDraft.TargetChapterId)
+                ? novel.Chapters.FirstOrDefault(c => string.Equals(c.Id, _currentBatchDraft.TargetChapterId, StringComparison.Ordinal))
+                : null)
+              ?? NovelStructureOrder.OrderChapters(novel).LastOrDefault()
             : null;
+        if (targetChapter is not null && !string.Equals(_currentBatchDraft.TargetChapterId, targetChapter.Id, StringComparison.Ordinal))
+        {
+            _currentBatchDraft.TargetChapterId = targetChapter.Id;
+        }
 
         var req = new BatchOutlineProposalRequest
         {
@@ -603,7 +732,7 @@ public sealed partial class MainViewModel
             try
             {
                 var proposal = await AiService.ProposeBatchOutlineAsync(req, Settings, ct);
-                BatchPlanService.ApplyOutlineProposalToDraft(novel, cachedEpisodes, _currentBatchDraft, proposal);
+                BatchPlanService.ApplyOutlineProposalToDraft(novel, cachedEpisodes, _currentBatchDraft, proposal, Repository);
                 Repository.SaveBatchPlanDraft(novel, _currentBatchDraft);
                 RebuildBatchPlanItemViewModels();
                 NotifyAllBatchProperties();
@@ -631,13 +760,26 @@ public sealed partial class MainViewModel
             return false;
         }
 
-        var idx = BatchPlanItems.IndexOf(itemVm);
+        var novel = SelectedNovel.Model;
+        var cachedEpisodes = GetOrLoadCachedEpisodes(novel);
+
+        // Protect already-written episodes from being re-proposed!
+        if (!string.IsNullOrWhiteSpace(itemVm.ExistingEpisodeId))
+        {
+            var existingEp = cachedEpisodes.FirstOrDefault(e => string.Equals(e.Id, itemVm.ExistingEpisodeId, StringComparison.Ordinal));
+            if (existingEp is not null && Repository.HasExistingEpisodeBody(novel, existingEp))
+            {
+                BatchErrorBanner = LocalizationService.Instance.Format("Batch.PreFlight.ExistingBodyWillSkip", existingEp.EpisodeLabel, existingEp.DisplayTitle);
+                return false;
+            }
+        }
+
+        BatchPlanService.ReindexDraftItems(_currentBatchDraft);
+        var idx = _currentBatchDraft.Items.IndexOf(itemVm.Model);
         if (idx < 0) return false;
 
         var loc = LocalizationService.Instance;
         BatchErrorBanner = string.Empty;
-        var novel = SelectedNovel.Model;
-        var cachedEpisodes = GetOrLoadCachedEpisodes(novel);
         var written = NovelStructureOrder.OrderEpisodes(novel, cachedEpisodes)
             .Where(e => !string.IsNullOrWhiteSpace(e.Summary) || Repository.HasExistingEpisodeBody(novel, e))
             .ToList();
@@ -658,6 +800,13 @@ public sealed partial class MainViewModel
             {
                 var res = await AiService.ReproposeBatchEpisodeAsync(req, Settings, ct);
                 BatchPlanService.ApplySingleReproposalToDraft(_currentBatchDraft, idx, res);
+                // If this row is already committed (unwritten), immediately sync changes to the live NovelEpisode too!
+                if (itemVm.IsCommitted)
+                {
+                    BatchPlanService.SyncCommittedUnwrittenEditsToEpisodes(Repository, novel, cachedEpisodes, _currentBatchDraft);
+                    ReloadCurrentEpisodesListFromCache(novel);
+                    RebuildExplorerTree();
+                }
                 Repository.SaveBatchPlanDraft(novel, _currentBatchDraft);
                 itemVm.NotifyAllDisplayProperties();
                 StatusMessage = AppendAiGenerationWarning(loc.Format("Batch.Status.ReproposedEpisode", itemVm.Title));
@@ -785,9 +934,22 @@ public sealed partial class MainViewModel
         EnsureBatchWorkspaceLoaded();
         if (_currentBatchDraft is null) return null;
 
-        var runner = new BatchWritingRunner(Paths, Repository, AiService, OllamaClient);
+        BatchErrorBanner = string.Empty;
         var novel = SelectedNovel.Model;
         var cached = GetOrLoadCachedEpisodes(novel);
+
+        // Sync any edits made directly to committed unwritten rows in the Batch screen before checking!
+        if (!IsNovelLockedByBatch(novel.Id))
+        {
+            var synced = BatchPlanService.SyncCommittedUnwrittenEditsToEpisodes(Repository, novel, cached, _currentBatchDraft);
+            if (synced > 0)
+            {
+                ReloadCurrentEpisodesListFromCache(novel);
+                RebuildExplorerTree();
+            }
+        }
+
+        var runner = new BatchWritingRunner(Paths, Repository, AiService, OllamaClient);
         var selectedIds = _currentBatchDraft.Items
             .Where(i => i.IsCommitted && i.IsIncluded && !string.IsNullOrWhiteSpace(i.ExistingEpisodeId))
             .Select(i => i.ExistingEpisodeId!)
@@ -807,6 +969,15 @@ public sealed partial class MainViewModel
             var prefix = issue.IsBlocking ? "⛔ " : "⚠ ";
             BatchPreFlightMessages.Add(prefix + issue.Message);
         }
+
+        var loc = LocalizationService.Instance;
+        if (report.CanStart)
+        {
+            var okMsg = loc.Format("Batch.PreFlight.OkSummary", report.EligibleEpisodeIds.Count);
+            BatchPreFlightMessages.Insert(0, "✅ " + okMsg);
+            StatusMessage = okMsg;
+        }
+
         OnPropertyChanged(nameof(HasBatchPreFlightMessages));
         NotifyBatchSummaryOnly();
         return report;
@@ -820,6 +991,7 @@ public sealed partial class MainViewModel
         EnsureBatchWorkspaceLoaded();
         if (_currentBatchDraft is null) return null;
 
+        BatchErrorBanner = string.Empty;
         var loc = LocalizationService.Instance;
         var novel = SelectedNovel.Model;
 
@@ -831,6 +1003,10 @@ public sealed partial class MainViewModel
             SaveCurrentEpisodeIfDirty();
         }
         SaveCurrentNovelIfDirty();
+
+        // Sync edits made directly to committed unwritten rows in the Batch screen to live NovelEpisodes
+        var cachedBeforeLock = GetOrLoadCachedEpisodes(novel);
+        BatchPlanService.SyncCommittedUnwrittenEditsToEpisodes(Repository, novel, cachedBeforeLock, _currentBatchDraft);
 
         // Acquire app-wide single-batch lock
         if (_windowCoordinator is not null &&
@@ -950,21 +1126,21 @@ public sealed partial class MainViewModel
         var runner = new BatchWritingRunner(Paths, Repository, AiService, OllamaClient);
         try
         {
-            var finalState = await runner.RunAsync(
+            var finalState = await Task.Run(() => runner.RunAsync(
                 novel,
                 cachedEpisodes,
                 state,
                 Settings,
                 isPauseRequested: () => _batchPauseRequested,
-                onStateUpdated: updated => RunOnUiThread(() => ApplyLiveBatchStateToUi(updated)),
-                onEpisodeSaved: savedEp => RunOnUiThread(() => SyncBatchSavedEpisodeToUi(novel, savedEp)),
+                onStateUpdated: updated => PostToUiThread(() => ApplyLiveBatchStateToUi(updated)),
+                onEpisodeSaved: savedEp => PostToUiThread(() => SyncBatchSavedEpisodeToUi(novel, savedEp)),
                 hasUnsavedBodyInEditor: HasUnsavedNonEmptyEditorBody,
                 saveEpisodeAction: saveEpisodeAction,
                 saveStateAction: saveStateAction,
-                ct: _batchRunCts.Token);
+                ct: _batchRunCts.Token));
 
             _currentBatchRunState = finalState;
-            RunOnUiThread(() => ApplyLiveBatchStateToUi(finalState));
+            await RunOnUiThreadAsync(() => ApplyLiveBatchStateToUi(finalState));
             return finalState;
         }
         finally
@@ -972,12 +1148,13 @@ public sealed partial class MainViewModel
             _isBatchRunningLocally = false;
             _activeLocalBatchNovelId = null;
             _batchPauseRequested = false;
-            RunOnUiThread(() =>
+            await RunOnUiThreadAsync(() =>
             {
                 UpdateBatchBannersFromState();
                 NotifyBatchLockAndControlStates();
                 if (SelectedNovel is not null && string.Equals(SelectedNovel.Id, novel.Id, StringComparison.Ordinal))
                 {
+                    ReloadCurrentEpisodesListFromCache(novel);
                     RebuildExplorerTree();
                     UpdatePendingCandidatesCountFast();
                     if (IsBibleActive) RefreshPendingCandidates();
@@ -1266,7 +1443,7 @@ public sealed partial class MainViewModel
         RelayCommand.RaiseCanExecuteChanged();
     }
 
-    private static void RunOnUiThread(Action action)
+    private static void PostToUiThread(Action action)
     {
         var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher is not null &&
@@ -1275,11 +1452,30 @@ public sealed partial class MainViewModel
             dispatcher.Thread.IsAlive &&
             !dispatcher.CheckAccess())
         {
-            dispatcher.Invoke(action);
+            dispatcher.BeginInvoke(action);
         }
         else
         {
             action();
         }
     }
+
+    private static async Task RunOnUiThreadAsync(Action action)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            dispatcher.Thread.IsAlive &&
+            !dispatcher.CheckAccess())
+        {
+            await dispatcher.InvokeAsync(action);
+        }
+        else
+        {
+            action();
+        }
+    }
+
+    private static void RunOnUiThread(Action action) => PostToUiThread(action);
 }

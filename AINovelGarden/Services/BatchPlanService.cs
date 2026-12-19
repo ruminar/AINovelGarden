@@ -79,9 +79,24 @@ public static class BatchPlanService
         NovelProject novel,
         IReadOnlyList<NovelEpisode> existingEpisodes,
         BatchPlanDraft draft,
-        BatchOutlineProposalResult proposal)
+        BatchOutlineProposalResult proposal,
+        WorkspaceRepository? repository = null)
     {
         var preservedCommitted = draft.Items.Where(i => i.IsCommitted || !string.IsNullOrWhiteSpace(i.ExistingEpisodeId)).ToList();
+        if (repository is not null && preservedCommitted.Count > 0)
+        {
+            var epById = existingEpisodes.ToDictionary(e => e.Id, StringComparer.Ordinal);
+            foreach (var item in preservedCommitted)
+            {
+                if (!string.IsNullOrWhiteSpace(item.ExistingEpisodeId) &&
+                    epById.TryGetValue(item.ExistingEpisodeId, out var existingEp) &&
+                    repository.HasExistingEpisodeBody(novel, existingEp))
+                {
+                    // Auto-uncheck already-written episodes from earlier batches so they don't trigger noisy skip warnings
+                    item.IsIncluded = false;
+                }
+            }
+        }
         draft.Items.Clear();
         draft.Items.AddRange(preservedCommitted);
 
@@ -219,6 +234,10 @@ public static class BatchPlanService
         var targetChapter = !string.IsNullOrWhiteSpace(draft.TargetChapterId)
             ? novel.Chapters.FirstOrDefault(c => string.Equals(c.Id, draft.TargetChapterId, StringComparison.Ordinal))
             : null;
+        if (draft.TargetChapterMode == BatchTargetChapterMode.ExistingChapter && targetChapter is null)
+        {
+            targetChapter = NovelStructureOrder.OrderChapters(novel).LastOrDefault();
+        }
 
         string? existingChapterId = null;
         var proposedChapterKey = string.Empty;
@@ -268,10 +287,67 @@ public static class BatchPlanService
 
     public static void ReindexDraftItems(BatchPlanDraft draft)
     {
+        draft.Items.Sort((a, b) => a.OrderIndex.CompareTo(b.OrderIndex));
         for (var i = 0; i < draft.Items.Count; i++)
         {
             draft.Items[i].OrderIndex = i;
         }
+    }
+
+    /// <summary>
+    /// Syncs edits made to committed unwritten draft rows (Title, OutlineMemo, TargetWordCount)
+    /// directly onto the live NovelEpisode models so Pre-Flight and Start always see latest edits.
+    /// Never modifies episodes that already have manuscript text.
+    /// </summary>
+    public static int SyncCommittedUnwrittenEditsToEpisodes(
+        WorkspaceRepository repository,
+        NovelProject novel,
+        IReadOnlyList<NovelEpisode> cachedEpisodes,
+        BatchPlanDraft draft)
+    {
+        var epById = cachedEpisodes.ToDictionary(e => e.Id, StringComparer.Ordinal);
+        var updated = 0;
+
+        foreach (var item in draft.Items)
+        {
+            if (!item.IsCommitted || string.IsNullOrWhiteSpace(item.ExistingEpisodeId))
+            {
+                continue;
+            }
+
+            if (!epById.TryGetValue(item.ExistingEpisodeId, out var ep) ||
+                repository.HasExistingEpisodeBody(novel, ep))
+            {
+                continue;
+            }
+
+            var changed = false;
+            var cleanTitle = item.Title.Trim();
+            if (!string.IsNullOrWhiteSpace(cleanTitle) && ep.Title != cleanTitle)
+            {
+                ep.Title = cleanTitle;
+                changed = true;
+            }
+            if (ep.OutlineMemo != item.OutlineMemo)
+            {
+                ep.OutlineMemo = item.OutlineMemo;
+                changed = true;
+            }
+            var clampedWc = Math.Clamp(item.TargetWordCount > 0 ? item.TargetWordCount : draft.DefaultTargetWordCount, 300, 30000);
+            if (ep.TargetWordCount != clampedWc)
+            {
+                ep.TargetWordCount = clampedWc;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                repository.SaveEpisode(novel, ep);
+                updated++;
+            }
+        }
+
+        return updated;
     }
 
     /// <summary>

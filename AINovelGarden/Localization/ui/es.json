@@ -964,5 +964,6 @@
   "Batch.Status.CompletedSummary": "Lote completado ({0}/{1})",
   "Batch.Status.CompletedWarningsSummary": "Completado con avisos ({0}/{1})",
   "Batch.Status.FailedSummary": "Detenido por error ({0}/{1})",
-  "Batch.Status.CanceledSummary": "Cancelado ({0}/{1})"
+  "Batch.Status.CanceledSummary": "Cancelado ({0}/{1})",
+  "Batch.PreFlight.OkSummary": "Verificación previa superada: {0} episodio(s) listo(s) para iniciar."
 }

@@ -964,5 +964,6 @@
   "Batch.Status.CompletedSummary": "バッチ執筆完了（完了 {0}/{1}）",
   "Batch.Status.CompletedWarningsSummary": "バッチ執筆完了・一部確認項目あり（完了 {0}/{1}）",
   "Batch.Status.FailedSummary": "エラー停止（完了 {0}/{1}）",
-  "Batch.Status.CanceledSummary": "中止済み（完了 {0}/{1}）"
+  "Batch.Status.CanceledSummary": "中止済み（完了 {0}/{1}）",
+  "Batch.PreFlight.OkSummary": "事前検査OK：対象 {0} 話を執筆開始できます。"
 }

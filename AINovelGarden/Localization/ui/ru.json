@@ -964,5 +964,6 @@
   "Batch.Status.CompletedSummary": "Пакетное письмо завершено ({0}/{1})",
   "Batch.Status.CompletedWarningsSummary": "Завершено с предупреждениями ({0}/{1})",
   "Batch.Status.FailedSummary": "Остановлено с ошибкой ({0}/{1})",
-  "Batch.Status.CanceledSummary": "Отменено ({0}/{1})"
+  "Batch.Status.CanceledSummary": "Отменено ({0}/{1})",
+  "Batch.PreFlight.OkSummary": "Предпроверка пройдена: готово к запуску эпизодов — {0}."
 }

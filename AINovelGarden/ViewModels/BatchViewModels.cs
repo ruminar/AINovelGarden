@@ -4,8 +4,24 @@ using AINovelGarden.Services;
 
 namespace AINovelGarden.ViewModels;
 
-public sealed record BatchChapterModeOption(BatchTargetChapterMode Mode, string DisplayName)
+public sealed class BatchChapterModeOption : ObservableObject
 {
+    private string _displayName = string.Empty;
+
+    public BatchTargetChapterMode Mode { get; }
+
+    public string DisplayName
+    {
+        get => _displayName;
+        set => SetProperty(ref _displayName, value);
+    }
+
+    public BatchChapterModeOption(BatchTargetChapterMode mode, string displayName)
+    {
+        Mode = mode;
+        _displayName = displayName;
+    }
+
     public override string ToString() => DisplayName;
 }
 

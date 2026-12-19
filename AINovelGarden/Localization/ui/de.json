@@ -964,5 +964,6 @@
   "Batch.Status.CompletedSummary": "Stapelschreiben abgeschlossen ({0}/{1})",
   "Batch.Status.CompletedWarningsSummary": "Abgeschlossen mit Hinweisen ({0}/{1})",
   "Batch.Status.FailedSummary": "Bei Fehler angehalten ({0}/{1})",
-  "Batch.Status.CanceledSummary": "Abgebrochen ({0}/{1})"
+  "Batch.Status.CanceledSummary": "Abgebrochen ({0}/{1})",
+  "Batch.PreFlight.OkSummary": "Vorprüfung bestanden: {0} Episode(n) bereit zum Start."
 }

@@ -964,5 +964,6 @@
   "Batch.Status.CompletedSummary": "Batch writing completed ({0}/{1} completed)",
   "Batch.Status.CompletedWarningsSummary": "Completed with warnings ({0}/{1} completed)",
   "Batch.Status.FailedSummary": "Stopped on error ({0}/{1} completed)",
-  "Batch.Status.CanceledSummary": "Canceled ({0}/{1} completed)"
+  "Batch.Status.CanceledSummary": "Canceled ({0}/{1} completed)",
+  "Batch.PreFlight.OkSummary": "Pre-flight passed: {0} story/stories ready to run."
 }

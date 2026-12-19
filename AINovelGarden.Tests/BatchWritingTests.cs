@@ -858,6 +858,90 @@ public sealed class BatchWritingTests : IDisposable
         Assert.Equal(epA1.Id, vm.SelectedEpisode?.Id);
     }
 
+    [Fact]
+    public async Task BatchRegressionAudit_TargetChapterOptionsStayStableInPlace_CommittedEditsSyncBeforeStart_AndWrittenRowsProtectedFromRepropose()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        repo.SaveSettings(CreateOllamaSettings());
+
+        var novel = CreateTestNovel(repo, "詳細バグ監査作品");
+        var ch1 = novel.Chapters[0];
+        var ch2 = new NovelChapter { Order = 1, ChapterNumber = 2, Title = "第二章" };
+        novel.Chapters.Add(ch2);
+        var epUnwritten = new NovelEpisode
+        {
+            NovelId = novel.Id,
+            ChapterId = ch1.Id,
+            EpisodeNumber = 1,
+            SortOrder = 0,
+            Title = "未執筆話1",
+            OutlineMemo = string.Empty // Initially empty!
+        };
+        repo.SaveEpisode(novel, epUnwritten);
+        repo.SaveNovel(novel, [epUnwritten]);
+
+        var fakeOllama = new ControlledFakeOllamaClient("qwen2.5:14b");
+        var fakeAi = new ControlledBatchFakeAiService();
+        var vm = new MainViewModel(paths, aiService: fakeAi, ollamaClient: fakeOllama);
+        await vm.LoadWorkspaceAsync();
+
+        vm.SelectedNovel = vm.Novels.Single(n => n.Id == novel.Id);
+        vm.ActiveTab = "Batch";
+
+        // 1. Select Chapter 1 as ExistingChapter target and capture the exact ScopeOption object reference!
+        vm.BatchTargetChapterMode = BatchTargetChapterMode.ExistingChapter;
+        vm.BatchTargetChapterId = ch1.Id;
+        var ch1OptionRefBefore = vm.BatchTargetChapterOptions[0];
+
+        // 2. Propose outline -> BatchTargetChapterOptions MUST NOT clear/recreate instances (prevents WPF ComboBox blank-out!)
+        vm.BatchOverallConcept = "第一章に追加するテスト";
+        vm.BatchEpisodeCountToAdd = 2;
+        Assert.True(await vm.ProposeBatchOutlineAsync());
+        Assert.Same(ch1OptionRefBefore, vm.BatchTargetChapterOptions[0]);
+        Assert.Equal(ch1.Id, vm.BatchTargetChapterId);
+
+        // 3. Import existing unwritten episode, edit its OutlineMemo directly in Batch screen WITHOUT re-clicking Commit,
+        //    and run Pre-Flight + Start -> edited OutlineMemo MUST sync automatically to NovelEpisode!
+        vm.ImportUnwrittenEpisodesToBatch();
+        var importedRow = vm.BatchPlanItems.Single(i => i.ExistingEpisodeId == epUnwritten.Id);
+        importedRow.OutlineMemo = "バッチ画面で直接入力したあらすじ";
+        importedRow.Title = "バッチ画面で変更したタイトル";
+
+        // Uncheck uncommitted proposed rows so we test Start on the committed imported row
+        foreach (var draftRow in vm.BatchPlanItems.Where(i => !i.IsCommitted))
+        {
+            draftRow.IsIncluded = false;
+        }
+
+        var preFlight = await vm.RunBatchPreFlightAsync();
+        Assert.NotNull(preFlight);
+        Assert.True(preFlight!.CanStart);
+        Assert.Contains(vm.BatchPreFlightMessages, m => m.Contains("✅"));
+        Assert.Same(ch1OptionRefBefore, vm.BatchTargetChapterOptions[0]);
+        Assert.Equal(ch1.Id, vm.BatchTargetChapterId);
+
+        var runState = await vm.StartBatchWritingAsync();
+        Assert.NotNull(runState);
+        Assert.Equal(BatchRunStatus.Completed, runState!.Status);
+        Assert.Same(ch1OptionRefBefore, vm.BatchTargetChapterOptions[0]);
+        Assert.Equal(ch1.Id, vm.BatchTargetChapterId);
+
+        var savedEp = repo.LoadEpisodesForNovel(novel, loadBodies: true).Single(e => e.Id == epUnwritten.Id);
+        Assert.Equal("バッチ画面で変更したタイトル", savedEp.Title);
+        Assert.Equal("バッチ画面で直接入力したあらすじ", savedEp.OutlineMemo);
+        Assert.Contains("バッチ画面で直接入力したあらすじ", savedEp.BodyText);
+
+        // 4. Attempting to re-propose an ALREADY-WRITTEN row MUST be blocked without overwriting its outline!
+        Assert.False(await vm.ReproposeBatchItemAsync(importedRow));
+        Assert.Equal("バッチ画面で直接入力したあらすじ", importedRow.OutlineMemo);
+
+        // 5. Proposing a fresh next batch automatically unchecks already-written committed rows!
+        Assert.True(await vm.ProposeBatchOutlineAsync());
+        var writtenRowAfterNextProposal = vm.BatchPlanItems.Single(i => i.ExistingEpisodeId == epUnwritten.Id);
+        Assert.False(writtenRowAfterNextProposal.IsIncluded);
+    }
+
     // --- Controlled Test Doubles (Deterministic Mock Responses, Separate from Live Ollama) ---
 
     private sealed class ControlledFakeOllamaClient : IOllamaClient

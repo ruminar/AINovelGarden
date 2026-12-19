@@ -964,5 +964,6 @@
   "Batch.Status.CompletedSummary": "批量写作完成（已完成 {0}/{1}）",
   "Batch.Status.CompletedWarningsSummary": "批量写作完成・部分需确认（已完成 {0}/{1}）",
   "Batch.Status.FailedSummary": "因错误停止（已完成 {0}/{1}）",
-  "Batch.Status.CanceledSummary": "已中止（已完成 {0}/{1}）"
+  "Batch.Status.CanceledSummary": "已中止（已完成 {0}/{1}）",
+  "Batch.PreFlight.OkSummary": "运行前检查通过：可开始批量写作 {0} 话。"
 }

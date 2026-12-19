@@ -964,5 +964,6 @@
   "Batch.Status.CompletedSummary": "일괄 집필 완료 (완료 {0}/{1})",
   "Batch.Status.CompletedWarningsSummary": "완료・일부 확인 필요 (완료 {0}/{1})",
   "Batch.Status.FailedSummary": "오류로 중지됨 (완료 {0}/{1})",
-  "Batch.Status.CanceledSummary": "중지됨 (완료 {0}/{1})"
+  "Batch.Status.CanceledSummary": "중지됨 (완료 {0}/{1})",
+  "Batch.PreFlight.OkSummary": "사전 검사 통과: 대상 {0}화 집필을 시작할 수 있습니다."
 }
