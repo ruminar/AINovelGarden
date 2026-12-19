@@ -450,11 +450,183 @@ public sealed class WorkspaceRepository
         if (episode.IsBodyLoaded)
         {
             episode.CachedWordCount = NovelExportService.CountReadableChars(episode.BodyText);
-            File.WriteAllText(Path.Combine(epDir, "body.txt"), episode.BodyText ?? string.Empty, Utf8NoBom);
+            WriteTextAtomic(Path.Combine(epDir, "body.txt"), episode.BodyText ?? string.Empty);
         }
 
         var json = JsonSerializer.Serialize(episode, AppJsonContext.Pretty.NovelEpisode);
-        File.WriteAllText(Path.Combine(epDir, "episode.json"), json, Utf8NoBom);
+        WriteTextAtomic(Path.Combine(epDir, "episode.json"), json);
+    }
+
+    /// <summary>
+    /// Checks whether an episode already has non-empty manuscript text either in memory
+    /// (when loaded) or persisted on disk in body.txt (even when IsBodyLoaded is false).
+    /// Prevents batch writing from mistaking an unloaded episode for an empty episode.
+    /// </summary>
+    public bool HasExistingEpisodeBody(NovelProject? novel, NovelEpisode episode)
+    {
+        if (episode.IsBodyLoaded && !string.IsNullOrWhiteSpace(episode.BodyText))
+        {
+            return true;
+        }
+
+        var novelFolder = novel?.FolderName;
+        if (!string.IsNullOrWhiteSpace(episode.FolderName) &&
+            (novel is null || !string.IsNullOrWhiteSpace(novelFolder)))
+        {
+            var bodyPath = Path.Combine(_paths.GetEpisodeDirectory(novelFolder, episode.FolderName), "body.txt");
+            if (File.Exists(bodyPath))
+            {
+                var persisted = File.ReadAllText(bodyPath, Encoding.UTF8);
+                if (!string.IsNullOrWhiteSpace(persisted))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    public BatchPlanDraft? LoadBatchPlanDraft(NovelProject novel)
+    {
+        if (string.IsNullOrWhiteSpace(novel.FolderName))
+        {
+            return null;
+        }
+
+        var filePath = _paths.GetNovelBatchDraftFilePath(novel.FolderName);
+        if (!File.Exists(filePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var json = File.ReadAllText(filePath, Encoding.UTF8);
+            var draft = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.BatchPlanDraft);
+            if (draft is not null)
+            {
+                draft.NovelId = novel.Id;
+                draft.Items ??= [];
+                draft.CommittedChapterIdsByKey ??= new Dictionary<string, string>(StringComparer.Ordinal);
+                draft.Options ??= new BatchExecutionOptions();
+            }
+            return draft;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public void SaveBatchPlanDraft(NovelProject novel, BatchPlanDraft draft)
+    {
+        _paths.EnsureDirectories();
+        if (string.IsNullOrWhiteSpace(novel.FolderName))
+        {
+            SaveNovel(novel, []);
+        }
+
+        draft.NovelId = novel.Id;
+        draft.UpdatedAt = DateTimeOffset.Now;
+        var filePath = _paths.GetNovelBatchDraftFilePath(novel.FolderName);
+        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        var json = JsonSerializer.Serialize(draft, AppJsonContext.Pretty.BatchPlanDraft);
+        WriteTextAtomic(filePath, json);
+    }
+
+    public BatchRunState? LoadBatchRunState(NovelProject novel)
+    {
+        if (string.IsNullOrWhiteSpace(novel.FolderName))
+        {
+            return null;
+        }
+
+        var filePath = _paths.GetNovelBatchStateFilePath(novel.FolderName);
+        if (!File.Exists(filePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var json = File.ReadAllText(filePath, Encoding.UTF8);
+            var state = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.BatchRunState);
+            if (state is not null)
+            {
+                state.NovelId = novel.Id;
+                state.Episodes ??= [];
+                state.TargetOrderSnapshot ??= [];
+                state.SafeLogEntries ??= [];
+                state.Options ??= new BatchExecutionOptions();
+            }
+            return state;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public void SaveBatchRunState(NovelProject novel, BatchRunState state)
+    {
+        _paths.EnsureDirectories();
+        if (string.IsNullOrWhiteSpace(novel.FolderName))
+        {
+            SaveNovel(novel, []);
+        }
+
+        state.NovelId = novel.Id;
+        state.UpdatedAt = DateTimeOffset.Now;
+        var filePath = _paths.GetNovelBatchStateFilePath(novel.FolderName);
+        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        var json = JsonSerializer.Serialize(state, AppJsonContext.Pretty.BatchRunState);
+        WriteTextAtomic(filePath, json);
+    }
+
+    public void DeleteBatchRunState(NovelProject novel)
+    {
+        if (string.IsNullOrWhiteSpace(novel.FolderName))
+        {
+            return;
+        }
+
+        var filePath = _paths.GetNovelBatchStateFilePath(novel.FolderName);
+        if (File.Exists(filePath))
+        {
+            File.Delete(filePath);
+        }
+    }
+
+    private static void WriteTextAtomic(string targetPath, string content)
+    {
+        var dir = Path.GetDirectoryName(targetPath);
+        if (!string.IsNullOrWhiteSpace(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        var tempPath = $"{targetPath}.{Guid.NewGuid().ToString("N")[..8]}.tmp";
+        try
+        {
+            File.WriteAllText(tempPath, content, Utf8NoBom);
+            File.Move(tempPath, targetPath, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch
+            {
+                // Best-effort cleanup of temp file
+            }
+            throw;
+        }
     }
 
     /// <summary>

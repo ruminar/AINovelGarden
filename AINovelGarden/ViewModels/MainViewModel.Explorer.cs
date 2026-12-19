@@ -18,6 +18,7 @@ public sealed partial class MainViewModel
     private readonly List<ConsultationMessage> _standaloneConsultationHistory = [];
 
     private bool _suppressTreeEvents;
+    private string? _suppressActivateOnCollapseNodeKey;
     private NovelEpisode? _pendingEpisodeToSelectOnNovelSwitch;
     private ExplorerTreeNodeViewModel? _selectedTreeNode;
     private ExplorerTreeNodeViewModel? _editingCurrentTreeNode;
@@ -64,7 +65,17 @@ public sealed partial class MainViewModel
             OnPropertyChanged();
             if (!_suppressTreeEvents && value is not null)
             {
-                ActivateTreeNode(value);
+                if (string.Equals(_suppressActivateOnCollapseNodeKey, value.Key, StringComparison.Ordinal))
+                {
+                    // Ignore WPF's automatic collapse-induced parent selection so collapsing an active novel/chapter
+                    // stays collapsed without immediately re-expanding or switching the active story.
+                    _suppressActivateOnCollapseNodeKey = null;
+                }
+                else
+                {
+                    _suppressActivateOnCollapseNodeKey = null;
+                    ActivateTreeNode(value);
+                }
             }
         }
     }
@@ -344,12 +355,35 @@ public sealed partial class MainViewModel
         if (isExpanded)
         {
             _expandedNodeKeys.Add(node.Key);
+            if (string.Equals(_suppressActivateOnCollapseNodeKey, node.Key, StringComparison.Ordinal))
+            {
+                _suppressActivateOnCollapseNodeKey = null;
+            }
         }
         else
         {
             _expandedNodeKeys.Remove(node.Key);
+            // WPF TreeView automatically moves selection to the collapsing ancestor when a descendant is selected.
+            if (IsDescendantTreeNode(_selectedTreeNode, node))
+            {
+                _suppressActivateOnCollapseNodeKey = node.Key;
+            }
         }
         Settings.TreeNavigation.HasSavedState = true;
+    }
+
+    private static bool IsDescendantTreeNode(ExplorerTreeNodeViewModel? candidate, ExplorerTreeNodeViewModel ancestor)
+    {
+        var cur = candidate?.Parent;
+        while (cur is not null)
+        {
+            if (ReferenceEquals(cur, ancestor) || string.Equals(cur.Key, ancestor.Key, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            cur = cur.Parent;
+        }
+        return false;
     }
 
     private List<NovelEpisode> GetOrLoadCachedEpisodes(NovelProject novel)
@@ -1010,6 +1044,11 @@ public sealed partial class MainViewModel
         if (epVm is null) return;
 
         var episode = epVm.Model;
+        if ((!episode.IsStandalone && IsNovelLockedByBatch(episode.NovelId)) ||
+            (targetNovelVm is not null && IsNovelLockedByBatch(targetNovelVm.Id)))
+        {
+            return;
+        }
         var wasSelected = SelectedEpisode is not null && ReferenceEquals(SelectedEpisode.Model, episode);
 
         // Save any unsaved edits on this episode BEFORE moving its folder
@@ -1289,6 +1328,8 @@ public sealed partial class MainViewModel
     public void DeleteEpisode(EpisodeItemViewModel targetVm, bool skipConfirmation = false)
     {
         if (targetVm is null) return;
+        var ownerNovelCheck = GetRealOwnerNovel(targetVm.Model);
+        if (ownerNovelCheck is not null && IsNovelLockedByBatch(ownerNovelCheck.Id)) return;
         var label = targetVm.Model.IsStandalone
             ? targetVm.DisplayTitle
             : $"{targetVm.EpisodeLabel} {targetVm.DisplayTitle}";
@@ -1367,7 +1408,7 @@ public sealed partial class MainViewModel
 
     public void DeleteNovel(NovelItemViewModel targetVm, bool skipConfirmation = false)
     {
-        if (targetVm is null) return;
+        if (targetVm is null || IsNovelLockedByBatch(targetVm.Id)) return;
         if (!skipConfirmation)
         {
             var res = MessageBox.Show(
@@ -1420,7 +1461,7 @@ public sealed partial class MainViewModel
         Action<NovelProject, IReadOnlyList<NovelEpisode>>? saveNovelAction = null,
         Action<NovelProject, NovelEpisode>? saveEpisodeAction = null)
     {
-        if (sourceVm is null || !IsMainWindow || IsNovelDetached(sourceVm.Id))
+        if (sourceVm is null || !IsMainWindow || IsNovelDetached(sourceVm.Id) || IsNovelLockedByBatch(sourceVm.Id))
         {
             return null;
         }
@@ -1724,6 +1765,10 @@ public sealed partial class MainViewModel
             _isUpdatingChapterChoices = false;
         }
         OnPropertyChanged(nameof(EpisodeChapterId));
+        if (IsBatchActive)
+        {
+            RefreshBatchTargetChapterOptions();
+        }
     }
 
     private void NotifyTreeNodeUpdatedForEpisode(NovelEpisode ep)

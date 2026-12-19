@@ -66,6 +66,8 @@ public sealed partial class MainViewModel
     private void OpenRenameDialogForNode(ExplorerTreeNodeViewModel? node)
     {
         if (node is null || ShowRenameDialogHandler is null) return;
+        if (node.Novel is not null && IsNovelLockedByBatch(node.Novel.Id)) return;
+        if (node.Episode is not null && !node.Episode.Model.IsStandalone && IsNovelLockedByBatch(node.Episode.Model.NovelId)) return;
 
         switch (node.Kind)
         {
@@ -407,6 +409,18 @@ public sealed partial class MainViewModel
         if (source is null || target is null || position == ExplorerDropPosition.None || ReferenceEquals(source, target))
         {
             return false;
+        }
+
+        // Prevent drag-reordering chapters or episodes of a novel currently locked by an active batch run
+        if (source.Kind != ExplorerNodeKind.Novel)
+        {
+            if ((source.Novel is not null && IsNovelLockedByBatch(source.Novel.Id)) ||
+                (target.Novel is not null && IsNovelLockedByBatch(target.Novel.Id)) ||
+                (source.Episode is not null && !source.Episode.Model.IsStandalone && IsNovelLockedByBatch(source.Episode.Model.NovelId)) ||
+                (target.Episode is not null && !target.Episode.Model.IsStandalone && IsNovelLockedByBatch(target.Episode.Model.NovelId)))
+            {
+                return false;
+            }
         }
 
         if (source.Kind == ExplorerNodeKind.Novel)

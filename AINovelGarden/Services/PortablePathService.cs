@@ -96,6 +96,12 @@ public sealed partial class PortablePathService
     public string GetNovelReferenceAssetsDirectory(string novelFolderName) =>
         Path.Combine(GetNovelDirectory(novelFolderName), "assets");
 
+    public string GetNovelBatchDraftFilePath(string novelFolderName) =>
+        Path.Combine(GetNovelDirectory(novelFolderName), "batch-draft.json");
+
+    public string GetNovelBatchStateFilePath(string novelFolderName) =>
+        Path.Combine(GetNovelDirectory(novelFolderName), "batch-state.json");
+
     public string GetExportsDirectory(string? novelFolderName) =>
         string.IsNullOrWhiteSpace(novelFolderName)
             ? StandaloneExportsDirectory

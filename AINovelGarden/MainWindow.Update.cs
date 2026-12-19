@@ -159,6 +159,7 @@ public partial class MainWindow
         IsLoaded &&
         IsEnabled &&
         !_viewModel.IsBusy &&
+        !_viewModel.IsAnyBatchRunning &&
         !OwnedWindows.OfType<Window>().Any(w => w.IsVisible) &&
         IsWindowEnabled(new WindowInteropHelper(this).Handle);
 

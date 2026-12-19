@@ -13,6 +13,8 @@ namespace AINovelGarden.Models;
 [JsonSerializable(typeof(List<ReferenceAsset>))]
 [JsonSerializable(typeof(NovelProject))]
 [JsonSerializable(typeof(NovelEpisode))]
+[JsonSerializable(typeof(BatchPlanDraft))]
+[JsonSerializable(typeof(BatchRunState))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
 internal sealed partial class AppJsonContext : JsonSerializerContext
 {

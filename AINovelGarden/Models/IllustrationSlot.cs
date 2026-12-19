@@ -64,6 +64,19 @@ public sealed class IllustrationSlot
     public DateTimeOffset? ApprovedAt { get; set; }
     public string? LastError { get; set; }
 
+    /// <summary>
+    /// Indicates whether {{ILLUSTRATION:Id}} has been inserted into the episode manuscript body.
+    /// Defaults to true for backwards compatibility with slots created prior to 0.1.5.
+    /// Batch-proposed unapproved slots set this to false and store PendingInsertAfterLine
+    /// so body offsets remain unchanged for proofreading checks until approval.
+    /// </summary>
+    public bool IsMarkerInserted { get; set; } = true;
+
+    /// <summary>
+    /// Deferred anchor excerpt used to insert {{ILLUSTRATION:Id}} into BodyText when approved.
+    /// </summary>
+    public string? PendingInsertAfterLine { get; set; }
+
     [JsonIgnore]
     public string MarkerToken => $"{{{{ILLUSTRATION:{Id}}}}}";
 
