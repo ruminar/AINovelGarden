@@ -359,15 +359,22 @@ public static class ConsultationConceptService
 
         return proposal.Section switch
         {
-            ConceptSectionKind.Character => proposal.Payload.Character is not null && !string.IsNullOrWhiteSpace(proposal.Payload.Character.Name),
+            ConceptSectionKind.Character => proposal.Payload.Character is not null &&
+                                            (!string.IsNullOrWhiteSpace(proposal.Payload.Character.Name) ||
+                                             !string.IsNullOrWhiteSpace(proposal.TargetItemId)),
             ConceptSectionKind.Relationship => proposal.Payload.Relationship is not null &&
                                                (!string.IsNullOrWhiteSpace(proposal.Payload.Relationship.FromCharacterName) ||
                                                 !string.IsNullOrWhiteSpace(proposal.Payload.Relationship.ToCharacterName)),
-            ConceptSectionKind.Lore => proposal.Payload.Lore is not null && !string.IsNullOrWhiteSpace(proposal.Payload.Lore.Name),
-            ConceptSectionKind.Foreshadowing => proposal.Payload.Foreshadowing is not null && !string.IsNullOrWhiteSpace(proposal.Payload.Foreshadowing.Title),
+            ConceptSectionKind.Lore => proposal.Payload.Lore is not null &&
+                                       (!string.IsNullOrWhiteSpace(proposal.Payload.Lore.Name) ||
+                                        !string.IsNullOrWhiteSpace(proposal.TargetItemId)),
+            ConceptSectionKind.Foreshadowing => proposal.Payload.Foreshadowing is not null &&
+                                                (!string.IsNullOrWhiteSpace(proposal.Payload.Foreshadowing.Title) ||
+                                                 !string.IsNullOrWhiteSpace(proposal.TargetItemId)),
             ConceptSectionKind.ChapterPlan => proposal.Payload.ChapterPlan is not null &&
                                               (!string.IsNullOrWhiteSpace(proposal.Payload.ChapterPlan.Title) ||
-                                               proposal.Payload.ChapterPlan.Episodes.Count > 0),
+                                               proposal.Payload.ChapterPlan.Episodes.Count > 0 ||
+                                               !string.IsNullOrWhiteSpace(proposal.TargetItemId)),
             _ => false
         };
     }
@@ -391,6 +398,15 @@ public static class ConsultationConceptService
                 if (match is not null)
                 {
                     proposal.TargetItemId = match.Id;
+                    if (string.IsNullOrWhiteSpace(proposal.TargetDisplayName) || NovelAiService.LooksLikeConceptCardId(proposal.TargetDisplayName))
+                    {
+                        proposal.TargetDisplayName = match.DisplayName;
+                    }
+                    if (proposal.Payload.Character is not null &&
+                        (string.IsNullOrWhiteSpace(proposal.Payload.Character.Name) || NovelAiService.LooksLikeConceptCardId(proposal.Payload.Character.Name)))
+                    {
+                        proposal.Payload.Character.Name = match.Name;
+                    }
                     if (proposal.Operation == ConceptProposalOperation.AddItem &&
                         string.Equals(match.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase))
                     {
@@ -520,14 +536,17 @@ public static class ConsultationConceptService
         }
 
         var src = proposal.Payload.Character;
-        if (src is null || string.IsNullOrWhiteSpace(src.Name))
+        if (src is null)
         {
             return false;
         }
 
         if (existing is not null)
         {
-            existing.Name = src.Name.Trim();
+            if (!string.IsNullOrWhiteSpace(src.Name) && !NovelAiService.LooksLikeConceptCardId(src.Name))
+            {
+                existing.Name = src.Name.Trim();
+            }
             if (!string.IsNullOrWhiteSpace(src.Reading)) existing.Reading = src.Reading.Trim();
             if (!string.IsNullOrWhiteSpace(src.Role)) existing.Role = src.Role.Trim();
             if (!string.IsNullOrWhiteSpace(src.Appearance)) existing.Appearance = src.Appearance.Trim();
@@ -536,6 +555,11 @@ public static class ConsultationConceptService
             if (!string.IsNullOrWhiteSpace(src.Abilities)) existing.Abilities = src.Abilities.Trim();
             if (!string.IsNullOrWhiteSpace(src.Notes)) existing.Notes = src.Notes.Trim();
             return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(src.Name) || NovelAiService.LooksLikeConceptCardId(src.Name))
+        {
+            return false;
         }
 
         var added = src.Clone(newId: true);
@@ -585,18 +609,26 @@ public static class ConsultationConceptService
             return existing is not null && concept.LoreEntries.Remove(existing);
         }
 
-        if (src is null || string.IsNullOrWhiteSpace(src.Name))
+        if (src is null)
         {
             return false;
         }
 
         if (existing is not null)
         {
-            existing.Name = src.Name.Trim();
-            existing.Category = src.Category;
+            if (!string.IsNullOrWhiteSpace(src.Name) && !NovelAiService.LooksLikeConceptCardId(src.Name))
+            {
+                existing.Name = src.Name.Trim();
+            }
+            if (src.Category != LoreCategory.Other) existing.Category = src.Category;
             if (!string.IsNullOrWhiteSpace(src.Summary)) existing.Summary = src.Summary.Trim();
             if (!string.IsNullOrWhiteSpace(src.Details)) existing.Details = src.Details.Trim();
             return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(src.Name) || NovelAiService.LooksLikeConceptCardId(src.Name))
+        {
+            return false;
         }
 
         var added = src.Clone(newId: true);
@@ -616,18 +648,26 @@ public static class ConsultationConceptService
             return existing is not null && concept.Foreshadowings.Remove(existing);
         }
 
-        if (src is null || string.IsNullOrWhiteSpace(src.Title))
+        if (src is null)
         {
             return false;
         }
 
         if (existing is not null)
         {
-            existing.Title = src.Title.Trim();
+            if (!string.IsNullOrWhiteSpace(src.Title) && !NovelAiService.LooksLikeConceptCardId(src.Title))
+            {
+                existing.Title = src.Title.Trim();
+            }
             if (!string.IsNullOrWhiteSpace(src.Description)) existing.Description = src.Description.Trim();
             if (!string.IsNullOrWhiteSpace(src.PlannedPlantPoint)) existing.PlannedPlantPoint = src.PlannedPlantPoint.Trim();
             if (!string.IsNullOrWhiteSpace(src.PlannedPayoffPoint)) existing.PlannedPayoffPoint = src.PlannedPayoffPoint.Trim();
             return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(src.Title) || NovelAiService.LooksLikeConceptCardId(src.Title))
+        {
+            return false;
         }
 
         var added = src.Clone(newId: true);

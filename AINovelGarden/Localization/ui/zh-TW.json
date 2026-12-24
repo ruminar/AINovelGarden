@@ -1097,5 +1097,8 @@
   "Consult.Handoff.PartScalars": "基本項目 {0} 項",
   "Consult.Handoff.PartCards": "設定卡片 {0} 張",
   "Consult.Handoff.PartBatch": "批次草稿 {0} 話",
-  "Consult.Handoff.PartTree": "作品樹新增 {0} 章 / {1} 話"
+  "Consult.Handoff.PartTree": "作品樹新增 {0} 章 / {1} 話",
+  "Consult.Engine.Antigravity": "AI引擎: Antigravity CLI",
+  "Consult.Engine.Ollama": "AI引擎: Ollama ({0})",
+  "Consult.Engine.GeminiApi": "AI引擎: Gemini API"
 }

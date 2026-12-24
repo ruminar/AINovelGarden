@@ -1097,5 +1097,8 @@
   "Consult.Handoff.PartScalars": "기본 항목 {0}건",
   "Consult.Handoff.PartCards": "설정 카드 {0}장",
   "Consult.Handoff.PartBatch": "배치 초안 {0}화",
-  "Consult.Handoff.PartTree": "트리 추가 {0}장 / {1}화"
+  "Consult.Handoff.PartTree": "트리 추가 {0}장 / {1}화",
+  "Consult.Engine.Antigravity": "AI 엔진: Antigravity CLI",
+  "Consult.Engine.Ollama": "AI 엔진: Ollama ({0})",
+  "Consult.Engine.GeminiApi": "AI 엔진: Gemini API"
 }

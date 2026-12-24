@@ -160,6 +160,20 @@ public sealed partial class MainViewModel
     public string ConsultationTargetNovelTitle =>
         SelectedNovel?.DisplayTitle ?? LocalizationService.Instance.Get("Consult.NoNovelSelected");
 
+    public string ConsultationEngineSummary
+    {
+        get
+        {
+            var loc = LocalizationService.Instance;
+            return Settings.TextAiProvider switch
+            {
+                TextAiProviderKind.Ollama => loc.Format("Consult.Engine.Ollama", string.IsNullOrWhiteSpace(Settings.OllamaModel) ? loc.Get("Common.Unset") : Settings.OllamaModel),
+                TextAiProviderKind.GeminiApi => loc.Get("Consult.Engine.GeminiApi"),
+                _ => loc.Get("Consult.Engine.Antigravity")
+            };
+        }
+    }
+
     public int PendingConceptProposalCount => ConceptPendingProposals.Count;
     public bool HasPendingConceptProposals => ConceptPendingProposals.Count > 0;
     public bool HasConsultationDigest => _currentConsultationSession?.Digest.HasContent == true;
@@ -380,6 +394,7 @@ public sealed partial class MainViewModel
         foreach (var ch in ConceptChapterPlans) ch.RefreshLocalization();
         RefreshProposalViewModels();
         OnPropertyChanged(nameof(ConsultationTargetNovelTitle));
+        OnPropertyChanged(nameof(ConsultationEngineSummary));
         OnPropertyChanged(nameof(ConsultationDigestSummaryDisplay));
     }
 
@@ -593,6 +608,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(CanEditConsultationMode));
         OnPropertyChanged(nameof(CanSendConceptConsultation));
         OnPropertyChanged(nameof(ConsultationTargetNovelTitle));
+        OnPropertyChanged(nameof(ConsultationEngineSummary));
         OnPropertyChanged(nameof(HasConsultationDigest));
         OnPropertyChanged(nameof(ConsultationDigestSummaryDisplay));
         RelayCommand.RaiseCanExecuteChanged();

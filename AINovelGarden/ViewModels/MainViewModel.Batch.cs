@@ -1423,6 +1423,7 @@ public sealed partial class MainViewModel
     private void NotifyBatchSummaryOnly()
     {
         OnPropertyChanged(nameof(BatchOutlineEngineSummary));
+        OnPropertyChanged(nameof(ConsultationEngineSummary));
         OnPropertyChanged(nameof(BatchExecutionTargetSummary));
         OnPropertyChanged(nameof(HasUncommittedDraftRows));
         OnPropertyChanged(nameof(CanStartBatch));

@@ -486,6 +486,64 @@ public sealed class ConsultationModeTests : IDisposable
     }
 
     [Fact]
+    public void ParseConceptConsultationResult_RecoversLocalLlmMisplacedCardPayloadAndIdInTargetName()
+    {
+        // Reproduces exact gemma4:12b responses:
+        // 1) section=Character with targetName=card ID and misplaced relationship.description
+        // 2) section=Character with labeled fieldValue ("Personality: ... | Notes: ...")
+        var ollamaRaw = """
+        {
+          "reply": "なるほど、面白い設定ですね！",
+          "followUpQuestions": [],
+          "proposals": [
+            {
+              "section": "Character",
+              "operation": "UpdateItem",
+              "targetName": "cchar-bb46b624",
+              "reason": "コミュニケーションの特性を具体化",
+              "relationship": {
+                "description": "会話のリズムが独特で難解な語彙を使うため噛み合いにくい。"
+              }
+            },
+            {
+              "section": "Character",
+              "operation": "UpdateItem",
+              "targetName": "DeepSeekちゃん",
+              "reason": "性格と補足メモを更新",
+              "fieldValue": "Personality: 不思議ちゃんで内向的 | SpeechStyle: 難解な敬語 | Notes: 強制救済が発動する"
+            }
+          ]
+        }
+        """;
+
+        var parsed = NovelAiService.ParseConceptConsultationResult(ollamaRaw, strictJson: true);
+        Assert.Null(parsed.ParseWarning);
+        Assert.Equal(2, parsed.Proposals.Count);
+
+        var p1 = parsed.Proposals[0];
+        Assert.Equal("cchar-bb46b624", p1.TargetItemId);
+        Assert.NotNull(p1.Payload.Character);
+        Assert.Contains("会話のリズムが独特", p1.Payload.Character!.Notes);
+
+        var p2 = parsed.Proposals[1];
+        Assert.NotNull(p2.Payload.Character);
+        Assert.Equal("不思議ちゃんで内向的", p2.Payload.Character!.Personality);
+        Assert.Equal("難解な敬語", p2.Payload.Character.SpeechStyle);
+        Assert.Equal("強制救済が発動する", p2.Payload.Character.Notes);
+
+        // Staging & applying p1 against existing card resolves human-readable TargetDisplayName and NEVER overwrites Name with ID!
+        var concept = new NovelConceptDocument();
+        concept.Characters.Add(new ConceptCharacterCard { Id = "cchar-bb46b624", Name = "DeepSeekちゃん", Personality = "旧性格" });
+        var pending = new List<ConceptUpdateProposal>();
+        ConsultationConceptService.StageProposals(concept, [p1, p2], pending);
+
+        Assert.Equal("DeepSeekちゃん", pending[0].TargetDisplayName);
+        Assert.True(ConsultationConceptService.TryApplyProposal(concept, pending[0], out var err1), err1);
+        Assert.Equal("DeepSeekちゃん", concept.Characters[0].Name);
+        Assert.Contains("会話のリズムが独特", concept.Characters[0].Notes);
+    }
+
+    [Fact]
     public async Task BatchLockAndManualExtractionAndResetHistory_WorkSafelyInViewModel()
     {
         var paths = new PortablePathService(_root);

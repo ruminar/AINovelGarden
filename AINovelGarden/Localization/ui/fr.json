@@ -1097,5 +1097,8 @@
   "Consult.Handoff.PartScalars": "{0} champ(s) de base",
   "Consult.Handoff.PartCards": "{0} carte(s) Bible",
   "Consult.Handoff.PartBatch": "{0} épisode(s) par lots",
-  "Consult.Handoff.PartTree": "{0} chapitre(s) / {1} épisode(s)"
+  "Consult.Handoff.PartTree": "{0} chapitre(s) / {1} épisode(s)",
+  "Consult.Engine.Antigravity": "Moteur IA : Antigravity CLI",
+  "Consult.Engine.Ollama": "Moteur IA : Ollama ({0})",
+  "Consult.Engine.GeminiApi": "Moteur IA : Gemini API"
 }

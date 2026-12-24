@@ -1097,5 +1097,8 @@
   "Consult.Handoff.PartScalars": "{0} базовых полей",
   "Consult.Handoff.PartCards": "{0} карточек библии",
   "Consult.Handoff.PartBatch": "{0} эпизодов пакетного черновика",
-  "Consult.Handoff.PartTree": "{0} глав / {1} эпизодов в дереве"
+  "Consult.Handoff.PartTree": "{0} глав / {1} эпизодов в дереве",
+  "Consult.Engine.Antigravity": "ИИ-движок: Antigravity CLI",
+  "Consult.Engine.Ollama": "ИИ-движок: Ollama ({0})",
+  "Consult.Engine.GeminiApi": "ИИ-движок: Gemini API"
 }

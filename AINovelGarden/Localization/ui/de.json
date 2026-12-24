@@ -1097,5 +1097,8 @@
   "Consult.Handoff.PartScalars": "{0} Basisfelder",
   "Consult.Handoff.PartCards": "{0} Bibel-Karten",
   "Consult.Handoff.PartBatch": "{0} Batch-Episoden",
-  "Consult.Handoff.PartTree": "{0} Kapitel / {1} Episoden im Baum"
+  "Consult.Handoff.PartTree": "{0} Kapitel / {1} Episoden im Baum",
+  "Consult.Engine.Antigravity": "KI-Engine: Antigravity CLI",
+  "Consult.Engine.Ollama": "KI-Engine: Ollama ({0})",
+  "Consult.Engine.GeminiApi": "KI-Engine: Gemini API"
 }

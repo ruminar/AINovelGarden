@@ -1661,12 +1661,20 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
                     op = parsedOp;
                 }
 
+                var rawTargetId = TryGetStringProperty(item, "targetItemId")?.Trim();
+                var rawTargetName = TryGetStringProperty(item, "targetName")?.Trim() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(rawTargetId) && LooksLikeConceptCardId(rawTargetName))
+                {
+                    rawTargetId = rawTargetName;
+                    rawTargetName = string.Empty;
+                }
+
                 var proposal = new ConceptUpdateProposal
                 {
                     Section = section,
                     Operation = op,
-                    TargetItemId = TryGetStringProperty(item, "targetItemId")?.Trim(),
-                    TargetDisplayName = TryGetStringProperty(item, "targetName")?.Trim() ?? string.Empty,
+                    TargetItemId = rawTargetId,
+                    TargetDisplayName = rawTargetName,
                     Reason = TryGetStringProperty(item, "reason")?.Trim() ?? string.Empty,
                     Payload = new ConceptProposalPayload()
                 };
@@ -1706,22 +1714,42 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         {
             case ConceptSectionKind.Character:
             {
-                if (!TryGetPropertyIgnoreCase(item, "character", out var el) || el.ValueKind != JsonValueKind.Object)
-                    return false;
-                var name = TryGetStringProperty(el, "name")?.Trim() ?? proposal.TargetDisplayName;
-                if (string.IsNullOrWhiteSpace(name)) return false;
-                proposal.Payload.Character = new ConceptCharacterCard
+                if (TryGetPropertyIgnoreCase(item, "character", out var el) && el.ValueKind == JsonValueKind.Object)
                 {
-                    Name = name,
-                    Reading = TryGetStringProperty(el, "reading")?.Trim() ?? string.Empty,
-                    Role = TryGetStringProperty(el, "role")?.Trim() ?? string.Empty,
-                    Appearance = TryGetStringProperty(el, "appearance")?.Trim() ?? string.Empty,
-                    Personality = TryGetStringProperty(el, "personality")?.Trim() ?? string.Empty,
-                    SpeechStyle = TryGetStringProperty(el, "speechStyle")?.Trim() ?? string.Empty,
-                    Abilities = TryGetStringProperty(el, "abilities")?.Trim() ?? string.Empty,
-                    Notes = TryGetStringProperty(el, "notes")?.Trim() ?? string.Empty
-                };
-                return true;
+                    var name = TryGetStringProperty(el, "name")?.Trim() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(name) && !LooksLikeConceptCardId(proposal.TargetDisplayName))
+                    {
+                        name = proposal.TargetDisplayName;
+                    }
+                    var card = new ConceptCharacterCard
+                    {
+                        Name = name,
+                        Reading = TryGetStringProperty(el, "reading")?.Trim() ?? string.Empty,
+                        Role = TryGetStringProperty(el, "role")?.Trim() ?? string.Empty,
+                        Appearance = TryGetStringProperty(el, "appearance")?.Trim() ?? string.Empty,
+                        Personality = TryGetStringProperty(el, "personality")?.Trim() ?? string.Empty,
+                        SpeechStyle = TryGetStringProperty(el, "speechStyle")?.Trim() ?? string.Empty,
+                        Abilities = TryGetStringProperty(el, "abilities")?.Trim() ?? string.Empty,
+                        Notes = TryGetStringProperty(el, "notes")?.Trim() ?? string.Empty
+                    };
+                    if (HasAnyCharacterContent(card, proposal.TargetItemId))
+                    {
+                        proposal.Payload.Character = card;
+                        return true;
+                    }
+                }
+
+                // Safe fallback when a local LLM puts character update text in fieldValue or misplaced description
+                var fallbackText = TryExtractFallbackCardText(item);
+                if (!string.IsNullOrWhiteSpace(fallbackText) &&
+                    (!string.IsNullOrWhiteSpace(proposal.TargetItemId) || !string.IsNullOrWhiteSpace(proposal.TargetDisplayName)))
+                {
+                    proposal.Payload.Character = ParseCharacterCardFromFallbackText(
+                        LooksLikeConceptCardId(proposal.TargetDisplayName) ? string.Empty : proposal.TargetDisplayName,
+                        fallbackText);
+                    return true;
+                }
+                return false;
             }
             case ConceptSectionKind.Relationship:
             {
@@ -1741,83 +1769,232 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
             }
             case ConceptSectionKind.Lore:
             {
-                if (!TryGetPropertyIgnoreCase(item, "lore", out var el) || el.ValueKind != JsonValueKind.Object)
-                    return false;
-                var name = TryGetStringProperty(el, "name")?.Trim() ?? proposal.TargetDisplayName;
-                if (string.IsNullOrWhiteSpace(name)) return false;
-                var catStr = TryGetStringProperty(el, "category");
-                var cat = !string.IsNullOrWhiteSpace(catStr) && Enum.TryParse<LoreCategory>(catStr.Trim(), ignoreCase: true, out var parsedCat)
-                    ? parsedCat
-                    : LoreCategory.Other;
-                proposal.Payload.Lore = new ConceptLoreCard
+                if (TryGetPropertyIgnoreCase(item, "lore", out var el) && el.ValueKind == JsonValueKind.Object)
                 {
-                    Name = name,
-                    Category = cat,
-                    Summary = TryGetStringProperty(el, "summary")?.Trim() ?? string.Empty,
-                    Details = TryGetStringProperty(el, "details")?.Trim() ?? string.Empty
-                };
-                return true;
+                    var name = TryGetStringProperty(el, "name")?.Trim() ?? proposal.TargetDisplayName;
+                    if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(proposal.TargetItemId)) return false;
+                    var catStr = TryGetStringProperty(el, "category");
+                    var cat = !string.IsNullOrWhiteSpace(catStr) && Enum.TryParse<LoreCategory>(catStr.Trim(), ignoreCase: true, out var parsedCat)
+                        ? parsedCat
+                        : LoreCategory.Other;
+                    proposal.Payload.Lore = new ConceptLoreCard
+                    {
+                        Name = LooksLikeConceptCardId(name) ? string.Empty : name,
+                        Category = cat,
+                        Summary = TryGetStringProperty(el, "summary")?.Trim() ?? string.Empty,
+                        Details = TryGetStringProperty(el, "details")?.Trim() ?? string.Empty
+                    };
+                    return true;
+                }
+
+                var fallbackText = TryExtractFallbackCardText(item);
+                if (!string.IsNullOrWhiteSpace(fallbackText) &&
+                    (!string.IsNullOrWhiteSpace(proposal.TargetItemId) || !string.IsNullOrWhiteSpace(proposal.TargetDisplayName)))
+                {
+                    proposal.Payload.Lore = new ConceptLoreCard
+                    {
+                        Name = LooksLikeConceptCardId(proposal.TargetDisplayName) ? string.Empty : proposal.TargetDisplayName,
+                        Category = LoreCategory.Other,
+                        Summary = fallbackText
+                    };
+                    return true;
+                }
+                return false;
             }
             case ConceptSectionKind.Foreshadowing:
             {
-                if (!TryGetPropertyIgnoreCase(item, "foreshadowing", out var el) || el.ValueKind != JsonValueKind.Object)
-                    return false;
-                var title = TryGetStringProperty(el, "title")?.Trim() ?? proposal.TargetDisplayName;
-                if (string.IsNullOrWhiteSpace(title)) return false;
-                proposal.Payload.Foreshadowing = new ConceptForeshadowingCard
+                if (TryGetPropertyIgnoreCase(item, "foreshadowing", out var el) && el.ValueKind == JsonValueKind.Object)
                 {
-                    Title = title,
-                    Description = TryGetStringProperty(el, "description")?.Trim() ?? string.Empty,
-                    PlannedPlantPoint = TryGetStringProperty(el, "plannedPlantPoint")?.Trim() ?? string.Empty,
-                    PlannedPayoffPoint = TryGetStringProperty(el, "plannedPayoffPoint")?.Trim() ?? string.Empty
-                };
-                return true;
+                    var title = TryGetStringProperty(el, "title")?.Trim() ?? proposal.TargetDisplayName;
+                    if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(proposal.TargetItemId)) return false;
+                    proposal.Payload.Foreshadowing = new ConceptForeshadowingCard
+                    {
+                        Title = LooksLikeConceptCardId(title) ? string.Empty : title,
+                        Description = TryGetStringProperty(el, "description")?.Trim() ?? string.Empty,
+                        PlannedPlantPoint = TryGetStringProperty(el, "plannedPlantPoint")?.Trim() ?? string.Empty,
+                        PlannedPayoffPoint = TryGetStringProperty(el, "plannedPayoffPoint")?.Trim() ?? string.Empty
+                    };
+                    return true;
+                }
+
+                var fallbackText = TryExtractFallbackCardText(item);
+                if (!string.IsNullOrWhiteSpace(fallbackText) &&
+                    (!string.IsNullOrWhiteSpace(proposal.TargetItemId) || !string.IsNullOrWhiteSpace(proposal.TargetDisplayName)))
+                {
+                    proposal.Payload.Foreshadowing = new ConceptForeshadowingCard
+                    {
+                        Title = LooksLikeConceptCardId(proposal.TargetDisplayName) ? string.Empty : proposal.TargetDisplayName,
+                        Description = fallbackText
+                    };
+                    return true;
+                }
+                return false;
             }
             case ConceptSectionKind.ChapterPlan:
             {
-                if (!TryGetPropertyIgnoreCase(item, "chapterPlan", out var el) || el.ValueKind != JsonValueKind.Object)
-                    return false;
-                var title = TryGetStringProperty(el, "title")?.Trim() ?? proposal.TargetDisplayName;
-                var summary = TryGetStringProperty(el, "summary")?.Trim() ?? string.Empty;
-                var episodes = new List<ConceptEpisodeOutline>();
-                if (TryGetPropertyIgnoreCase(el, "episodes", out var epsEl) && epsEl.ValueKind == JsonValueKind.Array)
+                if (TryGetPropertyIgnoreCase(item, "chapterPlan", out var el) && el.ValueKind == JsonValueKind.Object)
                 {
-                    var idx = 0;
-                    foreach (var epEl in epsEl.EnumerateArray())
+                    var title = TryGetStringProperty(el, "title")?.Trim() ?? proposal.TargetDisplayName;
+                    var summary = TryGetStringProperty(el, "summary")?.Trim() ?? string.Empty;
+                    var episodes = new List<ConceptEpisodeOutline>();
+                    if (TryGetPropertyIgnoreCase(el, "episodes", out var epsEl) && epsEl.ValueKind == JsonValueKind.Array)
                     {
-                        if (epEl.ValueKind != JsonValueKind.Object) continue;
-                        var epTitle = TryGetStringProperty(epEl, "title")?.Trim() ?? string.Empty;
-                        var epOutline = TryGetStringProperty(epEl, "outlineMemo")?.Trim() ?? string.Empty;
-                        if (string.IsNullOrWhiteSpace(epTitle) && string.IsNullOrWhiteSpace(epOutline)) continue;
-                        var wc = 3000;
-                        if (TryGetPropertyIgnoreCase(epEl, "targetWordCount", out var wcEl) &&
-                            wcEl.ValueKind == JsonValueKind.Number &&
-                            wcEl.TryGetInt32(out var parsedWc) &&
-                            parsedWc >= 300 && parsedWc <= 30000)
+                        var idx = 0;
+                        foreach (var epEl in epsEl.EnumerateArray())
                         {
-                            wc = parsedWc;
+                            if (epEl.ValueKind != JsonValueKind.Object) continue;
+                            var epTitle = TryGetStringProperty(epEl, "title")?.Trim() ?? string.Empty;
+                            var epOutline = TryGetStringProperty(epEl, "outlineMemo")?.Trim() ?? string.Empty;
+                            if (string.IsNullOrWhiteSpace(epTitle) && string.IsNullOrWhiteSpace(epOutline)) continue;
+                            var wc = 3000;
+                            if (TryGetPropertyIgnoreCase(epEl, "targetWordCount", out var wcEl) &&
+                                wcEl.ValueKind == JsonValueKind.Number &&
+                                wcEl.TryGetInt32(out var parsedWc) &&
+                                parsedWc >= 300 && parsedWc <= 30000)
+                            {
+                                wc = parsedWc;
+                            }
+                            episodes.Add(new ConceptEpisodeOutline
+                            {
+                                Order = idx++,
+                                Title = epTitle,
+                                OutlineMemo = epOutline,
+                                TargetWordCount = wc
+                            });
                         }
-                        episodes.Add(new ConceptEpisodeOutline
-                        {
-                            Order = idx++,
-                            Title = epTitle,
-                            OutlineMemo = epOutline,
-                            TargetWordCount = wc
-                        });
                     }
+                    if (string.IsNullOrWhiteSpace(title) && episodes.Count == 0 && string.IsNullOrWhiteSpace(proposal.TargetItemId)) return false;
+                    proposal.Payload.ChapterPlan = new ConceptChapterPlan
+                    {
+                        Title = LooksLikeConceptCardId(title) ? string.Empty : title,
+                        Summary = summary,
+                        Episodes = episodes
+                    };
+                    return true;
                 }
-                if (string.IsNullOrWhiteSpace(title) && episodes.Count == 0) return false;
-                proposal.Payload.ChapterPlan = new ConceptChapterPlan
+
+                var fallbackText = TryExtractFallbackCardText(item);
+                if (!string.IsNullOrWhiteSpace(fallbackText) &&
+                    (!string.IsNullOrWhiteSpace(proposal.TargetItemId) || !string.IsNullOrWhiteSpace(proposal.TargetDisplayName)))
                 {
-                    Title = title,
-                    Summary = summary,
-                    Episodes = episodes
-                };
-                return true;
+                    proposal.Payload.ChapterPlan = new ConceptChapterPlan
+                    {
+                        Title = LooksLikeConceptCardId(proposal.TargetDisplayName) ? string.Empty : proposal.TargetDisplayName,
+                        Summary = fallbackText,
+                        Episodes = []
+                    };
+                    return true;
+                }
+                return false;
             }
             default:
                 return false;
         }
+    }
+
+    internal static bool LooksLikeConceptCardId(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        var s = value.Trim();
+        return s.StartsWith("cchar-", StringComparison.OrdinalIgnoreCase)
+            || s.StartsWith("crel-", StringComparison.OrdinalIgnoreCase)
+            || s.StartsWith("clore-", StringComparison.OrdinalIgnoreCase)
+            || s.StartsWith("cfsh-", StringComparison.OrdinalIgnoreCase)
+            || s.StartsWith("cch-", StringComparison.OrdinalIgnoreCase)
+            || s.StartsWith("cep-", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool HasAnyCharacterContent(ConceptCharacterCard c, string? targetItemId)
+    {
+        var hasDetail = !string.IsNullOrWhiteSpace(c.Reading)
+                        || !string.IsNullOrWhiteSpace(c.Role)
+                        || !string.IsNullOrWhiteSpace(c.Appearance)
+                        || !string.IsNullOrWhiteSpace(c.Personality)
+                        || !string.IsNullOrWhiteSpace(c.SpeechStyle)
+                        || !string.IsNullOrWhiteSpace(c.Abilities)
+                        || !string.IsNullOrWhiteSpace(c.Notes);
+        if (!string.IsNullOrWhiteSpace(c.Name)) return true;
+        return !string.IsNullOrWhiteSpace(targetItemId) && hasDetail;
+    }
+
+    private static string? TryExtractFallbackCardText(JsonElement item)
+    {
+        var fv = TryGetStringProperty(item, "fieldValue")?.Trim();
+        if (!string.IsNullOrWhiteSpace(fv)) return fv;
+
+        // If a local LLM accidentally placed a description inside another optional sub-object (e.g. relationship.description)
+        foreach (var altProp in new[] { "relationship", "lore", "foreshadowing", "chapterPlan" })
+        {
+            if (TryGetPropertyIgnoreCase(item, altProp, out var altEl) && altEl.ValueKind == JsonValueKind.Object)
+            {
+                var text = TryGetStringProperty(altEl, "description")?.Trim()
+                           ?? TryGetStringProperty(altEl, "details")?.Trim()
+                           ?? TryGetStringProperty(altEl, "summary")?.Trim();
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    return text;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static ConceptCharacterCard ParseCharacterCardFromFallbackText(string name, string fallbackText)
+    {
+        var card = new ConceptCharacterCard { Name = name };
+        var matchedAnyLabel = false;
+        var segments = fallbackText.Split(['|', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        foreach (var seg in segments)
+        {
+            var colonIdx = seg.IndexOf(':');
+            if (colonIdx <= 0 || colonIdx > 20) continue;
+            var key = seg[..colonIdx].Trim().ToLowerInvariant();
+            var val = seg[(colonIdx + 1)..].Trim();
+            if (string.IsNullOrWhiteSpace(val)) continue;
+
+            switch (key)
+            {
+                case "name" or "名前":
+                    if (string.IsNullOrWhiteSpace(card.Name)) card.Name = val;
+                    matchedAnyLabel = true;
+                    break;
+                case "reading" or "読み":
+                    card.Reading = val;
+                    matchedAnyLabel = true;
+                    break;
+                case "role" or "役割":
+                    card.Role = val;
+                    matchedAnyLabel = true;
+                    break;
+                case "appearance" or "容姿":
+                    card.Appearance = val;
+                    matchedAnyLabel = true;
+                    break;
+                case "personality" or "性格":
+                    card.Personality = val;
+                    matchedAnyLabel = true;
+                    break;
+                case "speech" or "speechstyle" or "口調":
+                    card.SpeechStyle = val;
+                    matchedAnyLabel = true;
+                    break;
+                case "abilities" or "能力":
+                    card.Abilities = val;
+                    matchedAnyLabel = true;
+                    break;
+                case "notes" or "補足" or "メモ" or "description":
+                    card.Notes = val;
+                    matchedAnyLabel = true;
+                    break;
+            }
+        }
+
+        if (!matchedAnyLabel)
+        {
+            card.Notes = fallbackText.Trim();
+        }
+        return card;
     }
 
     public static string? ExtractJsonBlock(string text)
