@@ -120,6 +120,40 @@
         </Setter>
     </Style>
 
+    <Style x:Key="HorizontalPanelSplitterStyle" TargetType="GridSplitter">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="ResizeDirection" Value="Rows" />
+        <Setter Property="ResizeBehavior" Value="PreviousAndNext" />
+        <Setter Property="Cursor" Value="SizeNS" />
+        <Setter Property="KeyboardIncrement" Value="12" />
+        <Setter Property="ToolTip" Value="{infra:Loc Main.SplitterTooltip}" />
+        <Setter Property="AutomationProperties.Name" Value="{infra:Loc Main.SplitterTooltip}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="GridSplitter">
+                    <Border x:Name="HitArea" Background="Transparent">
+                        <Border x:Name="Divider" Height="2" VerticalAlignment="Center" Background="{DynamicResource BorderBrush}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="HitArea" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                            <Setter TargetName="Divider" Property="Background" Value="{DynamicResource AccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Divider" Property="Background" Value="{DynamicResource AccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="HitArea" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                            <Setter TargetName="Divider" Property="Background" Value="{DynamicResource AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Card Container -->
     <Style x:Key="CardBorderStyle" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />

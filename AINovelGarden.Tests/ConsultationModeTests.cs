@@ -185,15 +185,21 @@ public sealed class ConsultationModeTests : IDisposable
         Assert.Equal("歯車と砂が支配する永遠の黄昏世界", concept.WorldSetting.Value);
         Assert.Contains(concept.Characters, c => c.Name == "クロノ");
 
-        // Manual unlock allows applying the previously blocked proposal
+        // Manual unlock WITHOUT editing content must immediately allow applying the previously blocked proposal!
         concept.EndingPlan.IsConfirmed = false;
+        lockedChar.IsConfirmed = false;
         ConsultationConceptService.ReevaluateProposalStates(concept, pending);
         Assert.False(pending[0].TargetsConfirmedItem);
-        // Stale check catches lock/content change unless re-confirmed, or let's test stale guard explicitly
-        Assert.False(ConsultationConceptService.TryApplyProposal(concept, pending[0], out var staleReason));
-        Assert.False(string.IsNullOrWhiteSpace(staleReason));
-        Assert.True(ConsultationConceptService.TryApplyProposal(concept, pending[0], out _, allowStaleOverride: true));
+        Assert.False(ConsultationConceptService.IsProposalStale(concept, pending[0]));
+        Assert.True(ConsultationConceptService.TryApplyProposal(concept, pending[0], out var unlockErr), unlockErr);
         Assert.Equal("主人公が犠牲になる悲劇結末", concept.EndingPlan.Value);
+
+        // Actual manual text edit AFTER proposal generation MUST still be detected as stale and blocked!
+        lockedChar.Personality = "ユーザーが手動で書き換えた性格";
+        Assert.True(ConsultationConceptService.IsProposalStale(concept, pending[1]));
+        Assert.False(ConsultationConceptService.TryApplyProposal(concept, pending[1], out var staleReason));
+        Assert.False(string.IsNullOrWhiteSpace(staleReason));
+        Assert.Equal("ユーザーが手動で書き換えた性格", lockedChar.Personality);
     }
 
     [Fact]

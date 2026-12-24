@@ -65,6 +65,7 @@ public sealed class PanelWidths
     public double? PreviewExportPane { get; set; }
     public double? ReferenceAssetDetails { get; set; }
     public double? ConsultationPane { get; set; }
+    public double? ConsultationProposalsHeight { get; set; }
 }
 
 public sealed class TreeNavigationState

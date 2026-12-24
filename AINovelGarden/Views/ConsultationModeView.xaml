@@ -249,11 +249,12 @@
                 </DockPanel>
             </Border>
 
-            <!-- RIGHT PANE: Structured Concept Editor + Pending AI Proposals -->
-            <Grid Grid.Column="2">
+            <!-- RIGHT PANE: Structured Concept Editor + Movable Splitter + Pending AI Proposals -->
+            <Grid x:Name="RightConceptProposalGrid" Grid.Column="2">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" MinHeight="180" />
+                    <RowDefinition x:Name="ProposalSplitterRow" Height="0" />
+                    <RowDefinition x:Name="ProposalPanelRow" Height="0" />
                 </Grid.RowDefinitions>
 
                 <!-- Structured Concept Editor Card -->
@@ -607,10 +608,17 @@
                     </DockPanel>
                 </Border>
 
+                <!-- Horizontal Movable Splitter above Pending AI Proposals -->
+                <GridSplitter x:Name="ProposalGridSplitter"
+                              Style="{StaticResource HorizontalPanelSplitterStyle}"
+                              Visibility="{Binding HasPendingConceptProposals, Converter={StaticResource BoolToVis}}"
+                              DragCompleted="ProposalGridSplitter_DragCompleted"
+                              KeyDown="ProposalGridSplitter_KeyDown" />
+
                 <!-- Bottom Panel: Pending AI Concept Update Proposals -->
-                <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="10" Margin="0,8,0,0"
+                <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="10"
                         Visibility="{Binding HasPendingConceptProposals, Converter={StaticResource BoolToVis}}">
-                    <DockPanel MaxHeight="240">
+                    <DockPanel>
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                 <Button Content="{infra:Loc Consult.Proposal.ApproveAllUnlocked}"

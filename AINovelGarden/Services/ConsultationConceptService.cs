@@ -780,7 +780,7 @@ public static class ConsultationConceptService
         if (NovelConceptDocument.IsScalarSection(proposal.Section))
         {
             var field = concept.GetScalarField(proposal.Section);
-            raw = $"{proposal.Section}|{field?.IsConfirmed}|{field?.Value}";
+            raw = $"{proposal.Section}|{field?.Value}";
         }
         else
         {
@@ -801,23 +801,23 @@ public static class ConsultationConceptService
 
     private static string SerializeCharacterFingerprint(ConceptCharacterCard? c) => c is null
         ? "NONE"
-        : $"{c.Id}|{c.IsConfirmed}|{c.Name}|{c.Reading}|{c.Role}|{c.Appearance}|{c.Personality}|{c.SpeechStyle}|{c.Abilities}|{c.Notes}";
+        : $"{c.Id}|{c.Name}|{c.Reading}|{c.Role}|{c.Appearance}|{c.Personality}|{c.SpeechStyle}|{c.Abilities}|{c.Notes}";
 
     private static string SerializeRelationshipFingerprint(ConceptRelationshipCard? r) => r is null
         ? "NONE"
-        : $"{r.Id}|{r.IsConfirmed}|{r.FromCharacterName}|{r.ToCharacterName}|{r.RelationType}|{r.Description}";
+        : $"{r.Id}|{r.FromCharacterName}|{r.ToCharacterName}|{r.RelationType}|{r.Description}";
 
     private static string SerializeLoreFingerprint(ConceptLoreCard? l) => l is null
         ? "NONE"
-        : $"{l.Id}|{l.IsConfirmed}|{l.Name}|{l.Category}|{l.Summary}|{l.Details}";
+        : $"{l.Id}|{l.Name}|{l.Category}|{l.Summary}|{l.Details}";
 
     private static string SerializeForeshadowingFingerprint(ConceptForeshadowingCard? f) => f is null
         ? "NONE"
-        : $"{f.Id}|{f.IsConfirmed}|{f.Title}|{f.Description}|{f.PlannedPlantPoint}|{f.PlannedPayoffPoint}";
+        : $"{f.Id}|{f.Title}|{f.Description}|{f.PlannedPlantPoint}|{f.PlannedPayoffPoint}";
 
     private static string SerializeChapterFingerprint(ConceptChapterPlan? ch) => ch is null
         ? "NONE"
-        : $"{ch.Id}|{ch.IsConfirmed}|{ch.Title}|{ch.Summary}|{string.Join(";", ch.Episodes.Select(e => $"{e.Id}:{e.IsConfirmed}:{e.Title}:{e.OutlineMemo}:{e.TargetWordCount}"))}";
+        : $"{ch.Id}|{ch.Title}|{ch.Summary}|{string.Join(";", ch.Episodes.Select(e => $"{e.Id}:{e.Title}:{e.OutlineMemo}:{e.TargetWordCount}"))}";
 
     private static string ResolveDefaultDisplayName(ConceptUpdateProposal proposal)
     {
