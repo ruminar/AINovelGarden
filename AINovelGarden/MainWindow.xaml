@@ -59,6 +59,13 @@
 
                 <!-- Primary Novel Workflow Tabs -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <Button Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsConsultationActive}" Command="{Binding NavigateCommand}" CommandParameter="Consultation">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="💬 " />
+                            <TextBlock Text="{infra:Loc Main.Nav.Consultation}" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="›" Foreground="{DynamicResource ChevronBrush}" VerticalAlignment="Center" Margin="2,0" />
                     <Button Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsWritingActive}" Command="{Binding NavigateCommand}" CommandParameter="Writing">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="✍ " />
@@ -222,6 +229,7 @@
 
             <!-- Active Workspace View Stack (initializes only WritingStudioView on startup; lazy-creates and caches others on first visit) -->
             <Grid Grid.Column="2">
+                <ContentControl x:Name="ConsultationHost" Visibility="{Binding IsConsultationActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
                 <views:WritingStudioView Visibility="{Binding IsWritingActive, Converter={StaticResource BoolToVis}}" />
                 <ContentControl x:Name="BibleHost" Visibility="{Binding IsBibleActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
                 <ContentControl x:Name="IllustrationsHost" Visibility="{Binding IsIllustrationsActive, Converter={StaticResource BoolToVis}}" Focusable="False" />

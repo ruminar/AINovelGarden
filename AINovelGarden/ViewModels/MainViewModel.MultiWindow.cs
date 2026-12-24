@@ -37,7 +37,7 @@ public sealed partial class MainViewModel
             return false;
         }
 
-        if ((IsBusy || IsSendingConsultation) &&
+        if ((IsBusy || IsSendingConsultation || IsConsultationModeBusy) &&
             SelectedNovel is not null &&
             string.Equals(SelectedNovel.Id, novelId, StringComparison.Ordinal))
         {
@@ -58,6 +58,7 @@ public sealed partial class MainViewModel
             if (SelectedNovel is not null &&
                 string.Equals(SelectedNovel.Id, novelId, StringComparison.Ordinal))
             {
+                SaveConsultationSessionIfDirty();
                 SaveCurrentNovel(showStatus: false);
             }
         }
@@ -198,7 +199,7 @@ public sealed partial class MainViewModel
         errorMessage = null;
         var loc = LocalizationService.Instance;
 
-        if (IsBusy || IsSendingConsultation || IsBatchRunning)
+        if (IsBusy || IsSendingConsultation || IsConsultationModeBusy || IsBatchRunning)
         {
             errorMessage = loc.Get("Dialog.CloseBlockedBusy.Body");
             return false;
@@ -210,6 +211,8 @@ public sealed partial class MainViewModel
 
             if (IsWorkspaceLoaded)
             {
+                SaveConsultationSessionIfDirty();
+
                 if (SelectedEpisode is not null)
                 {
                     SaveCurrentEpisode(showStatus: false);

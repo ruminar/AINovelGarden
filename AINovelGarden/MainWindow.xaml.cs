@@ -89,6 +89,13 @@ public partial class MainWindow : Window, IManagedNovelWindow
             MessageBox.Show(this, body, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
         _viewModel.ConfirmBatchActionHandler = (title, body) =>
             MessageBox.Show(this, body, title, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+        _viewModel.ConfirmConsultationActionHandler = (title, body) =>
+            MessageBox.Show(this, body, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        _viewModel.ShowConsultationHandoffDialogHandler = (novel, session) =>
+        {
+            var dlg = new ConsultationHandoffWindow(novel, session) { Owner = this };
+            return dlg.ShowDialog() == true ? dlg.ResultOptions : null;
+        };
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         LocalizationService.Instance.LanguageChanged += OnWindowLanguageChanged;
         DataContext = _viewModel;
@@ -189,6 +196,9 @@ public partial class MainWindow : Window, IManagedNovelWindow
     {
         switch (tab)
         {
+            case "Consultation":
+                ConsultationHost.Content ??= new ConsultationModeView();
+                break;
             case "Bible":
                 BibleHost.Content ??= new StoryBibleView();
                 break;

@@ -22,6 +22,12 @@ public interface INovelAiService
         => throw new NotSupportedException("Batch outline proposal is not implemented by this AI service.");
     Task<BatchSingleEpisodeReproposalResult> ReproposeBatchEpisodeAsync(BatchSingleEpisodeReproposalRequest request, AppSettings settings, CancellationToken ct = default)
         => throw new NotSupportedException("Single-episode reproposal is not implemented by this AI service.");
+    Task<ConceptConsultationResult> ConsultConceptAsync(ConceptConsultationRequest request, AppSettings settings, CancellationToken ct = default)
+        => throw new NotSupportedException("Concept consultation is not implemented by this AI service.");
+    Task<ConceptExtractionResult> ExtractConceptUpdatesAsync(ConceptExtractionRequest request, AppSettings settings, CancellationToken ct = default)
+        => throw new NotSupportedException("Concept extraction is not implemented by this AI service.");
+    Task<ConsultationDigestResult> SummarizeConsultationHistoryAsync(ConsultationDigestRequest request, AppSettings settings, CancellationToken ct = default)
+        => throw new NotSupportedException("Consultation history summarization is not implemented by this AI service.");
 }
 
 public interface IAiGenerationStatusReporter
@@ -234,6 +240,114 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
 }
 """;
 
+    private const string ConceptProposalItemSchema = """
+        {
+          "type": "object",
+          "properties": {
+            "section": { "type": "string", "enum": ["Title", "Genre", "ThemeAndHook", "Synopsis", "EndingPlan", "WorldSetting", "StyleGuide", "ArtStyleHint", "Character", "Relationship", "Lore", "Foreshadowing", "ChapterPlan"] },
+            "operation": { "type": "string", "enum": ["SetField", "AddItem", "UpdateItem", "RemoveItem"] },
+            "targetItemId": { "type": "string" },
+            "targetName": { "type": "string" },
+            "reason": { "type": "string" },
+            "fieldValue": { "type": "string" },
+            "character": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "reading": { "type": "string" },
+                "role": { "type": "string" },
+                "appearance": { "type": "string" },
+                "personality": { "type": "string" },
+                "speechStyle": { "type": "string" },
+                "abilities": { "type": "string" },
+                "notes": { "type": "string" }
+              }
+            },
+            "relationship": {
+              "type": "object",
+              "properties": {
+                "fromCharacterName": { "type": "string" },
+                "toCharacterName": { "type": "string" },
+                "relationType": { "type": "string" },
+                "description": { "type": "string" }
+              }
+            },
+            "lore": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "category": { "type": "string", "enum": ["Location", "Facility", "Organization", "MagicOrSystem", "Item", "CultureOrHistory", "Other"] },
+                "summary": { "type": "string" },
+                "details": { "type": "string" }
+              }
+            },
+            "foreshadowing": {
+              "type": "object",
+              "properties": {
+                "title": { "type": "string" },
+                "description": { "type": "string" },
+                "plannedPlantPoint": { "type": "string" },
+                "plannedPayoffPoint": { "type": "string" }
+              }
+            },
+            "chapterPlan": {
+              "type": "object",
+              "properties": {
+                "title": { "type": "string" },
+                "summary": { "type": "string" },
+                "episodes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": { "type": "string" },
+                      "outlineMemo": { "type": "string" },
+                      "targetWordCount": { "type": "integer" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": ["section", "operation", "targetName", "reason"]
+        }
+""";
+
+    private const string ConceptConsultationJsonSchema = $$"""
+{
+  "type": "object",
+  "properties": {
+    "reply": { "type": "string" },
+    "followUpQuestions": { "type": "array", "items": { "type": "string" } },
+    "proposals": { "type": "array", "items": {{ConceptProposalItemSchema}} }
+  },
+  "required": ["reply", "followUpQuestions", "proposals"]
+}
+""";
+
+    private const string ConceptExtractionJsonSchema = $$"""
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string" },
+    "proposals": { "type": "array", "items": {{ConceptProposalItemSchema}} }
+  },
+  "required": ["summary", "proposals"]
+}
+""";
+
+    private const string ConsultationDigestJsonSchema = """
+{
+  "type": "object",
+  "properties": {
+    "summaryText": { "type": "string" },
+    "keyDecisions": { "type": "array", "items": { "type": "string" } },
+    "openQuestions": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["summaryText", "keyDecisions", "openQuestions"]
+}
+""";
+
     private readonly AntigravityCliRunner _cliRunner;
     private readonly ISecretStore _secretStore;
     private readonly HttpClient _httpClient;
@@ -359,6 +473,36 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
             ? request.AllPlanItems[request.TargetItemIndex].TargetWordCount
             : 3000;
         return ParseBatchSingleReproposalResult(raw, fallbackWords);
+    }
+
+    public async Task<ConceptConsultationResult> ConsultConceptAsync(
+        ConceptConsultationRequest request,
+        AppSettings settings,
+        CancellationToken ct = default)
+    {
+        var prompt = BuildConceptConsultationPrompt(request);
+        var raw = await InvokeTextAiAsync(prompt, ConceptConsultationJsonSchema, settings, ct);
+        return ParseConceptConsultationResult(raw, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
+    }
+
+    public async Task<ConceptExtractionResult> ExtractConceptUpdatesAsync(
+        ConceptExtractionRequest request,
+        AppSettings settings,
+        CancellationToken ct = default)
+    {
+        var prompt = BuildConceptExtractionPrompt(request);
+        var raw = await InvokeTextAiAsync(prompt, ConceptExtractionJsonSchema, settings, ct);
+        return ParseConceptExtractionResult(raw);
+    }
+
+    public async Task<ConsultationDigestResult> SummarizeConsultationHistoryAsync(
+        ConsultationDigestRequest request,
+        AppSettings settings,
+        CancellationToken ct = default)
+    {
+        var prompt = BuildConsultationDigestPrompt(request);
+        var raw = await InvokeTextAiAsync(prompt, ConsultationDigestJsonSchema, settings, ct);
+        return ParseConsultationDigestResult(raw);
     }
 
     private async Task<string> InvokeTextAiAsync(string prompt, string jsonSchema, AppSettings settings, CancellationToken ct)
@@ -1265,6 +1409,414 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         catch
         {
             throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+    }
+
+    public static string BuildConceptConsultationPrompt(ConceptConsultationRequest request)
+    {
+        var loc = LocalizationService.Instance;
+        var focusLabel = loc.GetPrompt($"Prompt.ConsultMode.Focus.{request.FocusArea}");
+        return loc.FormatPrompt(
+            "Prompt.ConsultMode.Chat",
+            focusLabel,
+            request.AssembledContext,
+            request.UserMessage.Trim());
+    }
+
+    public static string BuildConceptExtractionPrompt(ConceptExtractionRequest request)
+    {
+        var loc = LocalizationService.Instance;
+        var extra = string.IsNullOrWhiteSpace(request.AdditionalInstruction)
+            ? loc.GetPrompt("Common.Unspecified")
+            : request.AdditionalInstruction.Trim();
+        return loc.FormatPrompt(
+            "Prompt.ConsultMode.Extract",
+            request.AssembledContext,
+            extra);
+    }
+
+    public static string BuildConsultationDigestPrompt(ConsultationDigestRequest request)
+    {
+        var loc = LocalizationService.Instance;
+        var prevDigest = request.ExistingDigest is not null && request.ExistingDigest.HasContent
+            ? $"{request.ExistingDigest.SummaryText}\nDecisions: {string.Join("; ", request.ExistingDigest.KeyDecisions)}\nOpen: {string.Join("; ", request.ExistingDigest.OpenQuestions)}"
+            : loc.GetPrompt("Common.Unset");
+
+        var sb = new StringBuilder();
+        foreach (var turn in request.TurnsToCompact)
+        {
+            var role = turn.IsAssistant ? "AI" : "User";
+            sb.AppendLine($"[{role}] {turn.Content.Trim()}");
+        }
+
+        return loc.FormatPrompt(
+            "Prompt.ConsultMode.Digest",
+            prevDigest,
+            sb.ToString().Trim());
+    }
+
+    public static ConceptConsultationResult ParseConceptConsultationResult(string raw, bool strictJson = false)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        var json = ExtractJsonBlock(raw);
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                if (root.ValueKind == JsonValueKind.Object)
+                {
+                    var reply = TryGetStringProperty(root, "reply")?.Trim() ?? string.Empty;
+                    var followUps = ParseStringArrayProperty(root, "followUpQuestions");
+                    var (proposals, skippedCount) = ParseConceptProposalsArray(root, "proposals");
+
+                    if (!string.IsNullOrWhiteSpace(reply) || proposals.Count > 0)
+                    {
+                        return new ConceptConsultationResult
+                        {
+                            Reply = string.IsNullOrWhiteSpace(reply)
+                                ? LocalizationService.Instance.Get("Consult.Reply.ProposalsOnlyFallback")
+                                : reply,
+                            FollowUpQuestions = followUps,
+                            Proposals = proposals,
+                            ParseWarning = skippedCount > 0
+                                ? LocalizationService.Instance.Format("Consult.Warning.PartialProposalsSkipped", skippedCount)
+                                : null
+                        };
+                    }
+                }
+            }
+            catch
+            {
+                // Fall through to plain-text salvage check
+            }
+        }
+
+        if (LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        if (strictJson)
+        {
+            // Salvage plain-text conversational reply on Ollama rather than dropping the answer, but warn the user.
+            return new ConceptConsultationResult
+            {
+                Reply = raw.Trim(),
+                FollowUpQuestions = [],
+                Proposals = [],
+                ParseWarning = LocalizationService.Instance.Get("Consult.Warning.PlainTextFallback")
+            };
+        }
+
+        return new ConceptConsultationResult
+        {
+            Reply = raw.Trim(),
+            FollowUpQuestions = [],
+            Proposals = []
+        };
+    }
+
+    public static ConceptExtractionResult ParseConceptExtractionResult(string raw)
+    {
+        var json = ExtractJsonBlock(raw);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            var summary = TryGetStringProperty(root, "summary")?.Trim() ?? string.Empty;
+            var (proposals, skippedCount) = ParseConceptProposalsArray(root, "proposals");
+            return new ConceptExtractionResult
+            {
+                Summary = summary,
+                Proposals = proposals,
+                ParseWarning = skippedCount > 0
+                    ? LocalizationService.Instance.Format("Consult.Warning.PartialProposalsSkipped", skippedCount)
+                    : null
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+    }
+
+    public static ConsultationDigestResult ParseConsultationDigestResult(string raw)
+    {
+        var json = ExtractJsonBlock(raw);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            var summaryText = TryGetStringProperty(root, "summaryText")?.Trim() ?? string.Empty;
+            var decisions = ParseStringArrayProperty(root, "keyDecisions");
+            var openQuestions = ParseStringArrayProperty(root, "openQuestions");
+
+            if (string.IsNullOrWhiteSpace(summaryText) && decisions.Count == 0 && openQuestions.Count == 0)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            return new ConsultationDigestResult
+            {
+                SummaryText = summaryText,
+                KeyDecisions = decisions,
+                OpenQuestions = openQuestions
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+    }
+
+    private static List<string> ParseStringArrayProperty(JsonElement obj, string propName)
+    {
+        var result = new List<string>();
+        if (!TryGetPropertyIgnoreCase(obj, propName, out var arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            return result;
+        }
+
+        foreach (var item in arr.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.String)
+            {
+                var s = item.GetString()?.Trim();
+                if (!string.IsNullOrWhiteSpace(s))
+                {
+                    result.Add(s);
+                }
+            }
+        }
+        return result;
+    }
+
+    private static (List<ConceptUpdateProposal> Proposals, int SkippedCount) ParseConceptProposalsArray(JsonElement obj, string propName)
+    {
+        var list = new List<ConceptUpdateProposal>();
+        var skipped = 0;
+
+        if (!TryGetPropertyIgnoreCase(obj, propName, out var arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            return (list, skipped);
+        }
+
+        foreach (var item in arr.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                skipped++;
+                continue;
+            }
+
+            try
+            {
+                var sectionStr = TryGetStringProperty(item, "section");
+                if (string.IsNullOrWhiteSpace(sectionStr) || !Enum.TryParse<ConceptSectionKind>(sectionStr.Trim(), ignoreCase: true, out var section))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                var opStr = TryGetStringProperty(item, "operation");
+                var op = NovelConceptDocument.IsScalarSection(section)
+                    ? ConceptProposalOperation.SetField
+                    : ConceptProposalOperation.AddItem;
+                if (!string.IsNullOrWhiteSpace(opStr) && Enum.TryParse<ConceptProposalOperation>(opStr.Trim(), ignoreCase: true, out var parsedOp))
+                {
+                    op = parsedOp;
+                }
+
+                var proposal = new ConceptUpdateProposal
+                {
+                    Section = section,
+                    Operation = op,
+                    TargetItemId = TryGetStringProperty(item, "targetItemId")?.Trim(),
+                    TargetDisplayName = TryGetStringProperty(item, "targetName")?.Trim() ?? string.Empty,
+                    Reason = TryGetStringProperty(item, "reason")?.Trim() ?? string.Empty,
+                    Payload = new ConceptProposalPayload()
+                };
+
+                if (NovelConceptDocument.IsScalarSection(section))
+                {
+                    proposal.Payload.FieldValue = TryGetStringProperty(item, "fieldValue")?.Trim() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(proposal.Payload.FieldValue))
+                    {
+                        skipped++;
+                        continue;
+                    }
+                }
+                else if (op != ConceptProposalOperation.RemoveItem)
+                {
+                    if (!TryParseCardPayload(item, section, proposal))
+                    {
+                        skipped++;
+                        continue;
+                    }
+                }
+
+                list.Add(proposal);
+            }
+            catch
+            {
+                skipped++;
+            }
+        }
+
+        return (list, skipped);
+    }
+
+    private static bool TryParseCardPayload(JsonElement item, ConceptSectionKind section, ConceptUpdateProposal proposal)
+    {
+        switch (section)
+        {
+            case ConceptSectionKind.Character:
+            {
+                if (!TryGetPropertyIgnoreCase(item, "character", out var el) || el.ValueKind != JsonValueKind.Object)
+                    return false;
+                var name = TryGetStringProperty(el, "name")?.Trim() ?? proposal.TargetDisplayName;
+                if (string.IsNullOrWhiteSpace(name)) return false;
+                proposal.Payload.Character = new ConceptCharacterCard
+                {
+                    Name = name,
+                    Reading = TryGetStringProperty(el, "reading")?.Trim() ?? string.Empty,
+                    Role = TryGetStringProperty(el, "role")?.Trim() ?? string.Empty,
+                    Appearance = TryGetStringProperty(el, "appearance")?.Trim() ?? string.Empty,
+                    Personality = TryGetStringProperty(el, "personality")?.Trim() ?? string.Empty,
+                    SpeechStyle = TryGetStringProperty(el, "speechStyle")?.Trim() ?? string.Empty,
+                    Abilities = TryGetStringProperty(el, "abilities")?.Trim() ?? string.Empty,
+                    Notes = TryGetStringProperty(el, "notes")?.Trim() ?? string.Empty
+                };
+                return true;
+            }
+            case ConceptSectionKind.Relationship:
+            {
+                if (!TryGetPropertyIgnoreCase(item, "relationship", out var el) || el.ValueKind != JsonValueKind.Object)
+                    return false;
+                var from = TryGetStringProperty(el, "fromCharacterName")?.Trim() ?? string.Empty;
+                var to = TryGetStringProperty(el, "toCharacterName")?.Trim() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(from) && string.IsNullOrWhiteSpace(to)) return false;
+                proposal.Payload.Relationship = new ConceptRelationshipCard
+                {
+                    FromCharacterName = from,
+                    ToCharacterName = to,
+                    RelationType = TryGetStringProperty(el, "relationType")?.Trim() ?? string.Empty,
+                    Description = TryGetStringProperty(el, "description")?.Trim() ?? string.Empty
+                };
+                return true;
+            }
+            case ConceptSectionKind.Lore:
+            {
+                if (!TryGetPropertyIgnoreCase(item, "lore", out var el) || el.ValueKind != JsonValueKind.Object)
+                    return false;
+                var name = TryGetStringProperty(el, "name")?.Trim() ?? proposal.TargetDisplayName;
+                if (string.IsNullOrWhiteSpace(name)) return false;
+                var catStr = TryGetStringProperty(el, "category");
+                var cat = !string.IsNullOrWhiteSpace(catStr) && Enum.TryParse<LoreCategory>(catStr.Trim(), ignoreCase: true, out var parsedCat)
+                    ? parsedCat
+                    : LoreCategory.Other;
+                proposal.Payload.Lore = new ConceptLoreCard
+                {
+                    Name = name,
+                    Category = cat,
+                    Summary = TryGetStringProperty(el, "summary")?.Trim() ?? string.Empty,
+                    Details = TryGetStringProperty(el, "details")?.Trim() ?? string.Empty
+                };
+                return true;
+            }
+            case ConceptSectionKind.Foreshadowing:
+            {
+                if (!TryGetPropertyIgnoreCase(item, "foreshadowing", out var el) || el.ValueKind != JsonValueKind.Object)
+                    return false;
+                var title = TryGetStringProperty(el, "title")?.Trim() ?? proposal.TargetDisplayName;
+                if (string.IsNullOrWhiteSpace(title)) return false;
+                proposal.Payload.Foreshadowing = new ConceptForeshadowingCard
+                {
+                    Title = title,
+                    Description = TryGetStringProperty(el, "description")?.Trim() ?? string.Empty,
+                    PlannedPlantPoint = TryGetStringProperty(el, "plannedPlantPoint")?.Trim() ?? string.Empty,
+                    PlannedPayoffPoint = TryGetStringProperty(el, "plannedPayoffPoint")?.Trim() ?? string.Empty
+                };
+                return true;
+            }
+            case ConceptSectionKind.ChapterPlan:
+            {
+                if (!TryGetPropertyIgnoreCase(item, "chapterPlan", out var el) || el.ValueKind != JsonValueKind.Object)
+                    return false;
+                var title = TryGetStringProperty(el, "title")?.Trim() ?? proposal.TargetDisplayName;
+                var summary = TryGetStringProperty(el, "summary")?.Trim() ?? string.Empty;
+                var episodes = new List<ConceptEpisodeOutline>();
+                if (TryGetPropertyIgnoreCase(el, "episodes", out var epsEl) && epsEl.ValueKind == JsonValueKind.Array)
+                {
+                    var idx = 0;
+                    foreach (var epEl in epsEl.EnumerateArray())
+                    {
+                        if (epEl.ValueKind != JsonValueKind.Object) continue;
+                        var epTitle = TryGetStringProperty(epEl, "title")?.Trim() ?? string.Empty;
+                        var epOutline = TryGetStringProperty(epEl, "outlineMemo")?.Trim() ?? string.Empty;
+                        if (string.IsNullOrWhiteSpace(epTitle) && string.IsNullOrWhiteSpace(epOutline)) continue;
+                        var wc = 3000;
+                        if (TryGetPropertyIgnoreCase(epEl, "targetWordCount", out var wcEl) &&
+                            wcEl.ValueKind == JsonValueKind.Number &&
+                            wcEl.TryGetInt32(out var parsedWc) &&
+                            parsedWc >= 300 && parsedWc <= 30000)
+                        {
+                            wc = parsedWc;
+                        }
+                        episodes.Add(new ConceptEpisodeOutline
+                        {
+                            Order = idx++,
+                            Title = epTitle,
+                            OutlineMemo = epOutline,
+                            TargetWordCount = wc
+                        });
+                    }
+                }
+                if (string.IsNullOrWhiteSpace(title) && episodes.Count == 0) return false;
+                proposal.Payload.ChapterPlan = new ConceptChapterPlan
+                {
+                    Title = title,
+                    Summary = summary,
+                    Episodes = episodes
+                };
+                return true;
+            }
+            default:
+                return false;
         }
     }
 

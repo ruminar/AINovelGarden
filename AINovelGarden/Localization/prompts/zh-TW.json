@@ -62,5 +62,20 @@
   "Batch.Outline.ChapterModeUncategorized": "不指定章節（請將 chapterTitle 留空 \"\"）。",
   "Batch.Outline.ChapterModeAutoMulti": "請依劇情階段合理劃分為多個章節（為每話填寫 chapterTitle）。",
   "Batch.Outline.Prompt": "你是一位負責長篇連載小說構成的專業編輯與合作作者。\n請根據作品設定資料、已寫進度與作者本次的整體構想及結局，以繁體中文為接下來的 {0} 話規劃具體大綱。\n\n### 規則\n- 輸出語言為繁體中文，JSON 鍵名請維持英文不變。\n- `episodes` 陣列必須精確包含 {0} 筆，且 `outlineMemo` 不可為空。\n- 每話預設目標字數：約 {1} 字\n- 章節安排：{2}\n- 每話的 `outlineMemo` 請寫明具體事件、因果關係、結束節點及此時暫不揭露的內容。\n- 僅回傳嚴格 JSON：\n```json\n{\n  \"summary\": \"本次大綱整體脈絡（2至3句）\",\n  \"episodes\": [\n    {\n      \"chapterTitle\": \"章節標題（未分類請留空）\",\n      \"title\": \"本話標題\",\n      \"outlineMemo\": \"本話事件、因果、結尾位置與暫不揭露的內容\",\n      \"targetWordCount\": 3000\n    }\n  ]\n}\n```\n\n=== 設定資料與已寫進度 ===\n{3}\n\n=== 作者本次的整體構想與結局 ===\n{4}",
-  "Batch.Repropose.Prompt": "你是一位專業小說編輯。請僅重新提案下方大綱中標記為 `[TARGET]` 的第{0}話，維持與前後話的連貫性，以繁體中文輸出。\n\n### 規則\n- 輸出語言為繁體中文，JSON 鍵名維持英文不變。\n- 目標字數：約 {1} 字\n- 請勿提前揭露或解決後續話的劇情。\n- 僅回傳 JSON：`{ \"title\": \"本話標題\", \"outlineMemo\": \"寫作大綱\", \"targetWordCount\": 3000 }`\n\n=== 設定資料與已寫進度 ===\n{2}\n\n=== 本次整體構想與結局 ===\n{3}\n\n=== 目前大綱清單（僅重新提案 [TARGET]） ===\n{4}"
+  "Batch.Repropose.Prompt": "你是一位專業小說編輯。請僅重新提案下方大綱中標記為 `[TARGET]` 的第{0}話，維持與前後話的連貫性，以繁體中文輸出。\n\n### 規則\n- 輸出語言為繁體中文，JSON 鍵名維持英文不變。\n- 目標字數：約 {1} 字\n- 請勿提前揭露或解決後續話的劇情。\n- 僅回傳 JSON：`{ \"title\": \"本話標題\", \"outlineMemo\": \"寫作大綱\", \"targetWordCount\": 3000 }`\n\n=== 設定資料與已寫進度 ===\n{2}\n\n=== 本次整體構想與結局 ===\n{3}\n\n=== 目前大綱清單（僅重新提案 [TARGET]） ===\n{4}",
+  "Prompt.ConsultMode.SeedPlotHeading": "=== 初始大綱（作者最初的想法）===",
+  "Prompt.ConsultMode.ConfirmedHeading": "=== 🔒 已確認構想（禁止修改・須作為既定前提嚴格遵守）===",
+  "Prompt.ConsultMode.DraftHeading": "=== 🔓 討論中・未確認構想（可補充・修改・提案）===",
+  "Prompt.ConsultMode.ExistingNovelHeading": "=== 現有作品設定資料與已寫進度（僅供參考）===",
+  "Prompt.ConsultMode.DigestHeading": "=== 先前討論摘要（壓縮歷史）===",
+  "Prompt.ConsultMode.RecentTurnsHeading": "=== 最近對話紀錄 ===",
+  "Prompt.ConsultMode.Focus.General": "整體構思（自由拓展故事核心）",
+  "Prompt.ConsultMode.Focus.PremiseAndEnding": "主題・大綱・結局",
+  "Prompt.ConsultMode.Focus.WorldAndStyle": "世界觀・文風・畫風",
+  "Prompt.ConsultMode.Focus.Characters": "登場人物・人物關係",
+  "Prompt.ConsultMode.Focus.PlotAndForeshadowing": "劇情發展・伏筆",
+  "Prompt.ConsultMode.Focus.ChapterStructure": "章節與分話結構",
+  "Prompt.ConsultMode.Chat": "你是一位與作者共同打磨長篇小說構想的專業編輯與創作夥伴。請使用自然流暢的繁體中文與作者對話，共同完善世界觀、人物、關係、伏筆、結局與章節結構。\n\n### 嚴格規則\n- 輸出語言為繁體中文。JSON鍵名與列舉值（`section`, `operation`, `category`）須維持英文。\n- 「🔒 已確認構想」中的項目已由作者鎖定，嚴禁在 `proposals` 中提出修改或刪除鎖定項的提案；若發現矛盾請在 `reply` 中與作者商討。\n- 僅在本輪對話產生具體構想更新或新卡片時輸出 `proposals`，純討論階段可回傳空陣列 `[]`。\n- 在 `followUpQuestions` 中提供 0〜3 個有助於推進構思的簡短提問。\n- 僅回傳嚴格 JSON。\n\n### 目前討論焦點\n{0}\n\n### 目前小說構想與對話脈絡\n{1}\n\n### 作者發言\n{2}",
+  "Prompt.ConsultMode.Extract": "你是小說企劃編輯。請閱讀以下構想與對話紀錄，將對話中已明確的內容整理為繁體中文的結構化 `proposals`。\n\n### 嚴格規則\n- 輸出語言為繁體中文。JSON鍵名與列舉值須維持英文。\n- 嚴禁提議修改或刪除「🔒 已確認構想」中的內容。\n- 不要重複提出已存在於構想中的相同內容。\n- 僅回傳嚴格 JSON `{ \"summary\": \"整理摘要\", \"proposals\": [...] }`。\n\n=== 目前小說構想與對話脈絡 ===\n{0}\n\n=== 額外整理指示 ===\n{1}",
+  "Prompt.ConsultMode.Digest": "你是小說企劃會議記錄員。請將既有摘要與下列待壓縮對話合併為簡潔的繁體中文摘要，保留重要創作決策與待解問題。\n\n### 嚴格規則\n- 輸出語言為繁體中文，JSON 鍵名維持英文。\n- 僅回傳嚴格 JSON `{ \"summaryText\": \"...\", \"keyDecisions\": [\"...\"], \"openQuestions\": [\"...\"] }`。\n\n=== 既有摘要 ===\n{0}\n\n=== 待壓縮對話 ===\n{1}"
 }

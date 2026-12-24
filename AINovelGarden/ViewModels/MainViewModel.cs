@@ -77,8 +77,14 @@ public sealed partial class MainViewModel : ObservableObject
         get => _activeTab;
         set
         {
+            if (_activeTab == "Consultation" && value != "Consultation")
+            {
+                SaveConsultationSessionIfDirty();
+            }
+
             if (SetProperty(ref _activeTab, value))
             {
+                OnPropertyChanged(nameof(IsConsultationActive));
                 OnPropertyChanged(nameof(IsWritingActive));
                 OnPropertyChanged(nameof(IsBibleActive));
                 OnPropertyChanged(nameof(IsIllustrationsActive));
@@ -87,7 +93,11 @@ public sealed partial class MainViewModel : ObservableObject
                 OnPropertyChanged(nameof(IsAssetsActive));
                 OnPropertyChanged(nameof(IsSettingsActive));
 
-                if (value == "Preview")
+                if (value == "Consultation")
+                {
+                    EnsureConsultationModeLoaded();
+                }
+                else if (value == "Preview")
                 {
                     RefreshPreview();
                 }
@@ -122,6 +132,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    public bool IsConsultationActive => ActiveTab == "Consultation";
     public bool IsWritingActive => ActiveTab == "Writing";
     public bool IsBibleActive => ActiveTab == "Bible";
     public bool IsIllustrationsActive => ActiveTab == "Illustrations";
@@ -280,6 +291,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 SaveCurrentEpisodeIfDirty();
                 SaveCurrentNovelIfDirty();
+                SaveConsultationSessionIfDirty();
             }
 
             if (SetProperty(ref _selectedNovel, value))
@@ -287,10 +299,19 @@ public sealed partial class MainViewModel : ObservableObject
                 _isCurrentNovelDirty = false;
                 _bibleSyncedNovelId = null;
                 _batchLoadedNovelId = null;
+                _consultationLoadedNovelId = null;
                 _assetsCollectionsDirty = true;
                 _consultationSynced = false;
 
                 LoadSelectedNovelWorkspace();
+                if (IsConsultationActive)
+                {
+                    EnsureConsultationModeLoaded(forceReload: true);
+                }
+                else
+                {
+                    NotifyConsultationModeHeaderProperties();
+                }
                 if (IsBatchActive)
                 {
                     EnsureBatchWorkspaceLoaded(forceReload: true);
@@ -920,6 +941,7 @@ public sealed partial class MainViewModel : ObservableObject
         OpenDataFolderCommand = new RelayCommand(() => OpenFolderInExplorer(Paths.DataDirectory));
         CheckForUpdatesCommand = new AsyncRelayCommand(CheckForUpdatesAsync, () => !IsCheckingUpdate && !IsAnyBatchRunning, HandleAsyncError);
         InitializeBatchCommands();
+        InitializeConsultationModeCommands();
 
         ThemeService.EffectiveThemeChanged += (_, isDark) =>
         {
@@ -1590,18 +1612,20 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void OnAiGenerationStatusUpdated(object? sender, string status)
     {
-        if (!IsBusy || string.IsNullOrWhiteSpace(status)) return;
+        if ((!IsBusy && !IsConsultationModeBusy) || string.IsNullOrWhiteSpace(status)) return;
         var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher is not null && !dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished && dispatcher.Thread.IsAlive && !dispatcher.CheckAccess())
         {
             dispatcher.BeginInvoke(() =>
             {
                 if (IsBusy) BusyMessage = status;
+                if (IsConsultationModeBusy) ConsultationModeStatusBanner = status;
             });
         }
         else
         {
-            BusyMessage = status;
+            if (IsBusy) BusyMessage = status;
+            if (IsConsultationModeBusy) ConsultationModeStatusBanner = status;
         }
     }
 
