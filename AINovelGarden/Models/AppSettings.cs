@@ -207,9 +207,22 @@ public sealed class AppSettings
     /// </summary>
     public string NanoBananaCustomCommandTemplate { get; set; } = string.Empty;
 
+    public string DefaultAuthor { get; set; } = string.Empty;
+
+    public string DefaultGenre { get; set; } = string.Empty;
+
+    public string DefaultSynopsis { get; set; } = string.Empty;
+
+    public string DefaultWorldSetting { get; set; } = string.Empty;
+
     public string DefaultNovelStyle { get; set; } = "三人称一元視点・情景描写と心理描写を大切にした自然な小説文体";
 
-    public int DefaultEpisodeWordCount { get; set; } = 3000;
+    private int _defaultEpisodeWordCount = 3000;
+    public int DefaultEpisodeWordCount
+    {
+        get => _defaultEpisodeWordCount;
+        set => _defaultEpisodeWordCount = Math.Clamp(value, 300, 30000);
+    }
 
     public string DefaultArtStyleHint { get; set; } = "繊細な光と色彩のライトノベル・文芸挿絵風、豊かな背景描写、物語の情緒が伝わる構図";
 

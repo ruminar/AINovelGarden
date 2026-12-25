@@ -289,6 +289,13 @@ public sealed partial class MainViewModel
         Settings.OllamaTopP = source.OllamaTopP;
         Settings.OllamaMaxTokens = source.OllamaMaxTokens;
         Settings.OllamaTimeoutSeconds = source.OllamaTimeoutSeconds;
+        Settings.DefaultAuthor = source.DefaultAuthor;
+        Settings.DefaultGenre = source.DefaultGenre;
+        Settings.DefaultSynopsis = source.DefaultSynopsis;
+        Settings.DefaultWorldSetting = source.DefaultWorldSetting;
+        Settings.DefaultNovelStyle = source.DefaultNovelStyle;
+        Settings.DefaultArtStyleHint = source.DefaultArtStyleHint;
+        Settings.DefaultEpisodeWordCount = source.DefaultEpisodeWordCount;
         SyncOllamaSettingsToFields();
 
         OnPropertyChanged(nameof(ThemeMode));

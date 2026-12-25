@@ -1201,5 +1201,20 @@
   "PlotGrowth.Handoff.PartBibleChars": "Bibel +{0} Fig.",
   "PlotGrowth.Split.PartMiddle": "[Teil {0}/{1} – Mittelteil] An die Vorfolge anknüpfen, Konflikt vertiefen oder wenden und den Höhepunkt vorbereiten.",
   "PlotGrowth.Split.PartLast": "[Teil {0}/{1} – Finale] Direkt anknüpfen und Höhepunkt, Auflösung sowie Nachklang vollständig ausarbeiten.",
-  "PlotGrowth.Split.PartFirst": "[Teil {0}/{1} – Auftakt] Situation einführen und Konflikt zuspitzen; Auflösung für die nächste Folge aufsparen."
+  "PlotGrowth.Split.PartFirst": "[Teil {0}/{1} – Auftakt] Situation einführen und Konflikt zuspitzen; Auflösung für die nächste Folge aufsparen.",
+  "Settings.Tab.Appearance": "Anzeige & Sprache",
+  "Settings.Tab.NovelDefaults": "Werk-Vorlagen",
+  "Settings.Tab.TextAi": "Text-KI",
+  "Settings.Tab.ImageAndVault": "Bilder & Schlüssel",
+  "Settings.Tab.DataAndUpdate": "Daten & Updates",
+  "Settings.Defaults.Header": "Standardwerte für neue Werke & Episoden",
+  "Settings.Defaults.Hint": "Legen Sie Standard-Metadaten, werkweiten Prompt, Illustrationsstil und Zielwortzahl für neu erstellte Werke und Episoden fest.",
+  "Settings.Defaults.AuthorLabel": "Standard-Autor",
+  "Settings.Defaults.GenreLabel": "Standard-Genre",
+  "Settings.Defaults.WordCountLabel": "Standard-Zeichen / Episode",
+  "Settings.Defaults.SynopsisLabel": "Standard-Inhaltsangabe / Konzept",
+  "Settings.Defaults.WorldLabel": "Standard-Weltbild & Setting",
+  "Settings.Defaults.StyleLabel": "Standard-Werkweiter Prompt (Stil, Schreibrichtlinien & Erzählregeln / immer an KI gesendet)",
+  "Settings.Defaults.ArtStyleLabel": "Standard-Illustrationsstil (an Nano Banana gesendet)",
+  "Settings.Defaults.ExistingNote": "Hinweis: Diese Standardwerte gelten nur für neu erstellte Werke und Episoden. Bestehende Werke bleiben unverändert."
 }

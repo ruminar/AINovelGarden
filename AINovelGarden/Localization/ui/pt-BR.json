@@ -1201,5 +1201,20 @@
   "PlotGrowth.Handoff.PartBibleChars": "Bíblia +{0} pers.",
   "PlotGrowth.Split.PartMiddle": "[Parte {0}/{1} – Meio] Continuar do episódio anterior, aprofundar ou virar o conflito e preparar o clímax.",
   "PlotGrowth.Split.PartLast": "[Parte {0}/{1} – Clímax e desfecho] Seguir diretamente do episódio anterior até o clímax, resolução e consequências.",
-  "PlotGrowth.Split.PartFirst": "[Parte {0}/{1} – Início] Apresentar a situação e escalar o conflito, deixando o desfecho para o próximo episódio."
+  "PlotGrowth.Split.PartFirst": "[Parte {0}/{1} – Início] Apresentar a situação e escalar o conflito, deixando o desfecho para o próximo episódio.",
+  "Settings.Tab.Appearance": "Exibição e Idioma",
+  "Settings.Tab.NovelDefaults": "Padrões da Obra",
+  "Settings.Tab.TextAi": "IA de Texto",
+  "Settings.Tab.ImageAndVault": "Imagens e Chaves",
+  "Settings.Tab.DataAndUpdate": "Dados e Atualiz.",
+  "Settings.Defaults.Header": "Valores padrão para novas obras e episódios",
+  "Settings.Defaults.Hint": "Configure os dados básicos, prompt comum, estilo de ilustração e meta de caracteres preenchidos ao criar novas obras e episódios.",
+  "Settings.Defaults.AuthorLabel": "Autor padrão",
+  "Settings.Defaults.GenreLabel": "Gênero padrão",
+  "Settings.Defaults.WordCountLabel": "Caracteres padrão / episódio",
+  "Settings.Defaults.SynopsisLabel": "Sinopse / premissa padrão",
+  "Settings.Defaults.WorldLabel": "Mundo e cenário padrão",
+  "Settings.Defaults.StyleLabel": "Prompt comum padrão (estilo, diretrizes e regras de narração / sempre enviado à IA)",
+  "Settings.Defaults.ArtStyleLabel": "Estilo de ilustração padrão (enviado ao Nano Banana)",
+  "Settings.Defaults.ExistingNote": "Observação: estes valores aplicam-se apenas a novas obras e episódios. Obras existentes não são alteradas."
 }

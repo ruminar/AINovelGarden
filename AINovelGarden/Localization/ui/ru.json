@@ -1201,5 +1201,20 @@
   "PlotGrowth.Handoff.PartBibleChars": "Библия +{0} гер.",
   "PlotGrowth.Split.PartMiddle": "[Часть {0}/{1} — Развитие] Продолжить предыдущую главу, углубить или переломить конфликт и подвести к кульминации.",
   "PlotGrowth.Split.PartLast": "[Часть {0}/{1} — Кульминация и финал] Прямо продолжить предыдущую главу и довести сюжет до кульминации, развязки и послевкусия.",
-  "PlotGrowth.Split.PartFirst": "[Часть {0}/{1} — Завязка] Задать ситуацию и развить конфликт, оставив развязку для следующей главы."
+  "PlotGrowth.Split.PartFirst": "[Часть {0}/{1} — Завязка] Задать ситуацию и развить конфликт, оставив развязку для следующей главы.",
+  "Settings.Tab.Appearance": "Вид и язык",
+  "Settings.Tab.NovelDefaults": "Шаблон произведения",
+  "Settings.Tab.TextAi": "Текстовый ИИ",
+  "Settings.Tab.ImageAndVault": "Иллюстрации и ключи",
+  "Settings.Tab.DataAndUpdate": "Данные и обновления",
+  "Settings.Defaults.Header": "Значения по умолчанию для новых произведений и глав",
+  "Settings.Defaults.Hint": "Задайте базовые данные, общий промпт, стиль иллюстраций и объём главы, подставляемые при создании новых произведений и глав.",
+  "Settings.Defaults.AuthorLabel": "Автор по умолчанию",
+  "Settings.Defaults.GenreLabel": "Жанр по умолчанию",
+  "Settings.Defaults.WordCountLabel": "Символов на главу по умолчанию",
+  "Settings.Defaults.SynopsisLabel": "Краткое содержание по умолчанию",
+  "Settings.Defaults.WorldLabel": "Мир и сеттинг по умолчанию",
+  "Settings.Defaults.StyleLabel": "Общий промпт по умолчанию (стиль, правила повествования и тона / всегда передаётся ИИ)",
+  "Settings.Defaults.ArtStyleLabel": "Общий стиль иллюстраций по умолчанию (для Nano Banana)",
+  "Settings.Defaults.ExistingNote": "Примечание: эти значения применяются только к новым произведениям и главам. Существующие произведения не изменяются."
 }

@@ -267,6 +267,29 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsBibleCandidatesActive => ActiveBibleTab == "Candidates";
     public bool IsBibleConsistencyActive => ActiveBibleTab == "Consistency";
 
+    private string _activeSettingsTab = "Appearance";
+    public string ActiveSettingsTab
+    {
+        get => _activeSettingsTab;
+        set
+        {
+            if (SetProperty(ref _activeSettingsTab, value))
+            {
+                OnPropertyChanged(nameof(IsSettingsAppearanceActive));
+                OnPropertyChanged(nameof(IsSettingsNovelDefaultsActive));
+                OnPropertyChanged(nameof(IsSettingsTextAiActive));
+                OnPropertyChanged(nameof(IsSettingsImageAndVaultActive));
+                OnPropertyChanged(nameof(IsSettingsDataAndUpdateActive));
+            }
+        }
+    }
+
+    public bool IsSettingsAppearanceActive => ActiveSettingsTab == "Appearance";
+    public bool IsSettingsNovelDefaultsActive => ActiveSettingsTab == "NovelDefaults";
+    public bool IsSettingsTextAiActive => ActiveSettingsTab == "TextAi";
+    public bool IsSettingsImageAndVaultActive => ActiveSettingsTab == "ImageAndVault";
+    public bool IsSettingsDataAndUpdateActive => ActiveSettingsTab == "DataAndUpdate";
+
     private string _statusMessage = LocalizationService.Instance.Get("Main.Status.ReadyInitial");
     public string StatusMessage
     {
@@ -712,6 +735,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ICommand NavigateCommand { get; }
     public ICommand SwitchEditorSideTabCommand { get; }
     public ICommand SwitchBibleTabCommand { get; }
+    public ICommand SwitchSettingsTabCommand { get; }
     public ICommand CancelBusyCommand { get; }
 
     public ICommand NewNovelCommand { get; }
@@ -888,6 +912,7 @@ public sealed partial class MainViewModel : ObservableObject
         NavigateCommand = new RelayCommand(p => { if (p is string tab) ActiveTab = tab; });
         SwitchEditorSideTabCommand = new RelayCommand(p => { if (p is string tab) ActiveEditorSideTab = tab; });
         SwitchBibleTabCommand = new RelayCommand(p => { if (p is string tab) ActiveBibleTab = tab; });
+        SwitchSettingsTabCommand = new RelayCommand(p => { if (p is string tab) ActiveSettingsTab = tab; });
         CancelBusyCommand = new RelayCommand(CancelBusyOperation, () => IsBusy);
 
         NewNovelCommand = new RelayCommand(CreateNewNovel, () => IsMainWindow);
@@ -1440,11 +1465,15 @@ public sealed partial class MainViewModel : ObservableObject
         var novel = new NovelProject
         {
             Title = loc.Format("Default.NewNovelTitle", Novels.Count + 1),
+            Author = Settings.DefaultAuthor ?? string.Empty,
+            Genre = Settings.DefaultGenre ?? string.Empty,
+            Synopsis = Settings.DefaultSynopsis ?? string.Empty,
             Chapters = [ch1],
             Bible = new StoryBible
             {
-                StyleGuide = Settings.DefaultNovelStyle,
-                ArtStyleHint = Settings.DefaultArtStyleHint
+                WorldSetting = Settings.DefaultWorldSetting ?? string.Empty,
+                StyleGuide = Settings.DefaultNovelStyle ?? string.Empty,
+                ArtStyleHint = Settings.DefaultArtStyleHint ?? string.Empty
             }
         };
         Repository.SaveNovel(novel, []);

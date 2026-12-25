@@ -1201,5 +1201,20 @@
   "PlotGrowth.Handoff.PartBibleChars": "Story Bible +{0} char(s)",
   "PlotGrowth.Split.PartMiddle": "[Part {0}/{1} - Middle] Build on the previous episode, deepen or twist the conflict, and set up the climax.",
   "PlotGrowth.Split.PartLast": "[Part {0}/{1} - Climax & Payoff] Continue directly from the previous episode to deliver the climax, resolution, and aftermath.",
-  "PlotGrowth.Split.PartFirst": "[Part {0}/{1} - Setup] Establish the situation and escalate the conflict, leaving the payoff for the next episode."
+  "PlotGrowth.Split.PartFirst": "[Part {0}/{1} - Setup] Establish the situation and escalate the conflict, leaving the payoff for the next episode.",
+  "Settings.Tab.Appearance": "Display & Language",
+  "Settings.Tab.NovelDefaults": "Novel Defaults",
+  "Settings.Tab.TextAi": "Text AI",
+  "Settings.Tab.ImageAndVault": "Images & Keys",
+  "Settings.Tab.DataAndUpdate": "Data & Updates",
+  "Settings.Defaults.Header": "Default Values for New Novels & Stories",
+  "Settings.Defaults.Hint": "Configure the default metadata, novel-wide prompt, art style, and episode target word count pre-filled when creating new novels and stories.",
+  "Settings.Defaults.AuthorLabel": "Default Author",
+  "Settings.Defaults.GenreLabel": "Default Genre",
+  "Settings.Defaults.WordCountLabel": "Default Words / Story",
+  "Settings.Defaults.SynopsisLabel": "Default Synopsis / Premise",
+  "Settings.Defaults.WorldLabel": "Default World & Setting",
+  "Settings.Defaults.StyleLabel": "Default Novel-Wide Prompt (Style, Writing Policy, Tone & Narration Rules / Always Sent to AI)",
+  "Settings.Defaults.ArtStyleLabel": "Default Illustration Art Style (Sent to Nano Banana)",
+  "Settings.Defaults.ExistingNote": "Note: These defaults apply only to newly created novels and stories. Existing novels are never modified."
 }

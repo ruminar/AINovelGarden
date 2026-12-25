@@ -1201,5 +1201,20 @@
   "PlotGrowth.Handoff.PartBibleChars": "設定資料 新キャラ{0}名",
   "PlotGrowth.Split.PartMiddle": "[{0}/{1} 話目・中盤] 前話の展開を受けて事態を深掘り・転換させ、山場へつなぐ。",
   "PlotGrowth.Split.PartLast": "[{0}/{1} 話目・後半] 前話までの流れを受けてクライマックスと決着・余韻までを描き切る。",
-  "PlotGrowth.Split.PartFirst": "[{0}/{1} 話目・前半] 状況の導入と発端・盛り上がりまでを描き、決着は次話へ引き継ぐ。"
+  "PlotGrowth.Split.PartFirst": "[{0}/{1} 話目・前半] 状況の導入と発端・盛り上がりまでを描き、決着は次話へ引き継ぐ。",
+  "Settings.Tab.Appearance": "表示・言語",
+  "Settings.Tab.NovelDefaults": "作品初期値",
+  "Settings.Tab.TextAi": "文章AI",
+  "Settings.Tab.ImageAndVault": "挿絵・認証",
+  "Settings.Tab.DataAndUpdate": "データ・更新",
+  "Settings.Defaults.Header": "新規作品・新規話の初期値",
+  "Settings.Defaults.Hint": "「＋新規作品を作成」および新規話作成時にあらかじめ入力される基本情報・共通プロンプト・目安文字数を設定できます。",
+  "Settings.Defaults.AuthorLabel": "既定の著者名",
+  "Settings.Defaults.GenreLabel": "既定のジャンル",
+  "Settings.Defaults.WordCountLabel": "1話の既定目安文字数",
+  "Settings.Defaults.SynopsisLabel": "既定の全体構想・あらすじ",
+  "Settings.Defaults.WorldLabel": "既定の世界観・舞台設定",
+  "Settings.Defaults.StyleLabel": "既定の作品共通プロンプト（作風・執筆方針・文体・語り口ルール / AIへ常時伝達）",
+  "Settings.Defaults.ArtStyleLabel": "既定の挿絵共通画風（Nano Banana へ伝達）",
+  "Settings.Defaults.ExistingNote": "※ ここで設定した初期値は、これから新しく作成する作品・話にのみ適用されます。既存の作品データは変更されません。"
 }

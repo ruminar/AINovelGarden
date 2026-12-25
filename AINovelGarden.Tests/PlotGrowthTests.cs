@@ -888,6 +888,97 @@ public sealed class PlotGrowthTests : IDisposable
     }
 
     [Fact]
+    public async Task NovelDefaultsInSettings_PersistAcrossRestart_ApplyToNewNovels_AndBindCleanlyInTabbedSettingsView()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        var existingNovel = CreateNovel(repo, "既存作品（変更されない）");
+        existingNovel.Author = "既存著者";
+        repo.SaveNovel(existingNovel, []);
+
+        var vm = new MainViewModel(paths);
+        await vm.LoadWorkspaceAsync();
+
+        vm.Settings.DefaultAuthor = "ペンネーム太郎";
+        vm.Settings.DefaultGenre = "本格ミステリー（叙述トリック重視）";
+        vm.Settings.DefaultSynopsis = "既定の構想テンプレート";
+        vm.Settings.DefaultWorldSetting = "既定の現代日本・地方都市";
+        vm.Settings.DefaultNovelStyle = "あなたはミステリー小説家です。叙述トリックを多用します。";
+        vm.Settings.DefaultArtStyleHint = "重厚な水彩タッチ";
+        vm.Settings.DefaultEpisodeWordCount = 4200;
+        vm.SaveSettings();
+
+        // Reload in fresh ViewModel and create a brand-new novel -> must inherit ALL defaults!
+        var reloaded = new MainViewModel(paths);
+        await reloaded.LoadWorkspaceAsync();
+        Assert.Equal("ペンネーム太郎", reloaded.Settings.DefaultAuthor);
+        Assert.Equal("本格ミステリー（叙述トリック重視）", reloaded.Settings.DefaultGenre);
+        Assert.Equal("既定の構想テンプレート", reloaded.Settings.DefaultSynopsis);
+        Assert.Equal("既定の現代日本・地方都市", reloaded.Settings.DefaultWorldSetting);
+        Assert.Equal(4200, reloaded.Settings.DefaultEpisodeWordCount);
+
+        reloaded.NewNovelCommand.Execute(null);
+        var created = reloaded.SelectedNovel!.Model;
+        Assert.Equal("ペンネーム太郎", created.Author);
+        Assert.Equal("本格ミステリー（叙述トリック重視）", created.Genre);
+        Assert.Equal("既定の構想テンプレート", created.Synopsis);
+        Assert.Equal("既定の現代日本・地方都市", created.Bible.WorldSetting);
+        Assert.Equal("あなたはミステリー小説家です。叙述トリックを多用します。", created.Bible.StyleGuide);
+        Assert.Equal("重厚な水彩タッチ", created.Bible.ArtStyleHint);
+
+        // Existing novel must remain untouched
+        var existingReloaded = reloaded.Novels.Single(n => n.Id == existingNovel.Id).Model;
+        Assert.Equal("既存著者", existingReloaded.Author);
+
+        // WPF STA smoke test across all 5 SettingsView sub-tabs
+        Exception? staEx = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                if (System.Windows.Application.Current is null)
+                {
+                    var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+                    app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary { Source = new Uri("pack://application:,,,/AINovelGarden;component/Themes/LightColors.xaml", UriKind.Absolute) });
+                    app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary { Source = new Uri("pack://application:,,,/AINovelGarden;component/Themes/NovelGardenTheme.xaml", UriKind.Absolute) });
+                }
+
+                var staVm = new MainViewModel(paths);
+                var settingsView = new AINovelGarden.Views.SettingsView();
+                try
+                {
+                    settingsView.DataContext = staVm;
+                    foreach (var tab in new[] { "Appearance", "NovelDefaults", "TextAi", "ImageAndVault", "DataAndUpdate" })
+                    {
+                        staVm.ActiveSettingsTab = tab;
+                        settingsView.Measure(new System.Windows.Size(1280, 800));
+                        settingsView.Arrange(new System.Windows.Rect(0, 0, 1280, 800));
+                        settingsView.UpdateLayout();
+                    }
+                    var frame = new System.Windows.Threading.DispatcherFrame();
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(
+                        System.Windows.Threading.DispatcherPriority.Background,
+                        new Action(() => frame.Continue = false));
+                    System.Windows.Threading.Dispatcher.PushFrame(frame);
+                }
+                finally
+                {
+                    settingsView.DataContext = null;
+                    staVm.ReleaseEventSubscriptions();
+                }
+            }
+            catch (Exception ex)
+            {
+                staEx = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(10)), "SettingsView STA binding smoke test timed out.");
+        Assert.Null(staEx);
+    }
+
+    [Fact]
     public void ConsultationAndPlotGrowthViews_BindToMainViewModel_WithoutBindingExceptions()
     {
         Exception? staException = null;

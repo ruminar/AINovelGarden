@@ -1201,5 +1201,20 @@
   "PlotGrowth.Handoff.PartBibleChars": "设定资料 新角色{0}名",
   "PlotGrowth.Split.PartMiddle": "[第{0}/{1}话・中段] 承接上一话推进局势与转折，引向高潮。",
   "PlotGrowth.Split.PartLast": "[第{0}/{1}话・后半] 承接前文写出高潮、收束与余韵。",
-  "PlotGrowth.Split.PartFirst": "[第{0}/{1}话・前半] 铺垫背景与事件起因并推进冲突，结局留待下一话。"
+  "PlotGrowth.Split.PartFirst": "[第{0}/{1}话・前半] 铺垫背景与事件起因并推进冲突，结局留待下一话。",
+  "Settings.Tab.Appearance": "显示与语言",
+  "Settings.Tab.NovelDefaults": "作品默认值",
+  "Settings.Tab.TextAi": "文本AI",
+  "Settings.Tab.ImageAndVault": "插画与密钥",
+  "Settings.Tab.DataAndUpdate": "数据与更新",
+  "Settings.Defaults.Header": "新建作品与新话默认值",
+  "Settings.Defaults.Hint": "设置新建作品和新建话时自动填入的基本信息、作品通用提示词、默认画风及每话目标字数。",
+  "Settings.Defaults.AuthorLabel": "默认作者名",
+  "Settings.Defaults.GenreLabel": "默认题材",
+  "Settings.Defaults.WordCountLabel": "每话默认目标字数",
+  "Settings.Defaults.SynopsisLabel": "默认整体构思与简介",
+  "Settings.Defaults.WorldLabel": "默认世界观与舞台设定",
+  "Settings.Defaults.StyleLabel": "默认作品通用提示词（风格・写作方针・文体・叙述规则 / 始终传递给AI）",
+  "Settings.Defaults.ArtStyleLabel": "默认插画共通画风（传递给 Nano Banana）",
+  "Settings.Defaults.ExistingNote": "※ 此处设置的默认值仅适用于之后新建的作品与话，不会修改已有作品的数据。"
 }
