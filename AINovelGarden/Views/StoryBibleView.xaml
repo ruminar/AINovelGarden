@@ -29,17 +29,17 @@
         <Grid Grid.Row="1">
             <!-- 1. World, Style & Info -->
             <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsBibleWorldActive, Converter={StaticResource BoolToVis}}">
-                <StackPanel MaxWidth="1020" HorizontalAlignment="Left">
+                <StackPanel HorizontalAlignment="Stretch">
                     <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="{infra:Loc Bible.World.InfoHeader}" Style="{StaticResource SectionTitleStyle}" />
                             <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="1.6*" />
                                     <ColumnDefinition Width="10" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="10" />
-                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="1.6*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="{infra:Loc Bible.World.TitleLabel}" Style="{StaticResource FieldLabelStyle}" />
@@ -57,15 +57,15 @@
 
                             <TextBlock Text="{infra:Loc Bible.World.SynopsisLabel}" Style="{StaticResource FieldLabelStyle}" />
                             <TextBox Text="{Binding NovelSynopsis, UpdateSourceTrigger=PropertyChanged}"
-                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="80" Margin="0,0,0,10" />
+                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MinHeight="90" MaxHeight="220" Margin="0,0,0,10" />
 
                             <TextBlock Text="{infra:Loc Bible.World.WorldHeader}" Style="{StaticResource FieldLabelStyle}" />
                             <TextBox Text="{Binding BibleWorldSetting, UpdateSourceTrigger=PropertyChanged}"
-                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Height="150" Margin="0,0,0,10" />
+                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MinHeight="160" MaxHeight="360" Margin="0,0,0,10" />
 
                             <TextBlock Text="{infra:Loc Bible.World.StyleHeader}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
                             <TextBox Text="{Binding BibleStyleGuide, UpdateSourceTrigger=PropertyChanged}"
-                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MinHeight="74" MaxHeight="180" Margin="0,0,0,10" />
+                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MinHeight="96" MaxHeight="260" Margin="0,0,0,10" />
 
                             <TextBlock Text="{infra:Loc Bible.World.ArtStyleHeader}" Style="{StaticResource FieldLabelStyle}" />
                             <TextBox Text="{Binding BibleArtStyleHint, UpdateSourceTrigger=PropertyChanged}" />
