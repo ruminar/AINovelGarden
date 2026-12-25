@@ -80,6 +80,8 @@ public sealed class TreeNavigationState
     public Dictionary<string, string> LastEpisodeIdByChapter { get; set; } = [];
     public string? LastStandaloneEpisodeId { get; set; }
     public string? SelectedNodeKey { get; set; }
+    public string LastNovelScopeTab { get; set; } = "Consultation";
+    public string LastEpisodeScopeTab { get; set; } = "Writing";
 }
 
 public sealed class AppSettings

@@ -71,12 +71,60 @@ public sealed partial class MainViewModel : ObservableObject
     public event EventHandler<(int Start, int Length)>? SelectEditorRangeRequested;
     public Func<Task>? CheckForUpdatesHandlerAsync { get; set; }
 
+    public static bool IsNovelScopeTab(string? tab) => tab is "Consultation" or "Bible";
+    public static bool IsEpisodeScopeTab(string? tab) => tab is "Writing" or "Illustrations" or "Preview";
+
+    private static string NormalizeNovelScopeTab(string? tab) =>
+        IsNovelScopeTab(tab) ? tab! : "Consultation";
+
+    private static string NormalizeEpisodeScopeTab(string? tab) =>
+        IsEpisodeScopeTab(tab) ? tab! : "Writing";
+
+    public string LastNovelScopeTab
+    {
+        get => NormalizeNovelScopeTab(Settings.TreeNavigation.LastNovelScopeTab);
+        private set
+        {
+            var normalized = NormalizeNovelScopeTab(value);
+            if (!string.Equals(Settings.TreeNavigation.LastNovelScopeTab, normalized, StringComparison.Ordinal))
+            {
+                Settings.TreeNavigation.LastNovelScopeTab = normalized;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string LastEpisodeScopeTab
+    {
+        get => NormalizeEpisodeScopeTab(Settings.TreeNavigation.LastEpisodeScopeTab);
+        private set
+        {
+            var normalized = NormalizeEpisodeScopeTab(value);
+            if (!string.Equals(Settings.TreeNavigation.LastEpisodeScopeTab, normalized, StringComparison.Ordinal))
+            {
+                Settings.TreeNavigation.LastEpisodeScopeTab = normalized;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    private bool _suppressAutoSelectEpisodeOnNovelSwitch;
+
     private string _activeTab = "Writing";
     public string ActiveTab
     {
         get => _activeTab;
         set
         {
+            if (IsNovelScopeTab(value))
+            {
+                LastNovelScopeTab = value;
+            }
+            else if (IsEpisodeScopeTab(value))
+            {
+                LastEpisodeScopeTab = value;
+            }
+
             if (_activeTab == "Consultation" && value != "Consultation")
             {
                 SaveConsultationSessionIfDirty();
@@ -93,6 +141,13 @@ public sealed partial class MainViewModel : ObservableObject
                 OnPropertyChanged(nameof(IsBatchActive));
                 OnPropertyChanged(nameof(IsAssetsActive));
                 OnPropertyChanged(nameof(IsSettingsActive));
+
+                // When manually entering an episode-scope tab while a novel is selected without an active episode,
+                // automatically restore that novel's most-recently-worked episode (preserving per-novel history).
+                if (IsEpisodeScopeTab(value))
+                {
+                    EnsureLastWorkedEpisodeSelectedForCurrentNovel();
+                }
 
                 if (value == "Consultation")
                 {
@@ -137,6 +192,10 @@ public sealed partial class MainViewModel : ObservableObject
                 {
                     EnsureAssetsCollectionsLoaded();
                 }
+            }
+            else if (IsEpisodeScopeTab(value))
+            {
+                EnsureLastWorkedEpisodeSelectedForCurrentNovel();
             }
         }
     }
@@ -1292,15 +1351,22 @@ public sealed partial class MainViewModel : ObservableObject
         _suppressAutoSave = true;
         try
         {
-            var preferred = _pendingEpisodeToSelectOnNovelSwitch ?? ResolveLastWorkedEpisodeForNovel(novel);
-            if (preferred is not null)
+            if (_suppressAutoSelectEpisodeOnNovelSwitch)
             {
-                SelectedEpisode = CurrentEpisodes.FirstOrDefault(e => ReferenceEquals(e.Model, preferred) || e.Id == preferred.Id)
-                    ?? CurrentEpisodes.FirstOrDefault();
+                SelectedEpisode = null;
             }
             else
             {
-                SelectedEpisode = CurrentEpisodes.FirstOrDefault();
+                var preferred = _pendingEpisodeToSelectOnNovelSwitch ?? ResolveLastWorkedEpisodeForNovel(novel);
+                if (preferred is not null)
+                {
+                    SelectedEpisode = CurrentEpisodes.FirstOrDefault(e => ReferenceEquals(e.Model, preferred) || e.Id == preferred.Id)
+                        ?? CurrentEpisodes.FirstOrDefault();
+                }
+                else
+                {
+                    SelectedEpisode = CurrentEpisodes.FirstOrDefault();
+                }
             }
         }
         finally

@@ -23,6 +23,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
     private Point _dragStartPoint;
     private ExplorerTreeNodeViewModel? _dragCandidateNode;
     private ExplorerTreeNodeViewModel? _leftMouseDownNode;
+    private bool _wasAlreadySelectedAtMouseDown;
     private bool _didDragMove;
     private ExplorerTreeNodeViewModel? _activeDropTargetNode;
     private ExplorerDropPosition _activeDropPosition = ExplorerDropPosition.None;
@@ -459,6 +460,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
     {
         _dragCandidateNode = null;
         _leftMouseDownNode = null;
+        _wasAlreadySelectedAtMouseDown = false;
         _didDragMove = false;
         if (FindAncestor<ToggleButton>(e.OriginalSource as DependencyObject) is not null)
         {
@@ -469,6 +471,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
         if (item?.DataContext is ExplorerTreeNodeViewModel node)
         {
             _leftMouseDownNode = node;
+            _wasAlreadySelectedAtMouseDown = ReferenceEquals(node, _viewModel.SelectedTreeNode);
             if (node.Kind is ExplorerNodeKind.Novel or ExplorerNodeKind.Chapter or ExplorerNodeKind.Episode)
             {
                 _dragStartPoint = e.GetPosition(ExplorerTreeView);
@@ -480,8 +483,10 @@ public partial class MainWindow : Window, IManagedNovelWindow
     private void ExplorerTreeView_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         var clickedNode = _leftMouseDownNode;
+        var wasAlreadySelected = _wasAlreadySelectedAtMouseDown;
         var wasDrag = _didDragMove;
         _leftMouseDownNode = null;
+        _wasAlreadySelectedAtMouseDown = false;
         _dragCandidateNode = null;
         _didDragMove = false;
 
@@ -495,15 +500,9 @@ public partial class MainWindow : Window, IManagedNovelWindow
             return;
         }
 
-        // Handle clicks on an already-selected node (where SelectedItemChanged does not re-fire):
-        // - Return from Story Bible to Writing Studio
-        // - Expand collapsed Novel/Chapter to reveal the last-worked story
-        if (_viewModel.IsBibleActive)
-        {
-            _viewModel.ActiveTab = "Writing";
-        }
-
-        if (clickedNode.Kind is ExplorerNodeKind.Novel or ExplorerNodeKind.Chapter or ExplorerNodeKind.UncategorizedGroup or ExplorerNodeKind.StandaloneRoot)
+        // Handle clicks on an already-selected node (where SelectedItemChanged does not re-fire)
+        // so re-clicking the current Novel/Chapter/Episode switches back to its remembered scope tab.
+        if (wasAlreadySelected && ReferenceEquals(clickedNode, _viewModel.SelectedTreeNode))
         {
             _viewModel.ActivateTreeNode(clickedNode);
         }

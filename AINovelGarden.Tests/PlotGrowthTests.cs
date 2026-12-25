@@ -610,6 +610,88 @@ public sealed class PlotGrowthTests : IDisposable
     }
 
     [Fact]
+    public async Task ScopeTabNavigation_RemembersNovelAndEpisodeTabs_AppliesUniformlyFromBatch_AndRestoresRecentEpisodeOnManualSwitch()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        var novelA = CreateNovel(repo, "作品A");
+        var novelB = CreateNovel(repo, "作品B");
+
+        var epA1 = new NovelEpisode { NovelId = novelA.Id, ChapterId = novelA.Chapters[0].Id, EpisodeNumber = 1, Title = "A第1話" };
+        var epA2 = new NovelEpisode { NovelId = novelA.Id, ChapterId = novelA.Chapters[0].Id, EpisodeNumber = 2, Title = "A第2話" };
+        var epB1 = new NovelEpisode { NovelId = novelB.Id, ChapterId = novelB.Chapters[0].Id, EpisodeNumber = 1, Title = "B第1話" };
+        var epB2 = new NovelEpisode { NovelId = novelB.Id, ChapterId = novelB.Chapters[0].Id, EpisodeNumber = 2, Title = "B第2話" };
+        repo.SaveNovel(novelA, [epA1, epA2]);
+        repo.SaveEpisode(novelA, epA1);
+        repo.SaveEpisode(novelA, epA2);
+        repo.SaveNovel(novelB, [epB1, epB2]);
+        repo.SaveEpisode(novelB, epB1);
+        repo.SaveEpisode(novelB, epB2);
+
+        var vm = new MainViewModel(paths);
+        await vm.LoadWorkspaceAsync();
+
+        var nodeA = vm.ExplorerTreeRoots.Single(n => n.Novel?.Id == novelA.Id);
+        var nodeB = vm.ExplorerTreeRoots.Single(n => n.Novel?.Id == novelB.Id);
+        var epA2Node = nodeA.Children.Single().Children.Single(e => e.Episode?.Id == epA2.Id);
+        var epB1Node = nodeB.Children.Single().Children.Single(e => e.Episode?.Id == epB1.Id);
+        var epB2Node = nodeB.Children.Single().Children.Single(e => e.Episode?.Id == epB2.Id);
+
+        // Remember epA2 as Novel A's most recent episode, and set Episode-scope tab to Illustrations, Novel-scope tab to Consultation
+        vm.ActivateTreeNode(epA2Node);
+        vm.ActiveTab = "Illustrations";
+        vm.ActiveTab = "Consultation";
+        Assert.Equal("Consultation", vm.LastNovelScopeTab);
+        Assert.Equal("Illustrations", vm.LastEpisodeScopeTab);
+
+        // Table verification:
+        // 作品A -> 作品Aの相談モード (no auto-episode)
+        vm.ActivateTreeNode(nodeA);
+        Assert.Equal(novelA.Id, vm.SelectedNovel?.Id);
+        Assert.Null(vm.SelectedEpisode);
+        Assert.Equal("Consultation", vm.ActiveTab);
+
+        // 作品B -> 作品Bの相談モード (no auto-episode)
+        vm.ActivateTreeNode(nodeB);
+        Assert.Equal(novelB.Id, vm.SelectedNovel?.Id);
+        Assert.Null(vm.SelectedEpisode);
+        Assert.Equal("Consultation", vm.ActiveTab);
+
+        // 作品Bの第1話 -> 第1話の挿絵管理
+        vm.ActivateTreeNode(epB1Node);
+        Assert.Equal(epB1.Id, vm.SelectedEpisode?.Id);
+        Assert.Equal("Illustrations", vm.ActiveTab);
+
+        // 作品Bの第2話 -> 第2話の挿絵管理
+        vm.ActivateTreeNode(epB2Node);
+        Assert.Equal(epB2.Id, vm.SelectedEpisode?.Id);
+        Assert.Equal("Illustrations", vm.ActiveTab);
+
+        // Batch tab is NOT special-cased: clicking a novel from Batch opens LastNovelScopeTab, clicking a story opens LastEpisodeScopeTab
+        vm.ActiveTab = "Batch";
+        Assert.Equal("Batch", vm.ActiveTab);
+        vm.ActivateTreeNode(nodeA);
+        Assert.Equal(novelA.Id, vm.SelectedNovel?.Id);
+        Assert.Null(vm.SelectedEpisode);
+        Assert.Equal("Consultation", vm.ActiveTab);
+
+        // Manually clicking Writing after selecting Novel A restores Novel A's remembered recent episode (epA2, NOT epA1!)
+        vm.ActiveTab = "Writing";
+        Assert.Equal(epA2.Id, vm.SelectedEpisode?.Id);
+        Assert.Equal("Writing", vm.LastEpisodeScopeTab);
+
+        // Persist & verify scope-tab memories survive restart
+        vm.ActiveTab = "Bible";
+        vm.SyncTreeStateToSettings();
+        repo.SaveSettings(vm.Settings);
+
+        var restarted = new MainViewModel(paths);
+        await restarted.LoadWorkspaceAsync();
+        Assert.Equal("Bible", restarted.LastNovelScopeTab);
+        Assert.Equal("Writing", restarted.LastEpisodeScopeTab);
+    }
+
+    [Fact]
     public async Task SwitchingNovelsInExplorerTree_IsolatesConsultationAndPlotGrowthSessions_AndUpdatesHeaderBadge()
     {
         var paths = new PortablePathService(_root);
