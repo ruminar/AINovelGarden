@@ -1,7 +1,7 @@
 # AINovelGarden 0.1.6 新機能「プロット育成（Plot Growth）」設計仕様書（確定版）
 
-- **対象バージョン**: `0.1.6`（`0. 💬 相談モード` 内のサブモードとして実装）
-- **ステータス**: 実装完了・単体テスト合格（実機確認待ち）
+- **対象バージョン**: `0.1.6`（`相談モード` 内のサブモードとして実装）
+- **ステータス**: 実装完了・0.1.6 リリース
 - **前提**: 既存の「0. 💬 相談モード（構想・設定相談）」はすべて維持し、短いプロットに新しいエピソードや新キャラクター・展開を加えて目標作品規模に見合う物語内容へ育てる「🌱 プロット育成（Plot Growth）」を追加する。
 
 ---
@@ -30,12 +30,12 @@
 
 ## 3. 作品規模の算出方法（`NovelScaleEstimator`）
 
-既存の `OllamaClient.EstimateTokenCount`（CJK/日本語 `1.1 tokens/char`、欧文 `0.35 tokens/char`）および `BatchContextBuilder`（Pass 1: 直近5話＋直前末尾1200字＋過去話240字ダイジェスト、Pass 2: 直近2話＋直前末尾500字＋過去話120字ダイジェスト）に基づき、次式で推奨規模と技術的上限を算出する。
+AI 実行時と共通の `OllamaClient.ResolveEffectiveContextLength`（設定 `num_ctx` / 稼働中 `/api/ps` / Modelfile / 既定 `4096`）、モデル系列別の `OllamaClient.GetTokenRatesForModel`（Gemma 2/3/4: CJK `0.80`、Qwen/DeepSeek/Gemini/GPT-4/Claude: CJK `0.85`、未知モデル: 保守的 CJK `1.10`）、共通設定資料トークン算出 `StoryBibleService.BuildCoreBibleTextForTokenEstimate`、および `BatchContextBuilder`（Pass 1／Pass 2）に基づき、次式で推奨規模と 3 種類の技術的目安を算出する。
 
-- 出力トークン目安: $T_{\text{out}}(W) = \lceil W \times r_{\text{lang}} \rceil + 650$（`Settings.OllamaMaxTokens` 設定時はその上限も反映）
+- 必要出力トークン目安（上限適用前）: $T_{\text{reqOut}}(W) = \lceil W \times r_{\text{lang}} \rceil + 650$（`Settings.OllamaMaxTokens` 不足時も未キャップ値から明示検出）
 - 実用入力予算: $C_{\text{budget}} = \lfloor C_{\text{eff}} \times 0.85 \rfloor - T_{\text{out}}(W)$
-- フル履歴保持上限（Pass 1）および標準圧縮上限（Pass 2）を算出し、長大コンテキスト環境でも1アークとしてまとめやすい初期目安（最大20話程度）を推奨提示しつつ、技術的限界値と3段階診断（🟢 余裕あり / 🟡 標準圧縮 / 🔴 コンテキスト過密）をリアルタイム表示する。
-- Ollama の `/api/show` 問い合わせはプロット育成画面表示時・再計算時のみ非同期実行し、オフライン時は `Settings.OllamaContextLength` または既定値（`4096`）で安全に算出する（起動速度への影響ゼロ）。
+- **全話要約を保持した執筆可能話数の目安**（Pass 1）・**要約圧縮を使用した執筆可能話数の目安**（Pass 2）・**全話の本文を一括参照できる話数の目安**を明確に区別して表示し、長大コンテキスト環境でも1アークとしてまとめやすい初期目安（最大20話程度）を推奨提示しつつ、概算値である旨と 3 段階診断（🟢 余裕あり / 🟡 標準圧縮 / 🔴 コンテキスト過密）をリアルタイム表示する。
+- Ollama の `/api/show`・`/api/ps` 問い合わせはプロット育成画面表示時・再計算時のみ非同期実行し、オフライン時は `Settings.OllamaContextLength` または既定値（`4096`）で安全に算出する（起動速度への影響ゼロ）。
 
 ---
 
