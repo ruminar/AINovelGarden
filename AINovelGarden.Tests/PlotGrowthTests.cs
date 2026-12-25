@@ -1004,7 +1004,39 @@ public sealed class PlotGrowthTests : IDisposable
         Assert.Empty(diskPlot.PendingCharacterProposals);
         Assert.Null(diskPlot.OrganizedStructure);
 
-        // 4. Right-click "Full Reset" -> wipes BOTH Concept & PlotGrowth (including locked, seed, disk files) while protecting Novel Story Bible!
+        // 4. Individual chat turn deletion in BOTH Concept Consultation & Plot Growth (auto-saves & refreshes invitations!)
+        vm.ActiveConsultationSubMode = "Concept";
+        var u1 = new ConsultationTurn { Role = "user", Content = "残す質問" };
+        var u2 = new ConsultationTurn { Role = "user", Content = "ミスリードしてしまった発言" };
+        var consultForTurns = repo.LoadConsultationSession(novel)!;
+        consultForTurns.Messages.AddRange([u1, u2]);
+        repo.SaveConsultationSession(novel, consultForTurns, "# turns");
+        vm.EnsureConsultationModeLoaded(forceReload: true);
+        Assert.Equal(2, vm.ConceptConsultationTurns.Count);
+
+        vm.DeleteConceptTurnCommand.Execute(vm.ConceptConsultationTurns[1]);
+        Assert.Single(vm.ConceptConsultationTurns);
+        Assert.Equal("残す質問", vm.ConceptConsultationTurns[0].Content);
+        Assert.Single(repo.LoadConsultationSession(novel)!.Messages);
+
+        vm.ActiveConsultationSubMode = "PlotGrowth";
+        var p1 = new ConsultationTurn { Role = "assistant", Content = "良い返答", FollowUpQuestions = ["良い問いかけ"] };
+        var p2 = new ConsultationTurn { Role = "assistant", Content = "ミスリード後の返答", FollowUpQuestions = ["不要な問いかけ"] };
+        var plotForTurns = repo.LoadPlotGrowthSession(novel)!;
+        plotForTurns.Messages.AddRange([p1, p2]);
+        repo.SavePlotGrowthSession(novel, plotForTurns, "# pturns");
+        vm.EnsurePlotGrowthLoaded(forceReload: true);
+        Assert.Equal(2, vm.PlotGrowthTurns.Count);
+        Assert.Single(vm.PlotCreativeInvitations);
+        Assert.Equal("不要な問いかけ", vm.PlotCreativeInvitations[0]);
+
+        vm.DeletePlotGrowthTurnCommand.Execute(vm.PlotGrowthTurns[1]);
+        Assert.Single(vm.PlotGrowthTurns);
+        Assert.Single(vm.PlotCreativeInvitations);
+        Assert.Equal("良い問いかけ", vm.PlotCreativeInvitations[0]);
+        Assert.Single(repo.LoadPlotGrowthSession(novel)!.Messages);
+
+        // 5. Right-click "Full Reset" -> wipes BOTH Concept & PlotGrowth (including locked, seed, disk files) while protecting Novel Story Bible!
         vm.FullResetConsultationModeCommand.Execute(null);
         Assert.Equal(string.Empty, vm.ConsultationSeedPlot);
         Assert.Equal(string.Empty, vm.ConceptTitle);

@@ -1222,7 +1222,7 @@
   "Consult.Dialog.ClearUnlockedTitle": "Clear Unlocked Items",
   "Consult.Dialog.ClearUnlockedBody": "This will clear all unlocked concept fields, unlocked cards, and pending AI proposals and auto-save.\n\nLocked (Confirmed) items, seed plot, and chat history will be preserved. Continue?",
   "Consult.Status.UnlockedCleared": "Cleared {0} unlocked concept item(s) and saved (locked items preserved).",
-  "PlotGrowth.Button.ClearUnlockedTip": "Left-click: Clear unlocked beats and pending proposals and auto-save (core seed and locked beats are preserved).\nRight-click: Show \"Clear All Unlocked Concept Items\" and \"Full Reset\".",
+  "PlotGrowth.Button.ClearUnlockedTip": "Left-click: Clear unlocked Plot Growth items only and auto-save (core seed and locked beats are preserved).\nRight-click: Show \"Full Reset\".",
   "PlotGrowth.Dialog.ClearUnlockedBody": "This will clear all unlocked story beats, pending proposals, and temporary structure drafts and auto-save.\n\nThe core seed beat and locked beats will be preserved. Continue?",
   "PlotGrowth.Status.UnlockedCleared": "Cleared {0} unlocked plot item(s) and saved (core & locked beats preserved).",
   "Consult.Menu.ClearAllUnlocked": "Clear All Unlocked Concept Items",
@@ -1231,5 +1231,7 @@
   "Consult.Status.TabUnlockedCleared": "Cleared {1} unlocked item(s) in \"{0}\" and saved (locked items & other tabs preserved).",
   "Consult.Dialog.FullResetTitle": "Full Reset Consultation Mode",
   "Consult.Dialog.FullResetBody": "Reset the entire Consultation Mode (both Concept Consultation and Plot Growth) for this novel—including locked items, seed plot, chat history, digests, beats, and proposals—back to a brand-new state.\n\nExisting manuscripts, chapters, Story Bible, and illustrations will NOT be affected. Continue?",
-  "Consult.Status.FullResetDone": "Fully reset Consultation Mode (Concept Consultation & Plot Growth) for this novel."
+  "Consult.Status.FullResetDone": "Fully reset Consultation Mode (Concept Consultation & Plot Growth) for this novel.",
+  "Consult.Chat.DeleteTurnTip": "Delete this message (auto-saves)",
+  "Consult.Status.TurnDeleted": "Deleted 1 chat message and saved."
 }

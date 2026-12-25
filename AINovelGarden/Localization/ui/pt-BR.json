@@ -1222,7 +1222,7 @@
   "Consult.Dialog.ClearUnlockedTitle": "Limpar itens desbloqueados",
   "Consult.Dialog.ClearUnlockedBody": "Todos os campos, cartões e propostas pendentes desbloqueados serão limpos e salvos automaticamente.\n\nItens bloqueados, ideia inicial e histórico serão preservados. Continuar?",
   "Consult.Status.UnlockedCleared": "{0} item(ns) desbloqueado(s) limpo(s) e salvo(s) automaticamente.",
-  "PlotGrowth.Button.ClearUnlockedTip": "Clique esquerdo: limpa beats desbloqueados e propostas pendentes e salva.\nClique direito: \"Limpar toda a consulta (desbloqueados)\" e \"Redefinição completa\".",
+  "PlotGrowth.Button.ClearUnlockedTip": "Clique esquerdo: limpa apenas os itens desbloqueados do Desenvolvimento de Enredo e salva.\nClique direito: \"Redefinição completa\".",
   "PlotGrowth.Dialog.ClearUnlockedBody": "Todos os beats desbloqueados, propostas pendentes e rascunhos de estrutura serão limpos e salvos automaticamente.\n\nO beat central e os beats bloqueados serão preservados. Continuar?",
   "PlotGrowth.Status.UnlockedCleared": "{0} item(ns) de enredo desbloqueado(s) limpo(s) e salvo(s) automaticamente.",
   "Consult.Menu.ClearAllUnlocked": "Limpar toda a consulta (desbloqueados)",
@@ -1231,5 +1231,7 @@
   "Consult.Status.TabUnlockedCleared": "{1} item(ns) desbloqueado(s) limpo(s) em \"{0}\" e salvo(s) automaticamente.",
   "Consult.Dialog.FullResetTitle": "Redefinição completa do modo Consulta",
   "Consult.Dialog.FullResetBody": "Redefine completamente todo o modo Consulta (Consulta de Conceito + Desenvolvimento de Enredo) desta obra — incluindo itens bloqueados, ideia inicial, histórico, beats e propostas — ao estado de uma obra recém-criada.\n\nManuscritos, capítulos, Bíblia da história e ilustrações não serão afetados. Continuar?",
-  "Consult.Status.FullResetDone": "Modo Consulta (Conceito e Desenvolvimento de Enredo) completamente redefinido."
+  "Consult.Status.FullResetDone": "Modo Consulta (Conceito e Desenvolvimento de Enredo) completamente redefinido.",
+  "Consult.Chat.DeleteTurnTip": "Excluir esta mensagem (salva automaticamente)",
+  "Consult.Status.TurnDeleted": "1 mensagem da conversa excluída e salva."
 }

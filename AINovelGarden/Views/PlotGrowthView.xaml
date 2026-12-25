@@ -417,8 +417,17 @@
                                         <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="7" Padding="8" Margin="0,0,0,6">
                                             <StackPanel>
                                                 <DockPanel Margin="0,0,0,2">
-                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding RoleLabel}" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CreatedAt, StringFormat='MM/dd HH:mm'}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding CreatedAt, StringFormat='MM/dd HH:mm'}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                        <Button Content="✕"
+                                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                                Padding="5,0"
+                                                                FontSize="10"
+                                                                ToolTip="{infra:Loc Consult.Chat.DeleteTurnTip}"
+                                                                Command="{Binding DataContext.DeletePlotGrowthTurnCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}" />
+                                                    </StackPanel>
+                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding RoleLabel}" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
                                                 </DockPanel>
                                                 <TextBox Text="{Binding Content, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" TextWrapping="Wrap"
                                                          FontSize="{Binding DataContext.ConsultationFontSize, RelativeSource={RelativeSource AncestorType=UserControl}}" />

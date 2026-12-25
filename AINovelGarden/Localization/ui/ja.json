@@ -1222,7 +1222,7 @@
   "Consult.Dialog.ClearUnlockedTitle": "未確定の項目をクリア",
   "Consult.Dialog.ClearUnlockedBody": "🔒確定（ロック）していない構想項目・カード・未承認の更新提案をすべて消去して自動保存します。\n\n※ 🔒確定済みの項目、起点プロット、対話履歴はそのまま残ります。よろしいですか？",
   "Consult.Status.UnlockedCleared": "未確定の構想項目 {0} 件をクリアして保存しました（確定済み項目は保護）。",
-  "PlotGrowth.Button.ClearUnlockedTip": "左クリック：★核プロット・🔒確定済みビートを残し、未確定のビートと未採用提案をクリアして自動保存。\n右クリック：「構想・設定相談をすべて削除」「完全初期化」を表示。",
+  "PlotGrowth.Button.ClearUnlockedTip": "左クリック：★核プロット・🔒確定済みビートを残し、プロット育成の未確定項目だけクリアして自動保存。\n右クリック：「完全初期化」を表示。",
   "PlotGrowth.Dialog.ClearUnlockedBody": "★核プロットおよび🔒確定済みのビートを残し、未確定のビート・未採用の提案・一時構成案をすべて消去して自動保存します。\n\nよろしいですか？",
   "PlotGrowth.Status.UnlockedCleared": "未確定のプロット項目 {0} 件をクリアして保存しました（核・確定済みビートは保護）。",
   "Consult.Menu.ClearAllUnlocked": "構想・設定相談をすべて削除（未確定項目）",
@@ -1231,5 +1231,7 @@
   "Consult.Status.TabUnlockedCleared": "「{0}」タブの未確定項目 {1} 件をクリアして保存しました（確定済み・他タブは保護）。",
   "Consult.Dialog.FullResetTitle": "相談モードを完全初期化",
   "Consult.Dialog.FullResetBody": "この作品の相談モード全体（💬 構想・設定相談 ＋ 🌱 プロット育成の両方）を、🔒確定済み項目・起点プロット・対話履歴・要約・ビート・提案すべて含めて完全に初期化し、作品を新しく開いた直後と同じ状態に戻します。\n\n※ 作品本体の本文・章・話・設定資料（Story Bible）・挿絵は一切変更されません。よろしいですか？",
-  "Consult.Status.FullResetDone": "この作品の相談モード（構想・設定相談／プロット育成）を完全初期化しました。"
+  "Consult.Status.FullResetDone": "この作品の相談モード（構想・設定相談／プロット育成）を完全初期化しました。",
+  "Consult.Chat.DeleteTurnTip": "このメッセージを削除（自動保存）",
+  "Consult.Status.TurnDeleted": "会話メッセージを 1 件削除して保存しました。"
 }

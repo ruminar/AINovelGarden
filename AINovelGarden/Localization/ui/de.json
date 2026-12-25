@@ -1222,7 +1222,7 @@
   "Consult.Dialog.ClearUnlockedTitle": "Ungesperrte Einträge leeren",
   "Consult.Dialog.ClearUnlockedBody": "Alle ungesperrten Konzeptfelder, Karten und offenen KI-Vorschläge werden gelöscht und automatisch gespeichert.\n\nGesperrte Einträge, Grundidee und Chatverlauf bleiben erhalten. Fortfahren?",
   "Consult.Status.UnlockedCleared": "{0} ungesperrte(n) Konzept-Eintrag/Einträge geleert und gespeichert.",
-  "PlotGrowth.Button.ClearUnlockedTip": "Linksklick: Ungesperrte Beats & offene Vorschläge leeren & speichern.\nRechtsklick: „Alle offenen Konzept-Einträge löschen“ und „Vollständig zurücksetzen“.",
+  "PlotGrowth.Button.ClearUnlockedTip": "Linksklick: Nur ungesperrte Plot-Entwicklungs-Einträge leeren & speichern (Kern-Beat und gesperrte Beats bleiben erhalten).\nRechtsklick: „Vollständig zurücksetzen“.",
   "PlotGrowth.Dialog.ClearUnlockedBody": "Alle ungesperrten Story-Beats, offenen Vorschläge und temporären Struktur-Entwürfe werden gelöscht und automatisch gespeichert.\n\nKern-Beat und gesperrte Beats bleiben erhalten. Fortfahren?",
   "PlotGrowth.Status.UnlockedCleared": "{0} ungesperrte(n) Plot-Eintrag/Einträge geleert und gespeichert.",
   "Consult.Menu.ClearAllUnlocked": "Alle offenen Konzept-Einträge löschen",
@@ -1231,5 +1231,7 @@
   "Consult.Status.TabUnlockedCleared": "{1} ungesperrte(r) Eintrag/Einträge in „{0}“ geleert und gespeichert.",
   "Consult.Dialog.FullResetTitle": "Beratungsmodus vollständig zurücksetzen",
   "Consult.Dialog.FullResetBody": "Setzt den gesamten Beratungsmodus (Konzeptberatung & Plot-Entwicklung) für dieses Werk — inklusive gesperrter Einträge, Grundidee, Chatverlauf, Beats und Vorschläge — komplett zurück.\n\nManuskripte, Kapitel, Story Bible und Illustrationen bleiben unberührt. Fortfahren?",
-  "Consult.Status.FullResetDone": "Beratungsmodus (Konzeptberatung & Plot-Entwicklung) vollständig zurückgesetzt."
+  "Consult.Status.FullResetDone": "Beratungsmodus (Konzeptberatung & Plot-Entwicklung) vollständig zurückgesetzt.",
+  "Consult.Chat.DeleteTurnTip": "Diese Nachricht löschen (speichert automatisch)",
+  "Consult.Status.TurnDeleted": "1 Chat-Nachricht gelöscht und gespeichert."
 }

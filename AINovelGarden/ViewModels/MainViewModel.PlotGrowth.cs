@@ -39,6 +39,7 @@ public sealed partial class MainViewModel
     public ICommand RequestPlotProposalsByAngleCommand { get; private set; } = null!;
     public ICommand RequestPlotProposalsByArcStageCommand { get; private set; } = null!;
     public ICommand SendPlotGrowthChatCommand { get; private set; } = null!;
+    public ICommand DeletePlotGrowthTurnCommand { get; private set; } = null!;
     public ICommand CancelPlotGrowthCommand { get; private set; } = null!;
     public ICommand UsePlotInvitationCommand { get; private set; } = null!;
     public ICommand AdoptPlotBeatProposalCommand { get; private set; } = null!;
@@ -287,6 +288,9 @@ public sealed partial class MainViewModel
             () => RunPlotGrowthAiAsync(null, null, PlotGrowthChatInput),
             () => CanSendPlotGrowthChat,
             HandleAsyncError);
+        DeletePlotGrowthTurnCommand = new RelayCommand(
+            p => { if (p is ConsultationTurnViewModel vm) DeletePlotGrowthTurn(vm); },
+            p => CanEditPlotGrowth && p is ConsultationTurnViewModel);
         CancelPlotGrowthCommand = new RelayCommand(() => _plotGrowthCts?.Cancel(), () => IsPlotGrowthBusy);
         UsePlotInvitationCommand = new RelayCommand(p =>
         {
@@ -653,6 +657,28 @@ public sealed partial class MainViewModel
 
         SavePlotGrowthSession(showStatus: false);
         StatusMessage = loc.Format("PlotGrowth.Status.UnlockedCleared", cleared);
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void DeletePlotGrowthTurn(ConsultationTurnViewModel vm)
+    {
+        if (_currentPlotGrowthSession is null || !CanEditPlotGrowth) return;
+        _currentPlotGrowthSession.Messages.Remove(vm.Model);
+        PlotGrowthTurns.Remove(vm);
+
+        PlotCreativeInvitations.Clear();
+        var lastAi = _currentPlotGrowthSession.Messages.LastOrDefault(m => m.IsAssistant && m.FollowUpQuestions.Count > 0);
+        if (lastAi is not null)
+        {
+            foreach (var inv in lastAi.FollowUpQuestions)
+            {
+                PlotCreativeInvitations.Add(inv);
+            }
+        }
+        OnPropertyChanged(nameof(HasPlotCreativeInvitations));
+
+        SavePlotGrowthSession(showStatus: false);
+        StatusMessage = LocalizationService.Instance.Get("Consult.Status.TurnDeleted");
         RelayCommand.RaiseCanExecuteChanged();
     }
 

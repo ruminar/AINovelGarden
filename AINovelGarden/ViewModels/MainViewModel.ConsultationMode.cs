@@ -39,6 +39,7 @@ public sealed partial class MainViewModel
     public ICommand ExtractConceptUpdatesCommand { get; private set; } = null!;
     public ICommand CompactConsultationHistoryCommand { get; private set; } = null!;
     public ICommand ResetConsultationHistoryOnlyCommand { get; private set; } = null!;
+    public ICommand DeleteConceptTurnCommand { get; private set; } = null!;
     public ICommand UseFollowUpQuestionCommand { get; private set; } = null!;
     public ICommand ApproveConceptProposalCommand { get; private set; } = null!;
     public ICommand RejectConceptProposalCommand { get; private set; } = null!;
@@ -326,6 +327,9 @@ public sealed partial class MainViewModel
         ExtractConceptUpdatesCommand = new AsyncRelayCommand(ExtractConceptUpdatesAsync, () => CanEditConsultationMode && !IsBusy && _currentConsultationSession is not null && (_currentConsultationSession.Messages.Count > 0 || !string.IsNullOrWhiteSpace(_currentConsultationSession.SeedPlot)), HandleAsyncError);
         CompactConsultationHistoryCommand = new AsyncRelayCommand(() => CompactConsultationHistoryAsync(force: true), () => CanEditConsultationMode && !IsBusy && _currentConsultationSession is not null && ConsultationContextBuilder.GetTurnsEligibleForCompaction(_currentConsultationSession, keepRecentTurns: 4).Count > 0, HandleAsyncError);
         ResetConsultationHistoryOnlyCommand = new RelayCommand(ResetConsultationHistoryOnly, () => CanEditConsultationMode && _currentConsultationSession is not null && (_currentConsultationSession.Messages.Count > 0 || _currentConsultationSession.Digest.HasContent));
+        DeleteConceptTurnCommand = new RelayCommand(
+            p => { if (p is ConsultationTurnViewModel vm) DeleteConceptTurn(vm); },
+            p => CanEditConsultationMode && p is ConsultationTurnViewModel);
         UseFollowUpQuestionCommand = new RelayCommand(p =>
         {
             if (p is string question && !string.IsNullOrWhiteSpace(question))
@@ -1061,6 +1065,18 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(ConsultationDigestSummaryDisplay));
         SaveConsultationSession(showStatus: false);
         StatusMessage = loc.Get("Consult.Status.HistoryReset");
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void DeleteConceptTurn(ConsultationTurnViewModel vm)
+    {
+        if (_currentConsultationSession is null || !CanEditConsultationMode) return;
+        _currentConsultationSession.Messages.Remove(vm.Model);
+        ConceptConsultationTurns.Remove(vm);
+        OnPropertyChanged(nameof(HasConsultationDigest));
+        OnPropertyChanged(nameof(ConsultationDigestSummaryDisplay));
+        SaveConsultationSession(showStatus: false);
+        StatusMessage = LocalizationService.Instance.Get("Consult.Status.TurnDeleted");
         RelayCommand.RaiseCanExecuteChanged();
     }
 

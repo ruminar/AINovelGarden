@@ -72,9 +72,6 @@
                             ToolTip="{infra:Loc PlotGrowth.Button.ClearUnlockedTip}">
                         <Button.ContextMenu>
                             <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                                <MenuItem Header="{infra:Loc Consult.Menu.ClearAllUnlocked}"
-                                          Command="{Binding ClearAllUnlockedConceptCommand}" />
-                                <Separator />
                                 <MenuItem Header="{infra:Loc Consult.Menu.FullReset}"
                                           Command="{Binding FullResetConsultationModeCommand}" />
                             </ContextMenu>
@@ -258,14 +255,23 @@
                                     <Border Background="{DynamicResource SurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8">
                                         <StackPanel>
                                             <DockPanel Margin="0,0,0,4">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding CreatedAt, StringFormat='MM/dd HH:mm'}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                    <Button Content="✕"
+                                                            Style="{StaticResource SecondaryButtonStyle}"
+                                                            Padding="5,0"
+                                                            FontSize="10"
+                                                            ToolTip="{infra:Loc Consult.Chat.DeleteTurnTip}"
+                                                            Command="{Binding DataContext.DeleteConceptTurnCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}" />
+                                                </StackPanel>
                                                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding RoleLabel}" FontWeight="Bold" FontSize="11.5" Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0" />
+                                                    <TextBlock Text="{Binding RoleLabel}" FontWeight="Bold" FontSize="11.5" Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
                                                     <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="4,1"
                                                             Visibility="{Binding IsCompactedIntoDigest, Converter={StaticResource BoolToVis}}">
                                                         <TextBlock Text="{Binding CompactedBadgeText}" FontSize="9.5" Foreground="{DynamicResource TextSecondaryBrush}" />
                                                     </Border>
                                                 </StackPanel>
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding CreatedAt, StringFormat='MM/dd HH:mm'}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
                                             </DockPanel>
                                             <TextBox Text="{Binding Content, Mode=OneWay}"
                                                      IsReadOnly="True"

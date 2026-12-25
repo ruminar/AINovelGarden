@@ -1222,7 +1222,7 @@
   "Consult.Dialog.ClearUnlockedTitle": "清空未锁定项",
   "Consult.Dialog.ClearUnlockedBody": "将清空所有未锁定的构思字段、卡片及待审批的更新提案并自动保存。\n\n已锁定的项目、初始构想与对话记录将完整保留。确定继续吗？",
   "Consult.Status.UnlockedCleared": "已清空 {0} 项未锁定构思并自动保存（已锁定项已保护）。",
-  "PlotGrowth.Button.ClearUnlockedTip": "左键：保留核心与已锁定节拍，清空未锁定节拍与待采纳提案并自动保存。\n右键：显示“全部删除构思商谈（未锁定项）”与“完全初始化”。",
+  "PlotGrowth.Button.ClearUnlockedTip": "左键：仅清空大纲培育中的未锁定项并自动保存（核心与已锁定节拍会保留）。\n右键：显示“完全初始化”。",
   "PlotGrowth.Dialog.ClearUnlockedBody": "将保留核心节拍与已锁定节拍，清空所有未锁定节拍、待采纳提案及临时章回草稿并自动保存。\n\n确定继续吗？",
   "PlotGrowth.Status.UnlockedCleared": "已清空 {0} 项未锁定大纲内容并自动保存（核心与已锁定节拍已保护）。",
   "Consult.Menu.ClearAllUnlocked": "全部删除构思商谈（未锁定项）",
@@ -1231,5 +1231,7 @@
   "Consult.Status.TabUnlockedCleared": "已清空「{0}」标签页的 {1} 项未锁定内容并保存（已锁定与其他标签页已保护）。",
   "Consult.Dialog.FullResetTitle": "完全初始化商谈模式",
   "Consult.Dialog.FullResetBody": "将此作品的整个商谈模式（构思与设定商谈 + 大纲培育）——包括已锁定项、初始构想、对话记录、摘要、节拍与提案——全部重置为新建作品刚打开时的空白状态。\n\n不会影响作品正文、章节、设定资料或插画。确定继续吗？",
-  "Consult.Status.FullResetDone": "已完全初始化此作品的商谈模式（构思商谈与大纲培育）。"
+  "Consult.Status.FullResetDone": "已完全初始化此作品的商谈模式（构思商谈与大纲培育）。",
+  "Consult.Chat.DeleteTurnTip": "删除此条消息（自动保存）",
+  "Consult.Status.TurnDeleted": "已删除 1 条对话消息并保存。"
 }

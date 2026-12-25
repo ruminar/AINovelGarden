@@ -1222,7 +1222,7 @@
   "Consult.Dialog.ClearUnlockedTitle": "Effacer les éléments non verrouillés",
   "Consult.Dialog.ClearUnlockedBody": "Tous les champs, cartes et propositions IA non verrouillés seront effacés puis enregistrés automatiquement.\n\nLes éléments verrouillés, l'idée initiale et l'historique sont conservés. Continuer ?",
   "Consult.Status.UnlockedCleared": "{0} élément(s) non verrouillé(s) effacé(s) et enregistré(s).",
-  "PlotGrowth.Button.ClearUnlockedTip": "Clic gauche : effacer les beats non verrouillés et propositions en attente et enregistrer.\nClic droit : « Effacer tous les éléments de consultation » et « Réinitialisation complète ».",
+  "PlotGrowth.Button.ClearUnlockedTip": "Clic gauche : effacer uniquement les éléments non verrouillés du Développement d'intrigue et enregistrer.\nClic droit : « Réinitialisation complète ».",
   "PlotGrowth.Dialog.ClearUnlockedBody": "Tous les beats non verrouillés, propositions en attente et brouillons de structure seront effacés puis enregistrés automatiquement.\n\nLe beat central et les beats verrouillés sont conservés. Continuer ?",
   "PlotGrowth.Status.UnlockedCleared": "{0} élément(s) d'intrigue non verrouillé(s) effacé(s) et enregistré(s).",
   "Consult.Menu.ClearAllUnlocked": "Effacer tous les éléments non verrouillés",
@@ -1231,5 +1231,7 @@
   "Consult.Status.TabUnlockedCleared": "{1} élément(s) non verrouillé(s) effacé(s) dans « {0} » et enregistré(s).",
   "Consult.Dialog.FullResetTitle": "Réinitialisation complète du mode Consultation",
   "Consult.Dialog.FullResetBody": "Réinitialise l'ensemble du mode Consultation (Consultation de concept + Développement d'intrigue) de cette œuvre — y compris les éléments verrouillés, l'idée initiale, l'historique, les beats et propositions — comme pour une nouvelle œuvre.\n\nLes manuscrits, chapitres, la Bible d'histoire et les illustrations ne sont pas modifiés. Continuer ?",
-  "Consult.Status.FullResetDone": "Le mode Consultation (Concept et Développement d'intrigue) a été entièrement réinitialisé."
+  "Consult.Status.FullResetDone": "Le mode Consultation (Concept et Développement d'intrigue) a été entièrement réinitialisé.",
+  "Consult.Chat.DeleteTurnTip": "Supprimer ce message (enregistrement auto)",
+  "Consult.Status.TurnDeleted": "1 message de conversation supprimé et enregistré."
 }

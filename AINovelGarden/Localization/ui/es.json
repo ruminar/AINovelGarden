@@ -1222,7 +1222,7 @@
   "Consult.Dialog.ClearUnlockedTitle": "Limpiar elementos sin bloquear",
   "Consult.Dialog.ClearUnlockedBody": "Se borrarán todos los campos, tarjetas y propuestas pendientes sin bloquear y se guardará automáticamente.\n\nLos elementos bloqueados, la idea inicial y el historial se conservarán. ¿Continuar?",
   "Consult.Status.UnlockedCleared": "Se limpiaron {0} elemento(s) sin bloquear y se guardó automáticamente.",
-  "PlotGrowth.Button.ClearUnlockedTip": "Clic izquierdo: limpia beats sin bloquear y propuestas pendientes y guarda.\nClic derecho: «Borrar todos los elementos sin bloquear» y «Reinicio completo».",
+  "PlotGrowth.Button.ClearUnlockedTip": "Clic izquierdo: limpia solo los elementos sin bloquear del Desarrollo de trama y guarda.\nClic derecho: «Reinicio completo».",
   "PlotGrowth.Dialog.ClearUnlockedBody": "Se borrarán todos los beats sin bloquear, propuestas pendientes y borradores de estructura y se guardará automáticamente.\n\nEl beat central y los beats bloqueados se conservarán. ¿Continuar?",
   "PlotGrowth.Status.UnlockedCleared": "Se limpiaron {0} elemento(s) de trama sin bloquear y se guardó automáticamente.",
   "Consult.Menu.ClearAllUnlocked": "Borrar todos los elementos sin bloquear",
@@ -1231,5 +1231,7 @@
   "Consult.Status.TabUnlockedCleared": "Se limpiaron {1} elemento(s) sin bloquear en «{0}» y se guardó automáticamente.",
   "Consult.Dialog.FullResetTitle": "Reinicio completo del modo Consulta",
   "Consult.Dialog.FullResetBody": "Reinicia por completo el modo Consulta (Consulta de concepto + Desarrollo de trama) de esta obra —incluidos elementos bloqueados, idea inicial, historial, beats y propuestas— al estado inicial de una obra nueva.\n\nNo modifica manuscritos, capítulos, Biblia ni ilustraciones. ¿Continuar?",
-  "Consult.Status.FullResetDone": "Se reinició por completo el modo Consulta (Concepto y Desarrollo de trama)."
+  "Consult.Status.FullResetDone": "Se reinició por completo el modo Consulta (Concepto y Desarrollo de trama).",
+  "Consult.Chat.DeleteTurnTip": "Eliminar este mensaje (guardado automático)",
+  "Consult.Status.TurnDeleted": "Se eliminó 1 mensaje de conversación y se guardó."
 }
