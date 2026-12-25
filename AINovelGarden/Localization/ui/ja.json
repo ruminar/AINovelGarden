@@ -148,7 +148,7 @@
   "Bible.World.GenreLabel": "ジャンル",
   "Bible.World.SynopsisLabel": "作品全体の構想・あらすじ",
   "Bible.World.WorldHeader": "世界観・舞台設定",
-  "Bible.World.StyleHeader": "文体・語り口ルール（AIへ常時伝達）",
+  "Bible.World.StyleHeader": "作品共通プロンプト（作風・執筆方針・文体・語り口ルール / AIへ常時伝達）",
   "Bible.World.ArtStyleHeader": "挿絵の共通画風（Nano Banana へ伝達）",
   "Bible.Char.ListHeader": "登場人物一覧",
   "Bible.Char.AddButton": "追加",

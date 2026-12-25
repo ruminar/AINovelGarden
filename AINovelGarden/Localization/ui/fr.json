@@ -148,7 +148,7 @@
   "Bible.World.GenreLabel": "Genre",
   "Bible.World.SynopsisLabel": "Concept & Synopsis global",
   "Bible.World.WorldHeader": "Univers & Cadre",
-  "Bible.World.StyleHeader": "Style narratif & règles (transmis à l'IA)",
+  "Bible.World.StyleHeader": "Prompt commun de l'œuvre (style, ligne éditoriale et narration / toujours transmis à l'IA)",
   "Bible.World.ArtStyleHeader": "Style artistique commun (pour Nano Banana)",
   "Bible.Char.ListHeader": "Personnages",
   "Bible.Char.AddButton": "Ajouter",

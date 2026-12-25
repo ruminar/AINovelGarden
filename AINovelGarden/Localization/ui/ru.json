@@ -148,7 +148,7 @@
   "Bible.World.GenreLabel": "Жанр",
   "Bible.World.SynopsisLabel": "Общий замысел и синопсис",
   "Bible.World.WorldHeader": "Мир и сеттинг",
-  "Bible.World.StyleHeader": "Стиль и правила повествования (передаются ИИ)",
+  "Bible.World.StyleHeader": "Общий промпт произведения (стиль, правила повествования и тона / всегда передаётся ИИ)",
   "Bible.World.ArtStyleHeader": "Общий художественный стиль (для Nano Banana)",
   "Bible.Char.ListHeader": "Персонажи",
   "Bible.Char.AddButton": "Добавить",

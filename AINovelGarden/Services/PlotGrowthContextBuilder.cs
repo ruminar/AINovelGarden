@@ -170,6 +170,7 @@ public static class PlotGrowthContextBuilder
         if (concept.Synopsis.IsConfirmed && !string.IsNullOrWhiteSpace(concept.Synopsis.Value)) list.Add($"- [Synopsis]: {concept.Synopsis.Value}");
         if (concept.EndingPlan.IsConfirmed && !string.IsNullOrWhiteSpace(concept.EndingPlan.Value)) list.Add($"- [EndingPlan]: {concept.EndingPlan.Value}");
         if (concept.WorldSetting.IsConfirmed && !string.IsNullOrWhiteSpace(concept.WorldSetting.Value)) list.Add($"- [WorldSetting]: {concept.WorldSetting.Value}");
+        if (concept.StyleGuide.IsConfirmed && !string.IsNullOrWhiteSpace(concept.StyleGuide.Value)) list.Add($"- [StyleGuide]: {concept.StyleGuide.Value}");
         foreach (var c in concept.Characters.Where(x => x.IsConfirmed))
         {
             list.Add($"- [Character] {c.DisplayName} [{c.Role}]: {c.Personality} {c.Notes}".TrimEnd());
@@ -195,6 +196,7 @@ public static class PlotGrowthContextBuilder
 
         var hasContent = !string.IsNullOrWhiteSpace(novel.Synopsis)
                          || !string.IsNullOrWhiteSpace(novel.Bible.WorldSetting)
+                         || !string.IsNullOrWhiteSpace(novel.Bible.StyleGuide)
                          || novel.Bible.Characters.Any(c => c.IsEnabled)
                          || novel.Bible.Relationships.Any(r => r.IsEnabled)
                          || novel.Bible.LoreEntries.Any(l => l.IsEnabled)

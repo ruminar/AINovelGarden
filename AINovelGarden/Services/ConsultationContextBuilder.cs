@@ -292,6 +292,7 @@ public static class ConsultationContextBuilder
 
         var hasBible = !string.IsNullOrWhiteSpace(novel.Synopsis)
                        || !string.IsNullOrWhiteSpace(novel.Bible.WorldSetting)
+                       || !string.IsNullOrWhiteSpace(novel.Bible.StyleGuide)
                        || novel.Bible.Characters.Any(c => c.IsEnabled)
                        || novel.Bible.Relationships.Any(r => r.IsEnabled)
                        || novel.Bible.LoreEntries.Any(l => l.IsEnabled)

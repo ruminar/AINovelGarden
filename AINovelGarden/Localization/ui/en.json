@@ -148,7 +148,7 @@
   "Bible.World.GenreLabel": "Genre",
   "Bible.World.SynopsisLabel": "Overall Concept & Synopsis",
   "Bible.World.WorldHeader": "Worldbuilding & Setting",
-  "Bible.World.StyleHeader": "Narrative Style & Voice Rules (Passed to AI)",
+  "Bible.World.StyleHeader": "Novel-Wide Prompt (Style, Writing Policy, Tone & Narration Rules / Always Sent to AI)",
   "Bible.World.ArtStyleHeader": "Common Illustration Art Style (Passed to Nano Banana)",
   "Bible.Char.ListHeader": "Characters",
   "Bible.Char.AddButton": "Add",

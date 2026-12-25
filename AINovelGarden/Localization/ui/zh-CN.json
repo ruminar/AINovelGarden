@@ -148,7 +148,7 @@
   "Bible.World.GenreLabel": "题材类型",
   "Bible.World.SynopsisLabel": "作品整体构想与简介",
   "Bible.World.WorldHeader": "世界观与舞台设定",
-  "Bible.World.StyleHeader": "文风与叙事规则（每次均会传给 AI）",
+  "Bible.World.StyleHeader": "作品通用提示词（风格・写作方针・文体・叙述规则 / 始终传递给AI）",
   "Bible.World.ArtStyleHeader": "插画共通画风（传给 Nano Banana）",
   "Bible.Char.ListHeader": "登场人物列表",
   "Bible.Char.AddButton": "添加",

@@ -148,7 +148,7 @@
   "Bible.World.GenreLabel": "장르",
   "Bible.World.SynopsisLabel": "작품 전체 구상·줄거리",
   "Bible.World.WorldHeader": "세계관·무대 설정",
-  "Bible.World.StyleHeader": "문체·서술 규칙 (AI에 항상 전달)",
+  "Bible.World.StyleHeader": "작품 공통 프롬프트 (작풍·집필 방침·문체·서술 규칙 / AI에 상시 전달)",
   "Bible.World.ArtStyleHeader": "삽화 공통 화풍 (Nano Banana에 전달)",
   "Bible.Char.ListHeader": "등장인물 목록",
   "Bible.Char.AddButton": "추가",

@@ -63,9 +63,9 @@
                             <TextBox Text="{Binding BibleWorldSetting, UpdateSourceTrigger=PropertyChanged}"
                                      AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Height="150" Margin="0,0,0,10" />
 
-                            <TextBlock Text="{infra:Loc Bible.World.StyleHeader}" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{infra:Loc Bible.World.StyleHeader}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
                             <TextBox Text="{Binding BibleStyleGuide, UpdateSourceTrigger=PropertyChanged}"
-                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Height="74" Margin="0,0,0,10" />
+                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MinHeight="74" MaxHeight="180" Margin="0,0,0,10" />
 
                             <TextBlock Text="{infra:Loc Bible.World.ArtStyleHeader}" Style="{StaticResource FieldLabelStyle}" />
                             <TextBox Text="{Binding BibleArtStyleHint, UpdateSourceTrigger=PropertyChanged}" />

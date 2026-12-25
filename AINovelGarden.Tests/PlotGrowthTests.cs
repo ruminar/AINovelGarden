@@ -380,6 +380,45 @@ public sealed class PlotGrowthTests : IDisposable
     }
 
     [Fact]
+    public void StyleGuideOnlyNovelAndConfirmedConceptStyleGuide_PropagateToPlotGrowthAndConsultationContexts()
+    {
+        // Brand-new novel with ONLY Bible.StyleGuide filled (no synopsis, no world setting, no characters)
+        var styleOnlyNovel = new NovelProject
+        {
+            Title = "叙述トリック検証作品",
+            Bible = new StoryBible
+            {
+                StyleGuide = "あなたはミステリー小説家です。叙述トリックを多用し、読み手の意表を突く記述を意図的に織り交ぜます。"
+            }
+        };
+
+        var plotSession = new PlotGrowthSession
+        {
+            NovelId = styleOnlyNovel.Id,
+            CoreSeedPlot = "密室事件の謎",
+            IncludeExistingBibleAndConcept = true
+        };
+        var plotCtx = PlotGrowthContextBuilder.BuildContext(styleOnlyNovel, plotSession, null, [], "新エピソードを提案して", 16384);
+        Assert.Contains("叙述トリックを多用", plotCtx.AssembledContext);
+
+        var consultSession = new ConsultationSession
+        {
+            NovelId = styleOnlyNovel.Id,
+            SeedPlot = "密室事件の謎",
+            IncludeExistingNovelContext = true
+        };
+        var consultCtx = ConsultationContextBuilder.BuildContext(styleOnlyNovel, consultSession, [], "トリックを相談したい", 16384);
+        Assert.Contains("叙述トリックを多用", consultCtx.AssembledContext);
+
+        // Confirmed Concept.StyleGuide in Consultation Mode also propagates to PlotGrowth even when Bible.StyleGuide is empty!
+        var emptyBibleNovel = new NovelProject { Title = "空バイブル作品" };
+        consultSession.Concept.StyleGuide.Value = "確定済みの夏目漱石調一人称プロンプト";
+        consultSession.Concept.StyleGuide.IsConfirmed = true;
+        var plotCtxFromConsult = PlotGrowthContextBuilder.BuildContext(emptyBibleNovel, plotSession, consultSession, [], "相談", 16384);
+        Assert.Contains("確定済みの夏目漱石調一人称プロンプト", plotCtxFromConsult.AssembledContext);
+    }
+
+    [Fact]
     public void NovelAiService_Parsers_HandleValidPlotGrowthAndOrganizeJsonAndResilientErrors()
     {
         const string validConsultJson = """

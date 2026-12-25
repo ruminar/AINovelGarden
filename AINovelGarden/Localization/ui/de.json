@@ -148,7 +148,7 @@
   "Bible.World.GenreLabel": "Genre",
   "Bible.World.SynopsisLabel": "Konzept & Gesamtzusammenfassung",
   "Bible.World.WorldHeader": "Welt & Schauplatz",
-  "Bible.World.StyleHeader": "Erzählstil & Regeln (stets an KI übergeben)",
+  "Bible.World.StyleHeader": "Werkweiter Prompt (Stil, Schreibrichtlinien & Erzählregeln / immer an KI gesendet)",
   "Bible.World.ArtStyleHeader": "Gemeinsamer Illustrationsstil (für Nano Banana)",
   "Bible.Char.ListHeader": "Figuren",
   "Bible.Char.AddButton": "Neu",
