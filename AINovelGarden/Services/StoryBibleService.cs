@@ -16,100 +16,7 @@ public static class StoryBibleService
     {
         var loc = LocalizationService.Instance;
         var sb = new StringBuilder();
-        var bible = novel.Bible;
-
-        sb.AppendLine(loc.FormatPrompt("Bible.Context.NovelHeader", novel.DisplayTitle));
-        if (!string.IsNullOrWhiteSpace(novel.Author))
-            sb.AppendLine(loc.FormatPrompt("Bible.Context.Author", novel.Author));
-        if (!string.IsNullOrWhiteSpace(novel.Genre))
-            sb.AppendLine(loc.FormatPrompt("Bible.Context.Genre", novel.Genre));
-        if (!string.IsNullOrWhiteSpace(novel.Synopsis))
-            sb.AppendLine(loc.FormatPrompt("Bible.Context.Synopsis", novel.Synopsis));
-
-        if (!string.IsNullOrWhiteSpace(bible.WorldSetting))
-        {
-            sb.AppendLine();
-            sb.AppendLine(loc.GetPrompt("Bible.Context.WorldHeading"));
-            sb.AppendLine(bible.WorldSetting);
-        }
-
-        if (!string.IsNullOrWhiteSpace(bible.StyleGuide))
-        {
-            sb.AppendLine();
-            sb.AppendLine(loc.GetPrompt("Bible.Context.StyleHeading"));
-            sb.AppendLine(bible.StyleGuide);
-        }
-
-        var activeCharacters = bible.Characters.Where(c => c.IsEnabled).ToList();
-        if (activeCharacters.Count > 0)
-        {
-            sb.AppendLine();
-            sb.AppendLine(loc.GetPrompt("Bible.Context.CharactersHeading"));
-            foreach (var c in activeCharacters)
-            {
-                var reading = string.IsNullOrWhiteSpace(c.Reading) ? string.Empty : $" ({c.Reading})";
-                sb.AppendLine($"- **{c.DisplayName}{reading}** [{c.Role}]");
-                if (!string.IsNullOrWhiteSpace(c.Appearance)) sb.AppendLine(loc.FormatPrompt("Bible.Context.CharAppearance", c.Appearance));
-                if (!string.IsNullOrWhiteSpace(c.Personality)) sb.AppendLine(loc.FormatPrompt("Bible.Context.CharPersonality", c.Personality));
-                if (!string.IsNullOrWhiteSpace(c.SpeechStyle)) sb.AppendLine(loc.FormatPrompt("Bible.Context.CharSpeech", c.SpeechStyle));
-                if (!string.IsNullOrWhiteSpace(c.Abilities)) sb.AppendLine(loc.FormatPrompt("Bible.Context.CharAbilities", c.Abilities));
-                if (!string.IsNullOrWhiteSpace(c.CurrentStatusAndChanges)) sb.AppendLine(loc.FormatPrompt("Bible.Context.CharStatus", c.CurrentStatusAndChanges));
-            }
-        }
-
-        var activeRelationships = bible.Relationships.Where(r => r.IsEnabled).ToList();
-        if (activeRelationships.Count > 0)
-        {
-            sb.AppendLine();
-            sb.AppendLine(loc.GetPrompt("Bible.Context.RelationshipsHeading"));
-            foreach (var r in activeRelationships)
-            {
-                sb.AppendLine(loc.FormatPrompt("Bible.Context.RelationshipLine", r.FromCharacterName, r.ToCharacterName, r.RelationType, r.Description));
-            }
-        }
-
-        var activeLore = bible.LoreEntries.Where(l => l.IsEnabled).ToList();
-        if (activeLore.Count > 0)
-        {
-            sb.AppendLine();
-            sb.AppendLine(loc.GetPrompt("Bible.Context.LoreHeading"));
-            foreach (var l in activeLore)
-            {
-                sb.AppendLine($"- [{l.CategoryDisplayName}] **{l.Name}**: {l.Summary}");
-                if (!string.IsNullOrWhiteSpace(l.Details))
-                    sb.AppendLine(loc.FormatPrompt("Bible.Context.LoreDetails", l.Details));
-            }
-        }
-
-        var foreshadowings = includeResolvedForeshadowing
-            ? bible.Foreshadowings
-            : bible.Foreshadowings.Where(f => f.Status != ForeshadowingStatus.Resolved).ToList();
-        if (foreshadowings.Count > 0)
-        {
-            sb.AppendLine();
-            sb.AppendLine(loc.GetPrompt("Bible.Context.ForeshadowingHeading"));
-            foreach (var f in foreshadowings)
-            {
-                var planted = string.IsNullOrWhiteSpace(f.PlantedInEpisode) ? "" : loc.FormatPrompt("Bible.Context.ForeshadowingPlanted", f.PlantedInEpisode);
-                sb.AppendLine($"- [{f.StatusDisplayName}]{planted} **{f.Title}**: {f.Description}");
-                if (!string.IsNullOrWhiteSpace(f.ResolutionNotes))
-                    sb.AppendLine(loc.FormatPrompt("Bible.Context.ForeshadowingNotes", f.ResolutionNotes));
-            }
-        }
-
-        var activeTimelineEvents = bible.TimelineEvents.Where(ev => ev.IsEnabled).ToList();
-        if (activeTimelineEvents.Count > 0)
-        {
-            sb.AppendLine();
-            sb.AppendLine(loc.GetPrompt("Bible.Context.TimelineHeading"));
-            foreach (var ev in activeTimelineEvents)
-            {
-                var ep = string.IsNullOrWhiteSpace(ev.EpisodeLabel) ? "" : $"[{ev.EpisodeLabel}] ";
-                sb.AppendLine($"- {ep}**{ev.Title}**: {ev.Description}");
-                if (!string.IsNullOrWhiteSpace(ev.CharacterChanges))
-                    sb.AppendLine(loc.FormatPrompt("Bible.Context.TimelineChanges", ev.CharacterChanges));
-            }
-        }
+        AppendCoreBibleContent(sb, novel, includeResolvedForeshadowing, useLocalizedHeadings: true);
 
         if (previousEpisodes is { Count: > 0 })
         {
@@ -127,6 +34,136 @@ public static class StoryBibleService
         }
 
         return sb.ToString().Trim();
+    }
+
+    /// <summary>
+    /// Shared Story Bible text collector used by both runtime prompt assembly and token scale estimation
+    /// so field coverage (including TimelineEvents, Hinted foreshadowings, and ResolutionNotes) never diverges.
+    /// Setting <paramref name="useLocalizedHeadings"/> to false avoids eagerly loading prompt resource dictionaries.
+    /// </summary>
+    public static string BuildCoreBibleTextForTokenEstimate(
+        NovelProject novel,
+        bool includeResolvedForeshadowing = false)
+    {
+        var sb = new StringBuilder();
+        AppendCoreBibleContent(sb, novel, includeResolvedForeshadowing, useLocalizedHeadings: false);
+        return sb.ToString().Trim();
+    }
+
+    private static void AppendCoreBibleContent(
+        StringBuilder sb,
+        NovelProject novel,
+        bool includeResolvedForeshadowing,
+        bool useLocalizedHeadings)
+    {
+        var loc = LocalizationService.Instance;
+        var bible = novel.Bible;
+
+        sb.AppendLine(useLocalizedHeadings
+            ? loc.FormatPrompt("Bible.Context.NovelHeader", novel.DisplayTitle)
+            : $"## Novel: {novel.DisplayTitle}");
+        if (!string.IsNullOrWhiteSpace(novel.Author))
+            sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.Author", novel.Author) : $"- Author: {novel.Author}");
+        if (!string.IsNullOrWhiteSpace(novel.Genre))
+            sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.Genre", novel.Genre) : $"- Genre: {novel.Genre}");
+        if (!string.IsNullOrWhiteSpace(novel.Synopsis))
+            sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.Synopsis", novel.Synopsis) : $"- Synopsis:\n{novel.Synopsis}");
+
+        if (!string.IsNullOrWhiteSpace(bible.WorldSetting))
+        {
+            sb.AppendLine();
+            sb.AppendLine(useLocalizedHeadings ? loc.GetPrompt("Bible.Context.WorldHeading") : "### World Setting");
+            sb.AppendLine(bible.WorldSetting);
+        }
+
+        if (!string.IsNullOrWhiteSpace(bible.StyleGuide))
+        {
+            sb.AppendLine();
+            sb.AppendLine(useLocalizedHeadings ? loc.GetPrompt("Bible.Context.StyleHeading") : "### Style Guide");
+            sb.AppendLine(bible.StyleGuide);
+        }
+
+        var activeCharacters = bible.Characters.Where(c => c.IsEnabled).ToList();
+        if (activeCharacters.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine(useLocalizedHeadings ? loc.GetPrompt("Bible.Context.CharactersHeading") : "### Characters");
+            foreach (var c in activeCharacters)
+            {
+                var reading = string.IsNullOrWhiteSpace(c.Reading) ? string.Empty : $" ({c.Reading})";
+                sb.AppendLine($"- **{c.DisplayName}{reading}** [{c.Role}]");
+                if (!string.IsNullOrWhiteSpace(c.Appearance))
+                    sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.CharAppearance", c.Appearance) : $"  - Appearance: {c.Appearance}");
+                if (!string.IsNullOrWhiteSpace(c.Personality))
+                    sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.CharPersonality", c.Personality) : $"  - Personality: {c.Personality}");
+                if (!string.IsNullOrWhiteSpace(c.SpeechStyle))
+                    sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.CharSpeech", c.SpeechStyle) : $"  - Speech: {c.SpeechStyle}");
+                if (!string.IsNullOrWhiteSpace(c.Abilities))
+                    sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.CharAbilities", c.Abilities) : $"  - Abilities: {c.Abilities}");
+                if (!string.IsNullOrWhiteSpace(c.CurrentStatusAndChanges))
+                    sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.CharStatus", c.CurrentStatusAndChanges) : $"  - Status: {c.CurrentStatusAndChanges}");
+            }
+        }
+
+        var activeRelationships = bible.Relationships.Where(r => r.IsEnabled).ToList();
+        if (activeRelationships.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine(useLocalizedHeadings ? loc.GetPrompt("Bible.Context.RelationshipsHeading") : "### Relationships");
+            foreach (var r in activeRelationships)
+            {
+                sb.AppendLine(useLocalizedHeadings
+                    ? loc.FormatPrompt("Bible.Context.RelationshipLine", r.FromCharacterName, r.ToCharacterName, r.RelationType, r.Description)
+                    : $"- {r.FromCharacterName} <-> {r.ToCharacterName} ({r.RelationType}): {r.Description}");
+            }
+        }
+
+        var activeLore = bible.LoreEntries.Where(l => l.IsEnabled).ToList();
+        if (activeLore.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine(useLocalizedHeadings ? loc.GetPrompt("Bible.Context.LoreHeading") : "### Lore");
+            foreach (var l in activeLore)
+            {
+                sb.AppendLine($"- [{l.CategoryDisplayName}] **{l.Name}**: {l.Summary}");
+                if (!string.IsNullOrWhiteSpace(l.Details))
+                    sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.LoreDetails", l.Details) : $"  - Details: {l.Details}");
+            }
+        }
+
+        var foreshadowings = includeResolvedForeshadowing
+            ? bible.Foreshadowings
+            : bible.Foreshadowings.Where(f => f.Status != ForeshadowingStatus.Resolved).ToList();
+        if (foreshadowings.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine(useLocalizedHeadings ? loc.GetPrompt("Bible.Context.ForeshadowingHeading") : "### Foreshadowing");
+            foreach (var f in foreshadowings)
+            {
+                var planted = string.IsNullOrWhiteSpace(f.PlantedInEpisode)
+                    ? ""
+                    : useLocalizedHeadings
+                        ? loc.FormatPrompt("Bible.Context.ForeshadowingPlanted", f.PlantedInEpisode)
+                        : $" [Planted: {f.PlantedInEpisode}]";
+                sb.AppendLine($"- [{f.StatusDisplayName}]{planted} **{f.Title}**: {f.Description}");
+                if (!string.IsNullOrWhiteSpace(f.ResolutionNotes))
+                    sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.ForeshadowingNotes", f.ResolutionNotes) : $"  - Notes: {f.ResolutionNotes}");
+            }
+        }
+
+        var activeTimelineEvents = bible.TimelineEvents.Where(ev => ev.IsEnabled).ToList();
+        if (activeTimelineEvents.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine(useLocalizedHeadings ? loc.GetPrompt("Bible.Context.TimelineHeading") : "### Timeline");
+            foreach (var ev in activeTimelineEvents)
+            {
+                var ep = string.IsNullOrWhiteSpace(ev.EpisodeLabel) ? "" : $"[{ev.EpisodeLabel}] ";
+                sb.AppendLine($"- {ep}**{ev.Title}**: {ev.Description}");
+                if (!string.IsNullOrWhiteSpace(ev.CharacterChanges))
+                    sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.TimelineChanges", ev.CharacterChanges) : $"  - Changes: {ev.CharacterChanges}");
+            }
+        }
     }
 
     /// <summary>

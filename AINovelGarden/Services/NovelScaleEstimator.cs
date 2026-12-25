@@ -1,26 +1,31 @@
+using System.Text;
 using AINovelGarden.Models;
 
 namespace AINovelGarden.Services;
 
 /// <summary>
-/// Estimates feasible novel scale (chars per episode & episode count) grounded in
-/// OllamaClient.EstimateTokenCount and BatchContextBuilder (Pass 1 full fidelity vs Pass 2 compact).
-/// Never blocks startup and safely falls back offline when Ollama is unreachable.
+/// Estimates feasible novel scale (chars per episode & episode counts) using the exact same
+/// effective context resolution (OllamaClient.ResolveEffectiveContextLength), model-family
+/// token rates (OllamaClient.GetTokenRatesForModel), Story Bible field set
+/// (StoryBibleService.BuildCoreBibleTextForTokenEstimate), and BatchContextBuilder Pass 1 / Pass 2
+/// parameters used during real AI execution.
+/// Never blocks startup and never mistakes a model's native context ceiling for Ollama's active num_ctx.
 /// </summary>
 public static class NovelScaleEstimator
 {
     private const int CloudAssumedContextLength = 128000;
-    private const int PromptFrameTokens = 550;
-    private const int MinBibleBaselineTokens = 1000;
-    private const int OutlineAndSpoilerGuardTokens = 450;
+    private const int MinBibleBaselineTokens = 900;
+    private const int OutlineAndSpoilerGuardTokens = 650;
     private const int OutputEnvelopeTokens = 650;
+    private const int SingleCallCheckOutputReserveTokens = 1400;
     private const int MaxDefaultArcRecommendation = 20;
 
     public static PlotScaleEstimate Estimate(
         AppSettings settings,
         NovelProject novel,
         ConsultationSession? consultationSession = null,
-        int? detectedOllamaContextLength = null,
+        OllamaModelContextInfo? ollamaModelInfo = null,
+        int? runningOllamaContextLength = null,
         bool isOfflineFallback = false,
         int? requestedWordsPerEpisode = null,
         int? requestedEpisodeCount = null,
@@ -28,159 +33,192 @@ public static class NovelScaleEstimator
     {
         var loc = LocalizationService.Instance;
         var lang = string.IsNullOrWhiteSpace(languageCode) ? loc.CurrentLanguageCode : languageCode;
-        var tokensPerChar = IsCjkLanguage(lang) ? 1.1 : 0.35;
 
+        string? activeModelName;
         int effectiveCtx;
+        bool usedFallbackCtx = false;
         string engineSummary;
+
         if (settings.TextAiProvider == TextAiProviderKind.Ollama)
         {
-            effectiveCtx = settings.OllamaContextLength is > 0
-                ? settings.OllamaContextLength.Value
-                : detectedOllamaContextLength is > 0
-                    ? detectedOllamaContextLength.Value
-                    : AppSettings.DefaultOllamaFallbackContextLength;
+            activeModelName = settings.OllamaModel;
+            var resolved = OllamaClient.ResolveEffectiveContextLength(settings, ollamaModelInfo, runningOllamaContextLength);
+            effectiveCtx = resolved.EffectiveContextLength;
+            usedFallbackCtx = resolved.UsedFallbackDefault;
 
-            var modelName = string.IsNullOrWhiteSpace(settings.OllamaModel)
+            var modelLabel = string.IsNullOrWhiteSpace(settings.OllamaModel)
                 ? loc.Get("Common.Unset")
                 : settings.OllamaModel;
-            engineSummary = loc.Format("PlotGrowth.Scale.EngineOllama", modelName, effectiveCtx);
+            engineSummary = loc.Format("PlotGrowth.Scale.EngineOllama", modelLabel, effectiveCtx);
         }
         else if (settings.TextAiProvider == TextAiProviderKind.GeminiApi)
         {
+            activeModelName = settings.GeminiApiTextModel;
             effectiveCtx = CloudAssumedContextLength;
             engineSummary = loc.Format("PlotGrowth.Scale.EngineCloud", loc.Get("Consult.Engine.GeminiApi"));
         }
         else
         {
+            activeModelName = string.IsNullOrWhiteSpace(settings.AntigravityCliModel)
+                ? "gemini"
+                : settings.AntigravityCliModel;
             effectiveCtx = CloudAssumedContextLength;
             engineSummary = loc.Format("PlotGrowth.Scale.EngineCloud", loc.Get("Consult.Engine.Antigravity"));
         }
 
-        // Measure actual Story Bible + confirmed consultation concept size (without loading prompt dictionaries)
-        var bibleTokens = EstimateStoryBibleTokens(novel);
-        if (consultationSession is not null)
-        {
-            var conceptExtras = EstimateConfirmedConceptExtraTokens(consultationSession.Concept);
-            bibleTokens = Math.Max(bibleTokens, conceptExtras);
-        }
+        var rates = OllamaClient.GetTokenRatesForModel(activeModelName);
+        var tokensPerChar = IsCjkLanguage(lang) ? rates.CjkTokensPerChar : rates.LatinTokensPerChar;
+
+        // Measure Story Bible using the shared field collector (counted ONCE, zero +64 duplication)
+        // plus the 2nd StyleGuide insertion performed by Draft.Prompt.
+        var bibleTokens = EstimateCoreBibleTokens(novel, consultationSession, activeModelName);
         bibleTokens = Math.Max(MinBibleBaselineTokens, bibleTokens);
 
-        // Recommended words per episode based on context length & optional OllamaMaxTokens
+        // Recommended words per episode based on effective context length & optional OllamaMaxTokens
         var recWords = effectiveCtx switch
         {
             <= 4096 => 1500,
             <= 8192 => 2000,
-            <= 16384 => 3000,
             _ => 3000
         };
         if (settings.TextAiProvider == TextAiProviderKind.Ollama &&
             settings.OllamaMaxTokens is > 0)
         {
             var maxByPredict = Math.Max(500, (int)Math.Floor((settings.OllamaMaxTokens.Value - OutputEnvelopeTokens) / tokensPerChar));
-            // Round down to nearest 500
             maxByPredict = Math.Max(500, (maxByPredict / 500) * 500);
             recWords = Math.Min(recWords, maxByPredict);
         }
 
         var evalWords = Math.Clamp(requestedWordsPerEpisode ?? recWords, 300, 30000);
 
-        // Compute Pass 1 (full fidelity) & Pass 2 (standard compact) episode limits at evalWords
-        var (maxP1, maxP2, _) = ComputeEpisodeCapacity(effectiveCtx, bibleTokens, evalWords, tokensPerChar, settings);
-        var (recMaxP1, recMaxP2, _) = ComputeEpisodeCapacity(effectiveCtx, bibleTokens, recWords, tokensPerChar, settings);
+        var capEval = ComputeEpisodeCapacities(effectiveCtx, bibleTokens, evalWords, tokensPerChar, settings);
+        var capRec = ComputeEpisodeCapacities(effectiveCtx, bibleTokens, recWords, tokensPerChar, settings);
 
         var recEpisodes = effectiveCtx switch
         {
-            <= 4096 => Math.Clamp(recMaxP2, 3, 5),
-            <= 8192 => Math.Clamp(Math.Max(recMaxP1, recMaxP2), 6, 10),
-            <= 16384 => Math.Clamp(recMaxP1, 8, 12),
-            <= 32768 => Math.Clamp(recMaxP1, 10, 15),
-            _ => Math.Clamp(recMaxP1, 12, MaxDefaultArcRecommendation)
+            <= 4096 => Math.Clamp(capRec.MaxCompressed, 3, 5),
+            <= 8192 => Math.Clamp(Math.Max(capRec.MaxAllSummaries, capRec.MaxCompressed), 6, 10),
+            <= 16384 => Math.Clamp(capRec.MaxAllSummaries, 8, 12),
+            <= 32768 => Math.Clamp(capRec.MaxAllSummaries, 10, 15),
+            _ => Math.Clamp(capRec.MaxAllSummaries, 12, MaxDefaultArcRecommendation)
         };
         recEpisodes = Math.Max(1, recEpisodes);
 
         var evalEpisodes = Math.Clamp(requestedEpisodeCount ?? recEpisodes, 1, 200);
         var estFinalTokens = EstimateFinalEpisodeTotalTokens(bibleTokens, evalWords, evalEpisodes, tokensPerChar);
 
-        // Evaluate feasibility level for the user's chosen target
-        ScaleFeasibilityLevel level;
-        string feasibilityMsg;
-        var outputTokens = (int)Math.Ceiling(evalWords * tokensPerChar) + OutputEnvelopeTokens;
+        // Always evaluate output-limit overflow against UNCAPPED requiredOutputTokens!
+        var requiredOutputTokens = capEval.RequiredOutputTokens;
         var outputExceedsPredict = settings.TextAiProvider == TextAiProviderKind.Ollama &&
                                    settings.OllamaMaxTokens is > 0 &&
-                                   outputTokens > settings.OllamaMaxTokens.Value;
+                                   requiredOutputTokens > settings.OllamaMaxTokens.Value;
+        var baseFixed = OllamaClient.ChatFramingOverheadTokens + BatchContextBuilder.DraftPromptFrameTokens + bibleTokens + OutlineAndSpoilerGuardTokens;
         var usableTotal = (int)Math.Floor(effectiveCtx * 0.85);
 
+        ScaleFeasibilityLevel level;
+        string feasibilityMsg;
         if (outputExceedsPredict)
         {
             level = ScaleFeasibilityLevel.Overcrowded;
             feasibilityMsg = loc.Format("PlotGrowth.Scale.DiagPredictTooSmall", evalWords, settings.OllamaMaxTokens!.Value);
         }
-        else if (evalEpisodes <= maxP1 && (PromptFrameTokens + bibleTokens + OutlineAndSpoilerGuardTokens + outputTokens) <= usableTotal)
+        else if (evalEpisodes <= capEval.MaxAllSummaries && (baseFixed + requiredOutputTokens) <= usableTotal)
         {
             level = ScaleFeasibilityLevel.Comfortable;
-            feasibilityMsg = loc.Format("PlotGrowth.Scale.DiagComfortable", evalEpisodes, maxP1);
+            feasibilityMsg = loc.Format("PlotGrowth.Scale.DiagComfortable", evalEpisodes, capEval.MaxAllSummaries);
         }
-        else if (evalEpisodes <= maxP2 && (PromptFrameTokens + bibleTokens + OutlineAndSpoilerGuardTokens + outputTokens) <= effectiveCtx)
+        else if (evalEpisodes <= capEval.MaxCompressed && (baseFixed + requiredOutputTokens) <= effectiveCtx)
         {
             level = ScaleFeasibilityLevel.Compact;
-            feasibilityMsg = loc.Format("PlotGrowth.Scale.DiagCompact", evalEpisodes, maxP1, maxP2);
+            feasibilityMsg = loc.Format("PlotGrowth.Scale.DiagCompact", evalEpisodes, capEval.MaxAllSummaries, capEval.MaxCompressed);
         }
         else
         {
             level = ScaleFeasibilityLevel.Overcrowded;
-            feasibilityMsg = loc.Format("PlotGrowth.Scale.DiagOvercrowded", evalEpisodes, maxP2, effectiveCtx);
+            feasibilityMsg = loc.Format("PlotGrowth.Scale.DiagOvercrowded", evalEpisodes, capEval.MaxCompressed, effectiveCtx);
         }
 
         return new PlotScaleEstimate(
             EffectiveContextLength: effectiveCtx,
             IsOfflineFallback: isOfflineFallback,
+            UsedFallbackContext: usedFallbackCtx,
             EngineSummary: engineSummary,
             RecommendedWordsPerEpisode: recWords,
             RecommendedEpisodeCount: recEpisodes,
-            MaxEpisodesFullFidelity: maxP1,
-            MaxEpisodesCompact: maxP2,
+            MaxEpisodesAllSummaries: capEval.MaxAllSummaries,
+            MaxEpisodesCompressedSummaries: capEval.MaxCompressed,
+            MaxEpisodesFullBodySingleCall: capEval.MaxFullBodySingleCall,
+            RequiredOutputTokens: requiredOutputTokens,
             EstimatedTokensAtFinalEpisode: estFinalTokens,
             FeasibilityLevel: level,
             FeasibilityMessage: feasibilityMsg);
     }
 
-    private static (int MaxPass1, int MaxPass2, int OutputTokens) ComputeEpisodeCapacity(
+    private readonly record struct CapacityBreakdown(
+        int MaxAllSummaries,
+        int MaxCompressed,
+        int MaxFullBodySingleCall,
+        int RequiredOutputTokens);
+
+    private static CapacityBreakdown ComputeEpisodeCapacities(
         int effectiveCtx,
         int bibleTokens,
         int wordsPerEpisode,
         double tokensPerChar,
         AppSettings settings)
     {
-        var outputTokens = (int)Math.Ceiling(wordsPerEpisode * tokensPerChar) + OutputEnvelopeTokens;
-        if (settings.TextAiProvider == TextAiProviderKind.Ollama &&
-            settings.OllamaMaxTokens is > 0)
-        {
-            outputTokens = Math.Min(outputTokens, settings.OllamaMaxTokens.Value);
-        }
+        // Preserve uncapped requiredOutputTokens so output-limit shortages are always detected
+        var requiredOutputTokens = (int)Math.Ceiling(wordsPerEpisode * tokensPerChar) + OutputEnvelopeTokens;
+        var effectiveOutputReservation = settings.TextAiProvider == TextAiProviderKind.Ollama &&
+                                         settings.OllamaMaxTokens is > 0
+            ? Math.Min(requiredOutputTokens, settings.OllamaMaxTokens.Value)
+            : requiredOutputTokens;
 
-        var inputBudget = (int)Math.Floor(effectiveCtx * 0.85) - outputTokens;
-        var baseFixed = PromptFrameTokens + bibleTokens + OutlineAndSpoilerGuardTokens;
+        var usableTotal = (int)Math.Floor(effectiveCtx * 0.85);
+        var inputBudget = usableTotal - effectiveOutputReservation;
+        var baseFixed = OllamaClient.ChatFramingOverheadTokens
+                        + BatchContextBuilder.DraftPromptFrameTokens
+                        + bibleTokens
+                        + OutlineAndSpoilerGuardTokens;
 
-        // Pass 1: recent 5 summaries (~1500) + immediate tail 1200 chars + older 260 chars/ep
-        var tailP1 = (int)Math.Ceiling(1200 * tokensPerChar);
-        var recentP1 = (int)Math.Ceiling(1350 * tokensPerChar);
-        var perOldP1 = Math.Max(60, (int)Math.Ceiling(260 * tokensPerChar));
+        // Pass 1 (all-episode summaries + recent 5 detailed summaries + 1200-char immediate tail)
+        var recentCountP1 = BatchContextBuilder.DefaultRecentSummaryWindow;
+        var tailP1 = (int)Math.Ceiling(BatchContextBuilder.DefaultImmediateTailChars * tokensPerChar);
+        var recentP1 = (int)Math.Ceiling(recentCountP1 * 270 * tokensPerChar);
+        var perOldP1 = Math.Max(45, (int)Math.Ceiling((BatchContextBuilder.DefaultOlderSummaryChars + 20) * tokensPerChar));
         var remP1 = inputBudget - (baseFixed + tailP1 + recentP1);
         var maxP1 = remP1 >= 0
-            ? Math.Min(200, 5 + (remP1 / perOldP1))
-            : Math.Max(1, Math.Min(4, (inputBudget - baseFixed) / Math.Max(1, perOldP1 * 2)));
+            ? Math.Min(200, recentCountP1 + (remP1 / perOldP1))
+            : Math.Max(1, Math.Min(recentCountP1 - 1, (inputBudget - baseFixed) / Math.Max(1, perOldP1 * 2)));
 
-        // Pass 2: recent 2 summaries (~600) + immediate tail 500 chars + older 140 chars/ep
-        var tailP2 = (int)Math.Ceiling(500 * tokensPerChar);
-        var recentP2 = (int)Math.Ceiling(550 * tokensPerChar);
-        var perOldP2 = Math.Max(40, (int)Math.Ceiling(140 * tokensPerChar));
+        // Pass 2 (compressed older summaries + recent 2 summaries + 500-char immediate tail)
+        var recentCountP2 = BatchContextBuilder.CompactRecentSummaryWindow;
+        var tailP2 = (int)Math.Ceiling(BatchContextBuilder.CompactImmediateTailChars * tokensPerChar);
+        var recentP2 = (int)Math.Ceiling(recentCountP2 * 275 * tokensPerChar);
+        var perOldP2 = Math.Max(30, (int)Math.Ceiling((BatchContextBuilder.CompactOldSummaryChars + 20) * tokensPerChar));
         var remP2 = inputBudget - (baseFixed + tailP2 + recentP2);
         var maxP2 = remP2 >= 0
-            ? Math.Min(300, 2 + (remP2 / perOldP2))
-            : Math.Max(1, Math.Min(2, (inputBudget - baseFixed) / Math.Max(1, perOldP2 * 2)));
+            ? Math.Min(300, recentCountP2 + (remP2 / perOldP2))
+            : Math.Max(1, Math.Min(recentCountP2, (inputBudget - baseFixed) / Math.Max(1, perOldP2 * 2)));
 
         maxP2 = Math.Max(maxP1, maxP2);
-        return (Math.Max(1, maxP1), Math.Max(1, maxP2), outputTokens);
+
+        // Single-call full-body capacity (e.g. All-Episodes Consistency Check where full prose of every episode is sent at once)
+        var singleCallBase = OllamaClient.ChatFramingOverheadTokens
+                             + BatchContextBuilder.DraftPromptFrameTokens
+                             + bibleTokens
+                             + SingleCallCheckOutputReserveTokens;
+        var perFullBodyEp = Math.Max(100, (int)Math.Ceiling((wordsPerEpisode + 40) * tokensPerChar));
+        var singleCallRem = usableTotal - singleCallBase;
+        var maxFullBody = singleCallRem > 0
+            ? Math.Clamp(singleCallRem / perFullBodyEp, 1, 200)
+            : 1;
+
+        return new CapacityBreakdown(
+            MaxAllSummaries: Math.Max(1, maxP1),
+            MaxCompressed: Math.Max(1, maxP2),
+            MaxFullBodySingleCall: maxFullBody,
+            RequiredOutputTokens: requiredOutputTokens);
     }
 
     private static int EstimateFinalEpisodeTotalTokens(
@@ -190,49 +228,64 @@ public static class NovelScaleEstimator
         double tokensPerChar)
     {
         var outputTokens = (int)Math.Ceiling(wordsPerEpisode * tokensPerChar) + OutputEnvelopeTokens;
-        var recentCount = Math.Min(5, Math.Max(0, episodeCount - 1));
+        var recentWindow = BatchContextBuilder.DefaultRecentSummaryWindow;
+        var recentCount = Math.Min(recentWindow, Math.Max(0, episodeCount - 1));
         var olderCount = Math.Max(0, episodeCount - 1 - recentCount);
-        var tail = episodeCount > 1 ? (int)Math.Ceiling(1200 * tokensPerChar) : 0;
+        var tail = episodeCount > 1 ? (int)Math.Ceiling(BatchContextBuilder.DefaultImmediateTailChars * tokensPerChar) : 0;
         var recent = (int)Math.Ceiling(recentCount * 270 * tokensPerChar);
-        var older = (int)Math.Ceiling(olderCount * 260 * tokensPerChar);
-        return PromptFrameTokens + bibleTokens + OutlineAndSpoilerGuardTokens + tail + recent + older + outputTokens;
+        var older = (int)Math.Ceiling(olderCount * (BatchContextBuilder.DefaultOlderSummaryChars + 20) * tokensPerChar);
+        return OllamaClient.ChatFramingOverheadTokens
+               + BatchContextBuilder.DraftPromptFrameTokens
+               + bibleTokens
+               + OutlineAndSpoilerGuardTokens
+               + tail
+               + recent
+               + older
+               + outputTokens;
     }
 
-    private static int EstimateStoryBibleTokens(NovelProject novel)
+    private static int EstimateCoreBibleTokens(
+        NovelProject novel,
+        ConsultationSession? consultationSession,
+        string? modelName)
     {
-        var total = OllamaClient.EstimateTokenCount($"{novel.Title} {novel.Genre} {novel.Synopsis}");
-        total += OllamaClient.EstimateTokenCount(novel.Bible.WorldSetting);
-        total += OllamaClient.EstimateTokenCount(novel.Bible.StyleGuide);
-        foreach (var c in novel.Bible.Characters.Where(x => x.IsEnabled))
+        var bibleText = StoryBibleService.BuildCoreBibleTextForTokenEstimate(novel, includeResolvedForeshadowing: false);
+        var bibleTokens = OllamaClient.EstimateRawTextTokenCount(bibleText, modelName);
+
+        // Draft.Prompt includes StyleGuide a second time in the top writing rules block
+        if (!string.IsNullOrWhiteSpace(novel.Bible.StyleGuide))
         {
-            total += OllamaClient.EstimateTokenCount($"{c.Name} {c.Role} {c.Appearance} {c.Personality} {c.SpeechStyle} {c.Abilities} {c.CurrentStatusAndChanges}");
+            bibleTokens += OllamaClient.EstimateRawTextTokenCount(novel.Bible.StyleGuide, modelName);
         }
-        foreach (var r in novel.Bible.Relationships.Where(x => x.IsEnabled))
+
+        if (consultationSession is not null)
         {
-            total += OllamaClient.EstimateTokenCount($"{r.FromCharacterName} {r.ToCharacterName} {r.RelationType} {r.Description}");
+            var conceptText = BuildConfirmedConceptExtraText(consultationSession.Concept);
+            var conceptTokens = OllamaClient.EstimateRawTextTokenCount(conceptText, modelName);
+            bibleTokens = Math.Max(bibleTokens, conceptTokens);
         }
-        foreach (var l in novel.Bible.LoreEntries.Where(x => x.IsEnabled))
-        {
-            total += OllamaClient.EstimateTokenCount($"{l.Name} {l.Summary} {l.Details}");
-        }
-        foreach (var f in novel.Bible.Foreshadowings.Where(x => x.Status == ForeshadowingStatus.Unresolved))
-        {
-            total += OllamaClient.EstimateTokenCount($"{f.Title} {f.Description}");
-        }
-        return total;
+
+        return bibleTokens;
     }
 
-    private static int EstimateConfirmedConceptExtraTokens(NovelConceptDocument concept)
+    private static string BuildConfirmedConceptExtraText(NovelConceptDocument concept)
     {
-        var total = 0;
-        if (concept.WorldSetting.IsConfirmed) total += OllamaClient.EstimateTokenCount(concept.WorldSetting.Value);
-        if (concept.Synopsis.IsConfirmed) total += OllamaClient.EstimateTokenCount(concept.Synopsis.Value);
-        if (concept.EndingPlan.IsConfirmed) total += OllamaClient.EstimateTokenCount(concept.EndingPlan.Value);
+        var sb = new StringBuilder();
+        if (concept.WorldSetting.IsConfirmed && !string.IsNullOrWhiteSpace(concept.WorldSetting.Value))
+            sb.AppendLine(concept.WorldSetting.Value);
+        if (concept.StyleGuide.IsConfirmed && !string.IsNullOrWhiteSpace(concept.StyleGuide.Value))
+            sb.AppendLine(concept.StyleGuide.Value);
+        if (concept.Synopsis.IsConfirmed && !string.IsNullOrWhiteSpace(concept.Synopsis.Value))
+            sb.AppendLine(concept.Synopsis.Value);
+        if (concept.EndingPlan.IsConfirmed && !string.IsNullOrWhiteSpace(concept.EndingPlan.Value))
+            sb.AppendLine(concept.EndingPlan.Value);
         foreach (var c in concept.Characters.Where(x => x.IsConfirmed))
-        {
-            total += OllamaClient.EstimateTokenCount($"{c.Name} {c.Role} {c.Appearance} {c.Personality} {c.SpeechStyle} {c.Notes}");
-        }
-        return total;
+            sb.AppendLine($"{c.Name} {c.Role} {c.Appearance} {c.Personality} {c.SpeechStyle} {c.Abilities} {c.Notes}");
+        foreach (var l in concept.LoreEntries.Where(x => x.IsConfirmed))
+            sb.AppendLine($"{l.Name} {l.Summary} {l.Details}");
+        foreach (var f in concept.Foreshadowings.Where(x => x.IsConfirmed))
+            sb.AppendLine($"{f.Title} {f.Description} {f.PlannedPayoffPoint}");
+        return sb.ToString();
     }
 
     private static bool IsCjkLanguage(string? code)

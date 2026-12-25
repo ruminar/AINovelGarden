@@ -66,7 +66,8 @@ public sealed class PlotGrowthTests : IDisposable
         Assert.Equal(ctx, est.EffectiveContextLength);
         Assert.Equal(expectedWords, est.RecommendedWordsPerEpisode);
         Assert.InRange(est.RecommendedEpisodeCount, minRecEp, maxRecEp);
-        Assert.True(est.MaxEpisodesCompact >= est.MaxEpisodesFullFidelity);
+        Assert.True(est.MaxEpisodesCompressedSummaries >= est.MaxEpisodesAllSummaries);
+        Assert.True(est.MaxEpisodesFullBodySingleCall >= 1);
     }
 
     [Fact]
@@ -87,7 +88,7 @@ public sealed class PlotGrowthTests : IDisposable
         var estOver = NovelScaleEstimator.Estimate(settings8k, novel, requestedWordsPerEpisode: 5000, requestedEpisodeCount: 60, languageCode: "ja");
         Assert.Equal(ScaleFeasibilityLevel.Overcrowded, estOver.FeasibilityLevel);
 
-        // 2. OllamaMaxTokens constraint limits output -> Overcrowded when requested words exceed num_predict
+        // 2. OllamaMaxTokens constraint limits output -> Overcrowded when uncapped RequiredOutputTokens exceeds num_predict
         var settingsSmallPredict = new AppSettings
         {
             TextAiProvider = TextAiProviderKind.Ollama,
@@ -97,12 +98,13 @@ public sealed class PlotGrowthTests : IDisposable
         };
         var estPredictFail = NovelScaleEstimator.Estimate(settingsSmallPredict, novel, requestedWordsPerEpisode: 3000, requestedEpisodeCount: 8, languageCode: "ja");
         Assert.Equal(ScaleFeasibilityLevel.Overcrowded, estPredictFail.FeasibilityLevel);
+        Assert.True(estPredictFail.RequiredOutputTokens > 2000);
         Assert.True(estPredictFail.RecommendedWordsPerEpisode <= 1500);
 
-        // 3. English (Latin ~0.35 tok/char) fits more episodes than Japanese (CJK ~1.1 tok/char) at same context
+        // 3. English (Latin ~0.25-0.30 tok/char) fits more episodes than Japanese (CJK ~0.80-1.10 tok/char) at same context
         var estJa = NovelScaleEstimator.Estimate(settings8k, novel, requestedWordsPerEpisode: 2000, requestedEpisodeCount: 8, languageCode: "ja");
         var estEn = NovelScaleEstimator.Estimate(settings8k, novel, requestedWordsPerEpisode: 2000, requestedEpisodeCount: 8, languageCode: "en");
-        Assert.True(estEn.MaxEpisodesFullFidelity >= estJa.MaxEpisodesFullFidelity);
+        Assert.True(estEn.MaxEpisodesAllSummaries >= estJa.MaxEpisodesAllSummaries);
         Assert.True(estEn.EstimatedTokensAtFinalEpisode < estJa.EstimatedTokensAtFinalEpisode);
 
         // 4. Offline fallback uses DefaultOllamaFallbackContextLength safely
@@ -112,9 +114,110 @@ public sealed class PlotGrowthTests : IDisposable
             OllamaModel = "gemma4:12b",
             OllamaContextLength = null
         };
-        var estOffline = NovelScaleEstimator.Estimate(settingsAuto, novel, detectedOllamaContextLength: null, isOfflineFallback: true, languageCode: "ja");
+        var estOffline = NovelScaleEstimator.Estimate(settingsAuto, novel, ollamaModelInfo: null, runningOllamaContextLength: null, isOfflineFallback: true, languageCode: "ja");
         Assert.True(estOffline.IsOfflineFallback);
+        Assert.True(estOffline.UsedFallbackContext);
         Assert.Equal(AppSettings.DefaultOllamaFallbackContextLength, estOffline.EffectiveContextLength);
+    }
+
+    [Fact]
+    public async Task ContextResolutionAndTokenRates_UnifyNativeVsEffectiveCtx_Allow60kGemma4Check_AndBlockTrueOverflow()
+    {
+        // 1. NEVER confuse model's native theoretical context_length (262144) with active Ollama num_ctx when unset!
+        var unsetSettings = new AppSettings
+        {
+            TextAiProvider = TextAiProviderKind.Ollama,
+            OllamaModel = "gemma4:12b",
+            OllamaContextLength = null
+        };
+        var gemmaShowInfo = new OllamaModelContextInfo(NativeContextLength: 262144, ModelfileNumCtx: null);
+
+        var resolvedFallback = OllamaClient.ResolveEffectiveContextLength(unsetSettings, gemmaShowInfo, runningContextLength: null);
+        Assert.Equal(AppSettings.DefaultOllamaFallbackContextLength, resolvedFallback.EffectiveContextLength);
+        Assert.True(resolvedFallback.UsedFallbackDefault);
+
+        var estWithUnset = NovelScaleEstimator.Estimate(unsetSettings, new NovelProject { Title = "空欄テスト" }, ollamaModelInfo: gemmaShowInfo);
+        Assert.Equal(resolvedFallback.EffectiveContextLength, estWithUnset.EffectiveContextLength);
+
+        // When /api/ps reports a live running context_length, BOTH use it
+        var resolvedRunning = OllamaClient.ResolveEffectiveContextLength(unsetSettings, gemmaShowInfo, runningContextLength: 32768);
+        Assert.Equal(32768, resolvedRunning.EffectiveContextLength);
+        var estWithRunning = NovelScaleEstimator.Estimate(unsetSettings, new NovelProject { Title = "実行中テスト" }, ollamaModelInfo: gemmaShowInfo, runningOllamaContextLength: 32768);
+        Assert.Equal(32768, estWithRunning.EffectiveContextLength);
+
+        // When configured num_ctx exceeds nativeMax, BOTH cap at nativeMax
+        var hugeSettings = new AppSettings { TextAiProvider = TextAiProviderKind.Ollama, OllamaModel = "gemma4:12b", OllamaContextLength = 500000 };
+        var resolvedCapped = OllamaClient.ResolveEffectiveContextLength(hugeSettings, gemmaShowInfo);
+        Assert.Equal(262144, resolvedCapped.EffectiveContextLength);
+        Assert.False(string.IsNullOrWhiteSpace(resolvedCapped.Warning));
+        var estCapped = NovelScaleEstimator.Estimate(hugeSettings, new NovelProject { Title = "上限キャップテスト" }, ollamaModelInfo: gemmaShowInfo);
+        Assert.Equal(262144, estCapped.EffectiveContextLength);
+
+        // 2. Model-family token rates: gemma4 uses 0.80 CJK, qwen3 uses 0.85 CJK, unknown model stays conservative 1.10 CJK
+        Assert.Equal(0.80, OllamaClient.GetTokenRatesForModel("gemma4:12b").CjkTokensPerChar);
+        Assert.Equal(0.85, OllamaClient.GetTokenRatesForModel("qwen3:14b").CjkTokensPerChar);
+        Assert.Equal(1.10, OllamaClient.GetTokenRatesForModel("custom-unknown-llm:7b").CjkTokensPerChar);
+
+        // 3. Story Bible shared token count includes TimelineEvents & Hinted foreshadowings without +64 per-card inflation!
+        var richNovel = new NovelProject { Title = "設定網羅テスト" };
+        richNovel.Bible.TimelineEvents.Add(new TimelineEvent { IsEnabled = true, EpisodeLabel = "第1話", Title = "大事件", Description = new string('あ', 400), CharacterChanges = new string('い', 200) });
+        richNovel.Bible.Foreshadowings.Add(new ForeshadowingEntry { Status = ForeshadowingStatus.Hinted, Title = "示唆済み伏線", Description = new string('う', 400), ResolutionNotes = new string('え', 200) });
+        var coreText = StoryBibleService.BuildCoreBibleTextForTokenEstimate(richNovel);
+        Assert.Contains("大事件", coreText);
+        Assert.Contains("示唆済み伏線", coreText);
+        Assert.Contains(new string('え', 20), coreText);
+
+        // 4. 60,000-char Japanese All-Episodes Consistency Check MUST pass pre-flight on gemma4:12b @ num_ctx=65536!
+        var settings64k = new AppSettings
+        {
+            TextAiProvider = TextAiProviderKind.Ollama,
+            OllamaModel = "gemma4:12b",
+            OllamaContextLength = 65536
+        };
+        var consistency60kPrompt = new string('あ', 60000);
+        var est60k = OllamaClient.EstimateTokenCount(consistency60kPrompt, "gemma4:12b");
+        Assert.InRange(est60k, 45000, 52000); // Comfortably below 65,536 while maintaining ~25% safety margin over ~39.8k actual!
+
+        var est64kScale = NovelScaleEstimator.Estimate(settings64k, new NovelProject { Title = "64kテスト" }, ollamaModelInfo: gemmaShowInfo, requestedWordsPerEpisode: 3000, requestedEpisodeCount: 20, languageCode: "ja");
+        Assert.Equal(ScaleFeasibilityLevel.Comfortable, est64kScale.FeasibilityLevel);
+        Assert.True(est64kScale.MaxEpisodesFullBodySingleCall >= 18); // ~20-21 episodes full-body single call!
+        Assert.True(est64kScale.MaxEpisodesAllSummaries > est64kScale.MaxEpisodesFullBodySingleCall);
+
+        // 5. True overflow (95,000 chars @ num_ctx=65536) MUST throw OllamaContextOverflowException BEFORE sending!
+        var chatCalledOnOverflow = false;
+        using var httpOverflow = new System.Net.Http.HttpClient(new InlineStubHttpHandler(req =>
+        {
+            if (req.RequestUri!.AbsolutePath == "/api/show")
+                return InlineStubHttpHandler.Json("""{"model_info":{"gemma4.context_length":262144}}""");
+            chatCalledOnOverflow = true;
+            return InlineStubHttpHandler.Json("""{"message":{"role":"assistant","content":"ok"},"done":true,"done_reason":"stop","prompt_eval_count":100}""");
+        }));
+        var clientOverflow = new OllamaClient(httpOverflow);
+        await Assert.ThrowsAsync<OllamaContextOverflowException>(() =>
+            clientOverflow.GenerateChatAsync(settings64k, new OllamaChatRequest { Prompt = new string('あ', 95000) }));
+        Assert.False(chatCalledOnOverflow);
+
+        // 6. Server-side silent truncation (prompt_eval_count >= effectiveContextLength) MUST throw OllamaContextOverflowException!
+        using var httpServerTrunc = new System.Net.Http.HttpClient(new InlineStubHttpHandler(req =>
+        {
+            if (req.RequestUri!.AbsolutePath == "/api/show")
+                return InlineStubHttpHandler.Json("""{"model_info":{"gemma4.context_length":262144}}""");
+            return InlineStubHttpHandler.Json("""{"message":{"role":"assistant","content":"truncated"},"done":true,"done_reason":"stop","prompt_eval_count":65536,"eval_count":10}""");
+        }));
+        var clientServerTrunc = new OllamaClient(httpServerTrunc);
+        await Assert.ThrowsAsync<OllamaContextOverflowException>(() =>
+            clientServerTrunc.GenerateChatAsync(settings64k, new OllamaChatRequest { Prompt = consistency60kPrompt }));
+
+        // 7. Normal 60k prompt where server reports actual ~39,814 tokens succeeds cleanly!
+        using var http60kOk = new System.Net.Http.HttpClient(new InlineStubHttpHandler(req =>
+        {
+            if (req.RequestUri!.AbsolutePath == "/api/show")
+                return InlineStubHttpHandler.Json("""{"model_info":{"gemma4.context_length":262144}}""");
+            return InlineStubHttpHandler.Json("""{"message":{"role":"assistant","content":"{\"summary\":\"OK\",\"issues\":[]}"},"done":true,"done_reason":"stop","prompt_eval_count":39814,"eval_count":20}""");
+        }));
+        var client60kOk = new OllamaClient(http60kOk);
+        var okRes = await client60kOk.GenerateChatAsync(settings64k, new OllamaChatRequest { Prompt = consistency60kPrompt });
+        Assert.Equal(39814, okRes.PromptEvalCount);
     }
 
     [Fact]
@@ -1210,6 +1313,16 @@ public sealed class PlotGrowthTests : IDisposable
         thread.Start();
         Assert.True(thread.Join(TimeSpan.FromSeconds(10)), "WPF STA view binding smoke test timed out.");
         Assert.Null(staException);
+    }
+
+    private sealed class InlineStubHttpHandler : System.Net.Http.HttpMessageHandler
+    {
+        private readonly Func<System.Net.Http.HttpRequestMessage, System.Net.Http.HttpResponseMessage> _handler;
+        public InlineStubHttpHandler(Func<System.Net.Http.HttpRequestMessage, System.Net.Http.HttpResponseMessage> handler) => _handler = handler;
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(_handler(request));
+        public static System.Net.Http.HttpResponseMessage Json(string body) =>
+            new(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent(body, System.Text.Encoding.UTF8, "application/json") };
     }
 
     private sealed class ControlledPlotGrowthFakeAiService : INovelAiService

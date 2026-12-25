@@ -533,7 +533,7 @@ public sealed class BatchWritingRunner
                     BatchDraftContextBuildResult builtContext;
                     try
                     {
-                        builtContext = BatchContextBuilder.BuildDraftContext(novel, ordered, episode, effectiveContextTokens);
+                        builtContext = BatchContextBuilder.BuildDraftContext(novel, ordered, episode, effectiveContextTokens, lockedSettings.OllamaModel);
                     }
                     catch (OllamaContextOverflowException ovEx)
                     {
@@ -1200,15 +1200,13 @@ public sealed class BatchWritingRunner
 
     private async Task<int?> ResolveEffectiveContextTokensAsync(AppSettings lockedSettings, CancellationToken ct)
     {
-        if (lockedSettings.OllamaContextLength.HasValue && lockedSettings.OllamaContextLength.Value > 0)
-        {
-            return lockedSettings.OllamaContextLength.Value;
-        }
-
         try
         {
             var info = await _ollamaClient.GetModelContextInfoAsync(lockedSettings, lockedSettings.OllamaModel, ct);
-            return info?.ModelfileNumCtx ?? info?.NativeContextLength;
+            int? runningCtx = lockedSettings.OllamaContextLength is > 0
+                ? null
+                : await _ollamaClient.GetRunningModelContextLengthAsync(lockedSettings, lockedSettings.OllamaModel, ct);
+            return OllamaClient.ResolveEffectiveContextLength(lockedSettings, info, runningCtx).EffectiveContextLength;
         }
         catch (OperationCanceledException)
         {
@@ -1216,7 +1214,7 @@ public sealed class BatchWritingRunner
         }
         catch
         {
-            return null;
+            return OllamaClient.ResolveEffectiveContextLength(lockedSettings, null, null).EffectiveContextLength;
         }
     }
 

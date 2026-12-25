@@ -12,7 +12,8 @@ public sealed partial class MainViewModel
     private string? _plotGrowthLoadedNovelId;
     private bool _isPlotGrowthSessionDirty;
     private bool _suppressPlotGrowthDirty;
-    private int? _detectedPlotScaleOllamaCtx;
+    private OllamaModelContextInfo? _detectedOllamaModelInfo;
+    private int? _detectedOllamaRunningCtx;
     private bool _plotScaleOfflineFallback;
     private PlotScaleEstimate? _currentPlotScaleEstimate;
     private CancellationTokenSource? _plotGrowthCts;
@@ -226,9 +227,15 @@ public sealed partial class MainViewModel
         : LocalizationService.Instance.Format(
             "PlotGrowth.Scale.RecommendedLine",
             _currentPlotScaleEstimate.RecommendedWordsPerEpisode,
-            _currentPlotScaleEstimate.RecommendedEpisodeCount,
-            _currentPlotScaleEstimate.MaxEpisodesFullFidelity,
-            _currentPlotScaleEstimate.MaxEpisodesCompact);
+            _currentPlotScaleEstimate.RecommendedEpisodeCount);
+
+    public string PlotScaleCapacityLimitsDisplay => _currentPlotScaleEstimate is null
+        ? string.Empty
+        : LocalizationService.Instance.Format(
+            "PlotGrowth.Scale.CapacityLimitsLine",
+            _currentPlotScaleEstimate.MaxEpisodesAllSummaries,
+            _currentPlotScaleEstimate.MaxEpisodesCompressedSummaries,
+            _currentPlotScaleEstimate.MaxEpisodesFullBodySingleCall);
 
     public string PlotScaleFeasibilityText => _currentPlotScaleEstimate?.FeasibilityMessage ?? string.Empty;
     public bool IsPlotScaleComfortable => _currentPlotScaleEstimate?.FeasibilityLevel == ScaleFeasibilityLevel.Comfortable;
@@ -475,24 +482,20 @@ public sealed partial class MainViewModel
 
         if (Settings.TextAiProvider == TextAiProviderKind.Ollama)
         {
-            if (Settings.OllamaContextLength is > 0)
+            try
             {
-                _detectedPlotScaleOllamaCtx = Settings.OllamaContextLength.Value;
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+                _detectedOllamaModelInfo = await OllamaClient.GetModelContextInfoAsync(Settings, Settings.OllamaModel, cts.Token);
+                _detectedOllamaRunningCtx = Settings.OllamaContextLength is > 0
+                    ? null
+                    : await OllamaClient.GetRunningModelContextLengthAsync(Settings, Settings.OllamaModel, cts.Token);
+                _plotScaleOfflineFallback = _detectedOllamaModelInfo is null && _detectedOllamaRunningCtx is null;
             }
-            else
+            catch
             {
-                try
-                {
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
-                    var info = await OllamaClient.GetModelContextInfoAsync(Settings, Settings.OllamaModel, cts.Token);
-                    _detectedPlotScaleOllamaCtx = info?.ModelfileNumCtx ?? info?.NativeContextLength;
-                    _plotScaleOfflineFallback = _detectedPlotScaleOllamaCtx is null;
-                }
-                catch
-                {
-                    _detectedPlotScaleOllamaCtx = null;
-                    _plotScaleOfflineFallback = true;
-                }
+                _detectedOllamaModelInfo = null;
+                _detectedOllamaRunningCtx = null;
+                _plotScaleOfflineFallback = true;
             }
         }
 
@@ -565,7 +568,8 @@ public sealed partial class MainViewModel
             Settings,
             SelectedNovel.Model,
             consult,
-            _detectedPlotScaleOllamaCtx,
+            _detectedOllamaModelInfo,
+            _detectedOllamaRunningCtx,
             _plotScaleOfflineFallback,
             _currentPlotGrowthSession.ScaleTarget.TargetWordsPerEpisode,
             _currentPlotGrowthSession.ScaleTarget.TargetEpisodeCount);
@@ -595,6 +599,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(PlotTotalTargetCharsDisplay));
         OnPropertyChanged(nameof(PlotScaleEngineSummary));
         OnPropertyChanged(nameof(PlotScaleRecommendationDisplay));
+        OnPropertyChanged(nameof(PlotScaleCapacityLimitsDisplay));
         OnPropertyChanged(nameof(PlotScaleFeasibilityText));
         OnPropertyChanged(nameof(IsPlotScaleComfortable));
         OnPropertyChanged(nameof(IsPlotScaleCompact));
@@ -796,6 +801,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(PlotTotalTargetCharsDisplay));
         OnPropertyChanged(nameof(PlotScaleEngineSummary));
         OnPropertyChanged(nameof(PlotScaleRecommendationDisplay));
+        OnPropertyChanged(nameof(PlotScaleCapacityLimitsDisplay));
         OnPropertyChanged(nameof(PlotScaleFeasibilityText));
         OnPropertyChanged(nameof(IsPlotScaleComfortable));
         OnPropertyChanged(nameof(IsPlotScaleCompact));

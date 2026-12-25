@@ -24,9 +24,15 @@
 
                     <WrapPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding PlotScaleEngineSummary}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                        <TextBlock Text="{Binding PlotScaleRecommendationDisplay}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                        <TextBlock Text="{Binding PlotScaleRecommendationDisplay}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
                     </WrapPanel>
                 </DockPanel>
+
+                <!-- Row 1b: Capacity Limits (Separated: All-Summary Writing / Compressed Writing / Full-Body Single Call) + Approximation Disclaimer -->
+                <StackPanel Margin="0,0,0,6">
+                    <TextBlock Text="{Binding PlotScaleCapacityLimitsDisplay}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{infra:Loc PlotGrowth.Scale.Disclaimer}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" Opacity="0.85" TextWrapping="Wrap" Margin="0,1,0,0" />
+                </StackPanel>
 
                 <!-- Row 2: Editable Target Words x Episodes + Live 3-Level Feasibility Badge -->
                 <WrapPanel VerticalAlignment="Center" Margin="0,0,0,6">

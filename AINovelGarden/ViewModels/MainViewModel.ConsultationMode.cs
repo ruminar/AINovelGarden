@@ -971,11 +971,14 @@ public sealed partial class MainViewModel
         try
         {
             var info = await OllamaClient.GetModelContextInfoAsync(Settings, Settings.OllamaModel, ct);
-            return info?.ModelfileNumCtx ?? info?.NativeContextLength ?? AppSettings.DefaultOllamaFallbackContextLength;
+            int? runningCtx = Settings.OllamaContextLength is > 0
+                ? null
+                : await OllamaClient.GetRunningModelContextLengthAsync(Settings, Settings.OllamaModel, ct);
+            return Services.OllamaClient.ResolveEffectiveContextLength(Settings, info, runningCtx).EffectiveContextLength;
         }
         catch
         {
-            return AppSettings.DefaultOllamaFallbackContextLength;
+            return Services.OllamaClient.ResolveEffectiveContextLength(Settings, null, null).EffectiveContextLength;
         }
     }
 

@@ -67,11 +67,14 @@ public sealed class PlotScaleTarget
 public sealed record PlotScaleEstimate(
     int EffectiveContextLength,
     bool IsOfflineFallback,
+    bool UsedFallbackContext,
     string EngineSummary,
     int RecommendedWordsPerEpisode,
     int RecommendedEpisodeCount,
-    int MaxEpisodesFullFidelity,
-    int MaxEpisodesCompact,
+    int MaxEpisodesAllSummaries,
+    int MaxEpisodesCompressedSummaries,
+    int MaxEpisodesFullBodySingleCall,
+    int RequiredOutputTokens,
     int EstimatedTokensAtFinalEpisode,
     ScaleFeasibilityLevel FeasibilityLevel,
     string FeasibilityMessage);
