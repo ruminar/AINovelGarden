@@ -77,7 +77,8 @@ public sealed partial class MainViewModel
 
                 if (value == "PlotGrowth" && IsConsultationActive)
                 {
-                    EnsurePlotGrowthLoaded();
+                    NotifyConsultationModeHeaderProperties();
+                    EnsurePlotGrowthLoaded(forceReload: true);
                 }
                 else if (value == "Concept" && IsConsultationActive)
                 {
@@ -352,6 +353,40 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(PlotOrganizedStructureSummary));
     }
 
+    private ConsultationSession? GetConsultationSessionForSelectedNovel(bool createIfMissing = false)
+    {
+        if (SelectedNovel is null)
+        {
+            return null;
+        }
+
+        if (_currentConsultationSession is not null &&
+            string.Equals(_consultationLoadedNovelId, SelectedNovel.Id, StringComparison.Ordinal) &&
+            string.Equals(_currentConsultationSession.NovelId, SelectedNovel.Id, StringComparison.Ordinal))
+        {
+            return _currentConsultationSession;
+        }
+
+        var loaded = Repository.LoadConsultationSession(SelectedNovel.Model);
+        if (loaded is not null)
+        {
+            loaded.EnsureNonNullMembers();
+            return loaded;
+        }
+
+        if (!createIfMissing)
+        {
+            return null;
+        }
+
+        return new ConsultationSession
+        {
+            NovelId = SelectedNovel.Id,
+            SeedPlot = _currentPlotGrowthSession?.CoreSeedPlot ?? string.Empty,
+            IncludeExistingNovelContext = true
+        };
+    }
+
     public void EnsurePlotGrowthLoaded(bool forceReload = false)
     {
         if (SelectedNovel is null)
@@ -364,10 +399,12 @@ public sealed partial class MainViewModel
             string.Equals(_plotGrowthLoadedNovelId, SelectedNovel.Id, StringComparison.Ordinal) &&
             _currentPlotGrowthSession is not null)
         {
+            NotifyConsultationModeHeaderProperties();
             RefreshPlotScaleAndProgress();
             return;
         }
 
+        var isNovelSwitch = !string.Equals(_plotGrowthLoadedNovelId, SelectedNovel.Id, StringComparison.Ordinal);
         _suppressPlotGrowthDirty = true;
         try
         {
@@ -380,10 +417,10 @@ public sealed partial class MainViewModel
             };
             _currentPlotGrowthSession.EnsureNonNullMembers();
 
-            // If brand-new and Consultation Mode already has a SeedPlot, inherit it seamlessly!
+            // If brand-new and Consultation Mode for THIS SAME NOVEL already has a SeedPlot, inherit it seamlessly!
             if (isBrandNew && string.IsNullOrWhiteSpace(_currentPlotGrowthSession.CoreSeedPlot))
             {
-                var consult = _currentConsultationSession ?? Repository.LoadConsultationSession(SelectedNovel.Model);
+                var consult = GetConsultationSessionForSelectedNovel();
                 if (consult is not null && !string.IsNullOrWhiteSpace(consult.SeedPlot))
                 {
                     _currentPlotGrowthSession.CoreSeedPlot = consult.SeedPlot;
@@ -395,9 +432,14 @@ public sealed partial class MainViewModel
             _isPlotGrowthSessionDirty = false;
             PlotGrowthWarningBanner = string.Empty;
             PlotGrowthStatusBanner = string.Empty;
+            if (isNovelSwitch)
+            {
+                PlotGrowthChatInput = string.Empty;
+            }
 
             SyncPlotGrowthToCollections();
             RefreshPlotScaleAndProgress();
+            NotifyConsultationModeHeaderProperties();
             NotifyAllPlotGrowthProperties();
 
             // Trigger non-blocking async Ollama context probe only when Ollama auto-detection is needed
@@ -486,7 +528,7 @@ public sealed partial class MainViewModel
     private void SyncSeedFromConsultation()
     {
         if (SelectedNovel is null || _currentPlotGrowthSession is null) return;
-        var consult = _currentConsultationSession ?? Repository.LoadConsultationSession(SelectedNovel.Model);
+        var consult = GetConsultationSessionForSelectedNovel();
         if (consult is null || string.IsNullOrWhiteSpace(consult.SeedPlot))
         {
             StatusMessage = LocalizationService.Instance.Get("PlotGrowth.Status.NoConsultSeed");
@@ -512,7 +554,7 @@ public sealed partial class MainViewModel
             return;
         }
 
-        var consult = _currentConsultationSession ?? Repository.LoadConsultationSession(SelectedNovel.Model);
+        var consult = GetConsultationSessionForSelectedNovel();
         _currentPlotScaleEstimate = NovelScaleEstimator.Estimate(
             Settings,
             SelectedNovel.Model,
@@ -602,6 +644,10 @@ public sealed partial class MainViewModel
         PlotGrowthTurns.Clear();
         PlotCreativeInvitations.Clear();
         PlotArcBalanceItems.Clear();
+        PlotGrowthChatInput = string.Empty;
+        PlotGrowthStatusBanner = string.Empty;
+        PlotGrowthWarningBanner = string.Empty;
+        NotifyConsultationModeHeaderProperties();
         NotifyAllPlotGrowthProperties();
     }
 
@@ -741,7 +787,7 @@ public sealed partial class MainViewModel
         {
             var effectiveCtx = await ResolveEffectiveContextLengthForConsultationAsync(ct);
             var existingEpisodes = _episodesByNovelId.TryGetValue(novel.Id, out var eps) ? eps : [];
-            var consultSession = _currentConsultationSession ?? Repository.LoadConsultationSession(novel);
+            var consultSession = GetConsultationSessionForSelectedNovel();
 
             var ctxBuild = PlotGrowthContextBuilder.BuildContext(
                 novel,
@@ -851,12 +897,7 @@ public sealed partial class MainViewModel
         ConsultationSession? consultToSync = null;
         if (syncToConsultation)
         {
-            consultToSync = _currentConsultationSession ?? Repository.LoadConsultationSession(SelectedNovel.Model) ?? new ConsultationSession
-            {
-                NovelId = SelectedNovel.Id,
-                SeedPlot = _currentPlotGrowthSession.CoreSeedPlot,
-                IncludeExistingNovelContext = true
-            };
+            consultToSync = GetConsultationSessionForSelectedNovel(createIfMissing: true);
         }
 
         PlotGrowthService.AdoptCharacterProposal(_currentPlotGrowthSession, vm.Model, consultToSync);
@@ -887,12 +928,8 @@ public sealed partial class MainViewModel
     private void SyncPlotCharacterToConsultation(PlotGrowthCharacterViewModel vm)
     {
         if (SelectedNovel is null || _currentPlotGrowthSession is null) return;
-        var consult = _currentConsultationSession ?? Repository.LoadConsultationSession(SelectedNovel.Model) ?? new ConsultationSession
-        {
-            NovelId = SelectedNovel.Id,
-            SeedPlot = _currentPlotGrowthSession.CoreSeedPlot,
-            IncludeExistingNovelContext = true
-        };
+        var consult = GetConsultationSessionForSelectedNovel(createIfMissing: true);
+        if (consult is null) return;
 
         var synced = PlotGrowthService.SyncCharacterToConsultationSession(vm.Model, consult);
         var md = ConsultationConceptService.BuildStandaloneConceptMarkdown(SelectedNovel.Model, consult);
@@ -986,7 +1023,7 @@ public sealed partial class MainViewModel
         {
             var effectiveCtx = await ResolveEffectiveContextLengthForConsultationAsync(ct);
             var existingEpisodes = _episodesByNovelId.TryGetValue(novel.Id, out var eps) ? eps : [];
-            var consult = _currentConsultationSession ?? Repository.LoadConsultationSession(novel);
+            var consult = GetConsultationSessionForSelectedNovel();
             var ctxBuild = PlotGrowthContextBuilder.BuildContext(novel, session, consult, existingEpisodes, string.Empty, effectiveCtx);
 
             var organized = await AiService.OrganizePlotIntoChaptersAsync(
@@ -1068,7 +1105,7 @@ public sealed partial class MainViewModel
             _episodesByNovelId[novel.Id] = episodes;
         }
 
-        var consultSession = _currentConsultationSession ?? Repository.LoadConsultationSession(novel);
+        var consultSession = GetConsultationSessionForSelectedNovel();
         var result = PlotGrowthService.ApplyHandoff(
             Repository,
             novel,

@@ -833,6 +833,8 @@ public sealed partial class MainViewModel
             {
                 SaveCurrentEpisodeIfDirty();
                 SaveCurrentNovelIfDirty();
+                SaveConsultationSessionIfDirty();
+                SavePlotGrowthSessionIfDirty();
                 _suppressAutoSave = true;
                 try
                 {

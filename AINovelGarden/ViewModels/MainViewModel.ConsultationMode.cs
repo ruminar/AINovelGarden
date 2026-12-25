@@ -414,6 +414,7 @@ public sealed partial class MainViewModel
             return;
         }
 
+        var isNovelSwitch = !string.Equals(_consultationLoadedNovelId, SelectedNovel.Id, StringComparison.Ordinal);
         _suppressConsultationDirty = true;
         try
         {
@@ -428,6 +429,10 @@ public sealed partial class MainViewModel
             _isConsultationSessionDirty = false;
             ConsultationModeWarningBanner = string.Empty;
             ConsultationModeStatusBanner = string.Empty;
+            if (isNovelSwitch)
+            {
+                ConceptChatInput = string.Empty;
+            }
 
             SyncConsultationSessionToCollections();
             NotifyAllConsultationProperties();
@@ -500,6 +505,7 @@ public sealed partial class MainViewModel
         ConceptChapterPlans.Clear();
         ConsultationModeStatusBanner = string.Empty;
         ConsultationModeWarningBanner = string.Empty;
+        ConceptChatInput = string.Empty;
         NotifyAllConsultationProperties();
     }
 

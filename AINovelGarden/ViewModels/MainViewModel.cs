@@ -96,6 +96,7 @@ public sealed partial class MainViewModel : ObservableObject
 
                 if (value == "Consultation")
                 {
+                    NotifyConsultationModeHeaderProperties();
                     if (IsPlotGrowthSubModeActive)
                     {
                         EnsurePlotGrowthLoaded();
@@ -309,13 +310,18 @@ public sealed partial class MainViewModel : ObservableObject
                 _bibleSyncedNovelId = null;
                 _batchLoadedNovelId = null;
                 _consultationLoadedNovelId = null;
+                _currentConsultationSession = null;
+                _isConsultationSessionDirty = false;
                 _plotGrowthLoadedNovelId = null;
+                _currentPlotGrowthSession = null;
+                _isPlotGrowthSessionDirty = false;
                 _assetsCollectionsDirty = true;
                 _consultationSynced = false;
 
                 LoadSelectedNovelWorkspace();
                 if (IsConsultationActive)
                 {
+                    NotifyConsultationModeHeaderProperties();
                     if (IsPlotGrowthSubModeActive)
                     {
                         EnsurePlotGrowthLoaded(forceReload: true);

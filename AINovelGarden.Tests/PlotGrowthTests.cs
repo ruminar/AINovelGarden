@@ -610,6 +610,79 @@ public sealed class PlotGrowthTests : IDisposable
     }
 
     [Fact]
+    public async Task SwitchingNovelsInExplorerTree_IsolatesConsultationAndPlotGrowthSessions_AndUpdatesHeaderBadge()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        var novelA = CreateNovel(repo, "作品A");
+        var novelB = CreateNovel(repo, "作品B");
+
+        var consultA = new ConsultationSession
+        {
+            NovelId = novelA.Id,
+            SeedPlot = "作品Aだけの起点プロット"
+        };
+        consultA.Concept.Title.Value = "作品A構想タイトル";
+        repo.SaveConsultationSession(novelA, consultA, "# A");
+
+        var standaloneEp = new NovelEpisode { NovelId = string.Empty, Title = "未所属の話1", BodyText = "独立本文" };
+        repo.SaveEpisode(null, standaloneEp);
+
+        var fakeAi = new ControlledPlotGrowthFakeAiService();
+        var vm = new MainViewModel(paths, aiService: fakeAi);
+        await vm.LoadWorkspaceAsync();
+
+        var nodeA = vm.ExplorerTreeRoots.Single(n => n.Novel?.Id == novelA.Id);
+        var nodeB = vm.ExplorerTreeRoots.Single(n => n.Novel?.Id == novelB.Id);
+
+        // 1. Open Novel A in Consultation (Concept), then switch to PlotGrowth
+        vm.ActivateTreeNode(nodeA);
+        vm.ActiveTab = "Consultation";
+        Assert.Equal("作品A", vm.ConsultationTargetNovelTitle);
+        Assert.Equal("作品Aだけの起点プロット", vm.ConsultationSeedPlot);
+
+        vm.ActiveConsultationSubMode = "PlotGrowth";
+        Assert.Equal("作品A", vm.ConsultationTargetNovelTitle);
+        Assert.Equal("作品Aだけの起点プロット", vm.PlotCoreSeedPlot);
+        Assert.Single(vm.PlotBeats);
+        vm.PlotGrowthChatInput = "作品Aの未送信チャット";
+
+        // 2. Click Novel B in the left tree while staying in PlotGrowth!
+        vm.ActivateTreeNode(nodeB);
+        Assert.Equal(novelB.Id, vm.SelectedNovel?.Id);
+        Assert.Equal("Consultation", vm.ActiveTab);
+        Assert.True(vm.IsPlotGrowthSubModeActive);
+        Assert.Equal("作品B", vm.ConsultationTargetNovelTitle);
+        Assert.Equal(string.Empty, vm.PlotCoreSeedPlot);
+        Assert.Empty(vm.PlotBeats);
+        Assert.Equal(string.Empty, vm.PlotGrowthChatInput);
+
+        // 3. Switch to Concept sub-mode on Novel B -> must also be clean (zero leakage from A!)
+        vm.ActiveConsultationSubMode = "Concept";
+        Assert.Equal("作品B", vm.ConsultationTargetNovelTitle);
+        Assert.Equal(string.Empty, vm.ConsultationSeedPlot);
+        Assert.Equal(string.Empty, vm.ConceptTitle);
+
+        // 4. Switch back to Novel A via left tree -> Novel A's Consultation & PlotGrowth restore cleanly
+        vm.ActivateTreeNode(nodeA);
+        Assert.Equal("作品A", vm.ConsultationTargetNovelTitle);
+        Assert.Equal("作品Aだけの起点プロット", vm.ConsultationSeedPlot);
+        Assert.Equal("作品A構想タイトル", vm.ConceptTitle);
+
+        vm.ActiveConsultationSubMode = "PlotGrowth";
+        Assert.Equal("作品Aだけの起点プロット", vm.PlotCoreSeedPlot);
+
+        // 5. Switch to Standalone episode -> no novel selected, PlotGrowth & Consultation cleared
+        var standaloneRoot = vm.ExplorerTreeRoots.Single(n => n.Kind == ExplorerNodeKind.StandaloneRoot);
+        vm.ActivateTreeNode(standaloneRoot);
+        Assert.Null(vm.SelectedNovel);
+        Assert.False(vm.HasConsultationTargetNovel);
+        Assert.True(vm.HasNoConsultationTargetNovel);
+        Assert.Equal(string.Empty, vm.PlotCoreSeedPlot);
+        Assert.Empty(vm.PlotBeats);
+    }
+
+    [Fact]
     public void ConsultationAndPlotGrowthViews_BindToMainViewModel_WithoutBindingExceptions()
     {
         Exception? staException = null;
