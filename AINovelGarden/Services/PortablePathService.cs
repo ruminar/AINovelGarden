@@ -108,6 +108,12 @@ public sealed partial class PortablePathService
     public string GetNovelConsultationConceptMarkdownPath(string novelFolderName) =>
         Path.Combine(GetNovelDirectory(novelFolderName), "consultation-concept.md");
 
+    public string GetNovelPlotGrowthFilePath(string novelFolderName) =>
+        Path.Combine(GetNovelDirectory(novelFolderName), "plot-growth.json");
+
+    public string GetNovelPlotGrowthMarkdownPath(string novelFolderName) =>
+        Path.Combine(GetNovelDirectory(novelFolderName), "plot-growth.md");
+
     public string GetExportsDirectory(string? novelFolderName) =>
         string.IsNullOrWhiteSpace(novelFolderName)
             ? StandaloneExportsDirectory

@@ -80,6 +80,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (_activeTab == "Consultation" && value != "Consultation")
             {
                 SaveConsultationSessionIfDirty();
+                SavePlotGrowthSessionIfDirty();
             }
 
             if (SetProperty(ref _activeTab, value))
@@ -95,7 +96,14 @@ public sealed partial class MainViewModel : ObservableObject
 
                 if (value == "Consultation")
                 {
-                    EnsureConsultationModeLoaded();
+                    if (IsPlotGrowthSubModeActive)
+                    {
+                        EnsurePlotGrowthLoaded();
+                    }
+                    else
+                    {
+                        EnsureConsultationModeLoaded();
+                    }
                 }
                 else if (value == "Preview")
                 {
@@ -292,6 +300,7 @@ public sealed partial class MainViewModel : ObservableObject
                 SaveCurrentEpisodeIfDirty();
                 SaveCurrentNovelIfDirty();
                 SaveConsultationSessionIfDirty();
+                SavePlotGrowthSessionIfDirty();
             }
 
             if (SetProperty(ref _selectedNovel, value))
@@ -300,13 +309,21 @@ public sealed partial class MainViewModel : ObservableObject
                 _bibleSyncedNovelId = null;
                 _batchLoadedNovelId = null;
                 _consultationLoadedNovelId = null;
+                _plotGrowthLoadedNovelId = null;
                 _assetsCollectionsDirty = true;
                 _consultationSynced = false;
 
                 LoadSelectedNovelWorkspace();
                 if (IsConsultationActive)
                 {
-                    EnsureConsultationModeLoaded(forceReload: true);
+                    if (IsPlotGrowthSubModeActive)
+                    {
+                        EnsurePlotGrowthLoaded(forceReload: true);
+                    }
+                    else
+                    {
+                        EnsureConsultationModeLoaded(forceReload: true);
+                    }
                 }
                 else
                 {
@@ -942,6 +959,7 @@ public sealed partial class MainViewModel : ObservableObject
         CheckForUpdatesCommand = new AsyncRelayCommand(CheckForUpdatesAsync, () => !IsCheckingUpdate && !IsAnyBatchRunning, HandleAsyncError);
         InitializeBatchCommands();
         InitializeConsultationModeCommands();
+        InitializePlotGrowthCommands();
 
         ThemeService.EffectiveThemeChanged += (_, isDark) =>
         {
@@ -1612,7 +1630,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void OnAiGenerationStatusUpdated(object? sender, string status)
     {
-        if ((!IsBusy && !IsConsultationModeBusy) || string.IsNullOrWhiteSpace(status)) return;
+        if ((!IsBusy && !IsConsultationModeBusy && !IsPlotGrowthBusy) || string.IsNullOrWhiteSpace(status)) return;
         var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher is not null && !dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished && dispatcher.Thread.IsAlive && !dispatcher.CheckAccess())
         {
@@ -1620,12 +1638,14 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 if (IsBusy) BusyMessage = status;
                 if (IsConsultationModeBusy) ConsultationModeStatusBanner = status;
+                if (IsPlotGrowthBusy) PlotGrowthStatusBanner = status;
             });
         }
         else
         {
             if (IsBusy) BusyMessage = status;
             if (IsConsultationModeBusy) ConsultationModeStatusBanner = status;
+            if (IsPlotGrowthBusy) PlotGrowthStatusBanner = status;
         }
     }
 

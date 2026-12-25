@@ -37,7 +37,7 @@ public sealed partial class MainViewModel
             return false;
         }
 
-        if ((IsBusy || IsSendingConsultation || IsConsultationModeBusy) &&
+        if ((IsBusy || IsSendingConsultation || IsConsultationModeBusy || IsPlotGrowthBusy) &&
             SelectedNovel is not null &&
             string.Equals(SelectedNovel.Id, novelId, StringComparison.Ordinal))
         {
@@ -59,6 +59,7 @@ public sealed partial class MainViewModel
                 string.Equals(SelectedNovel.Id, novelId, StringComparison.Ordinal))
             {
                 SaveConsultationSessionIfDirty();
+                SavePlotGrowthSessionIfDirty();
                 SaveCurrentNovel(showStatus: false);
             }
         }
@@ -199,7 +200,7 @@ public sealed partial class MainViewModel
         errorMessage = null;
         var loc = LocalizationService.Instance;
 
-        if (IsBusy || IsSendingConsultation || IsConsultationModeBusy || IsBatchRunning)
+        if (IsBusy || IsSendingConsultation || IsConsultationModeBusy || IsPlotGrowthBusy || IsBatchRunning)
         {
             errorMessage = loc.Get("Dialog.CloseBlockedBusy.Body");
             return false;
@@ -212,6 +213,7 @@ public sealed partial class MainViewModel
             if (IsWorkspaceLoaded)
             {
                 SaveConsultationSessionIfDirty();
+                SavePlotGrowthSessionIfDirty();
 
                 if (SelectedEpisode is not null)
                 {
@@ -305,5 +307,14 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(ExportIndentMode));
         OnPropertyChanged(nameof(SelectedUiLanguage));
         NotifyPreviewAppearanceChanged();
+    }
+
+    public void ReleaseEventSubscriptions()
+    {
+        LocalizationService.Instance.LanguageChanged -= OnLocalizationLanguageChanged;
+        if (_windowCoordinator is not null)
+        {
+            _windowCoordinator.BatchLockChanged -= OnCoordinatorBatchLockChanged;
+        }
     }
 }

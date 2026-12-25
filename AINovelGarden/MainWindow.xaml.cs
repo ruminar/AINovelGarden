@@ -96,6 +96,11 @@ public partial class MainWindow : Window, IManagedNovelWindow
             var dlg = new ConsultationHandoffWindow(novel, session) { Owner = this };
             return dlg.ShowDialog() == true ? dlg.ResultOptions : null;
         };
+        _viewModel.ShowPlotGrowthHandoffDialogHandler = (novel, session) =>
+        {
+            var dlg = new PlotGrowthHandoffWindow(novel, session) { Owner = this };
+            return dlg.ShowDialog() == true ? dlg.ResultOptions : null;
+        };
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         LocalizationService.Instance.LanguageChanged += OnWindowLanguageChanged;
         DataContext = _viewModel;
@@ -289,6 +294,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
 
         _closedAfterSave = true;
         LocalizationService.Instance.LanguageChanged -= OnWindowLanguageChanged;
+        _viewModel.ReleaseEventSubscriptions();
         _windowLifetime.Cancel();
     }
 

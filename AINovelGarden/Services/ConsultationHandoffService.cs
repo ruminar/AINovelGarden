@@ -20,6 +20,7 @@ public sealed class ConsultationHandoffOptions
     public bool UpdateLinkedExistingCards { get; set; } = true;
 
     public ConceptStructureHandoffTarget StructureTarget { get; set; } = ConceptStructureHandoffTarget.BatchDraft;
+    public bool PersistConsultationSession { get; set; } = true;
 }
 
 public sealed class ConsultationHandoffResult
@@ -426,9 +427,12 @@ public static class ConsultationHandoffService
             repository.SaveNovel(novel, currentEpisodes.ToList());
         }
 
-        session.LastHandedOffAt = DateTimeOffset.Now;
-        var md = ConsultationConceptService.BuildStandaloneConceptMarkdown(novel, session);
-        repository.SaveConsultationSession(novel, session, md);
+        if (options.PersistConsultationSession)
+        {
+            session.LastHandedOffAt = DateTimeOffset.Now;
+            var md = ConsultationConceptService.BuildStandaloneConceptMarkdown(novel, session);
+            repository.SaveConsultationSession(novel, session, md);
+        }
 
         return result;
     }

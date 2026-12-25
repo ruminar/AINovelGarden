@@ -611,6 +611,7 @@ public static partial class NovelDuplicationService
             saveNovel(newNovel, newEpisodes);
 
             // 7b. Duplicate Consultation Mode session (consultation-session.json & consultation-concept.md) if present
+            Dictionary<string, string> conceptCharIdMap = new(StringComparer.Ordinal);
             var sourceConsultation = repository.LoadConsultationSession(sourceNovel);
             if (sourceConsultation is not null)
             {
@@ -624,9 +625,27 @@ public static partial class NovelDuplicationService
                     foreshadowingIdMap,
                     chapterIdMap,
                     episodeIdMap,
-                    now);
+                    now,
+                    conceptCharIdMap);
                 var conceptMd = ConsultationConceptService.BuildStandaloneConceptMarkdown(newNovel, clonedSession);
                 repository.SaveConsultationSession(newNovel, clonedSession, conceptMd);
+            }
+
+            // 7c. Duplicate Plot Growth session (plot-growth.json & plot-growth.md) if present
+            var sourcePlotGrowth = repository.LoadPlotGrowthSession(sourceNovel);
+            if (sourcePlotGrowth is not null)
+            {
+                ct.ThrowIfCancellationRequested();
+                var clonedPlot = ClonePlotGrowthSessionForDuplicateNovel(
+                    sourcePlotGrowth,
+                    newNovelId,
+                    characterIdMap,
+                    conceptCharIdMap,
+                    chapterIdMap,
+                    episodeIdMap,
+                    now);
+                var plotMd = PlotGrowthService.BuildStandalonePlotGrowthMarkdown(newNovel, clonedPlot);
+                repository.SavePlotGrowthSession(newNovel, clonedPlot, plotMd);
             }
 
             // 8. Persist newly created ReferenceAssets to assets.json last (atomic rollback if it fails)
@@ -851,7 +870,8 @@ public static partial class NovelDuplicationService
         Dictionary<string, string> foreshadowingIdMap,
         Dictionary<string, string> chapterIdMap,
         Dictionary<string, string> episodeIdMap,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        Dictionary<string, string>? conceptCharacterIdMapOut = null)
     {
         source.EnsureNonNullMembers();
         var conceptCardIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -878,6 +898,7 @@ public static partial class NovelDuplicationService
             }
             copy.LinkedStoryBibleId = RemapOptionalId(c.LinkedStoryBibleId, characterIdMap);
             conceptCardIdMap[c.Id] = copy.Id;
+            if (conceptCharacterIdMapOut is not null) conceptCharacterIdMapOut[c.Id] = copy.Id;
             clonedConcept.Characters.Add(copy);
         }
 
@@ -993,6 +1014,115 @@ public static partial class NovelDuplicationService
             Messages = clonedMessages,
             PendingProposals = clonedProposals,
             Digest = clonedDigest,
+            LastHandedOffAt = source.LastHandedOffAt,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+    }
+
+    private static PlotGrowthSession ClonePlotGrowthSessionForDuplicateNovel(
+        PlotGrowthSession source,
+        string newNovelId,
+        Dictionary<string, string> characterIdMap,
+        Dictionary<string, string> conceptCharIdMap,
+        Dictionary<string, string> chapterIdMap,
+        Dictionary<string, string> episodeIdMap,
+        DateTimeOffset now)
+    {
+        source.EnsureNonNullMembers();
+        var beatIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        var turnIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var clonedBeats = new List<PlotBeat>(source.Beats.Count);
+        foreach (var b in source.Beats)
+        {
+            var copy = b.Clone(newId: true);
+            if (string.Equals(copy.Id, b.Id, StringComparison.Ordinal))
+            {
+                copy.Id = $"pbeat-{GenerateUniqueId(8, b.Id)}";
+            }
+            beatIdMap[b.Id] = copy.Id;
+            clonedBeats.Add(copy);
+        }
+
+        var clonedProposals = new List<PlotBeatProposal>(source.PendingProposals.Count);
+        foreach (var p in source.PendingProposals)
+        {
+            var copy = p.Clone(newId: true);
+            copy.InsertAnchorBeatId = RemapOptionalId(p.InsertAnchorBeatId, beatIdMap);
+            clonedProposals.Add(copy);
+        }
+
+        var clonedCharProposals = source.PendingCharacterProposals.Select(p => p.Clone(newId: true)).ToList();
+
+        var clonedChars = new List<PlotGrowthCharacter>(source.AdoptedCharacters.Count);
+        foreach (var c in source.AdoptedCharacters)
+        {
+            var copy = c.Clone(newId: true);
+            copy.LinkedStoryBibleId = RemapOptionalId(c.LinkedStoryBibleId, characterIdMap);
+            copy.LinkedConceptCharacterId = RemapOptionalId(c.LinkedConceptCharacterId, conceptCharIdMap);
+            clonedChars.Add(copy);
+        }
+
+        var clonedMessages = new List<ConsultationTurn>(source.Messages.Count);
+        foreach (var msg in source.Messages)
+        {
+            var newTurnId = $"cturn-{GenerateUniqueId(8, msg.Id)}";
+            turnIdMap[msg.Id] = newTurnId;
+            clonedMessages.Add(new ConsultationTurn
+            {
+                Id = newTurnId,
+                Role = msg.Role,
+                Content = msg.Content,
+                FollowUpQuestions = msg.FollowUpQuestions.ToList(),
+                IsCompactedIntoDigest = msg.IsCompactedIntoDigest,
+                CreatedAt = msg.CreatedAt
+            });
+        }
+
+        var clonedDigest = source.Digest.Clone();
+        clonedDigest.CompactedUpToTurnId = RemapOptionalId(source.Digest.CompactedUpToTurnId, turnIdMap);
+
+        PlotChapterStructureDraft? clonedOrg = null;
+        if (source.OrganizedStructure is not null)
+        {
+            clonedOrg = source.OrganizedStructure.Clone(newIds: true);
+            for (var i = 0; i < source.OrganizedStructure.Chapters.Count && i < clonedOrg.Chapters.Count; i++)
+            {
+                var srcCh = source.OrganizedStructure.Chapters[i];
+                var dstCh = clonedOrg.Chapters[i];
+                dstCh.LinkedChapterId = RemapOptionalId(srcCh.LinkedChapterId, chapterIdMap);
+                for (var j = 0; j < srcCh.Episodes.Count && j < dstCh.Episodes.Count; j++)
+                {
+                    dstCh.Episodes[j].LinkedEpisodeId = RemapOptionalId(srcCh.Episodes[j].LinkedEpisodeId, episodeIdMap);
+                }
+            }
+        }
+
+        return new PlotGrowthSession
+        {
+            SchemaVersion = source.SchemaVersion,
+            SessionId = $"pgrow-{GenerateUniqueId(10, source.SessionId)}",
+            NovelId = newNovelId,
+            CoreSeedPlot = source.CoreSeedPlot,
+            ScaleTarget = new PlotScaleTarget
+            {
+                TargetWordsPerEpisode = source.ScaleTarget.TargetWordsPerEpisode,
+                TargetEpisodeCount = source.ScaleTarget.TargetEpisodeCount,
+                IsUserCustomized = source.ScaleTarget.IsUserCustomized,
+                LastEstimatedContextLength = source.ScaleTarget.LastEstimatedContextLength,
+                LastRecommendedWordsPerEpisode = source.ScaleTarget.LastRecommendedWordsPerEpisode,
+                LastRecommendedEpisodeCount = source.ScaleTarget.LastRecommendedEpisodeCount
+            },
+            IncludeExistingBibleAndConcept = source.IncludeExistingBibleAndConcept,
+            Beats = clonedBeats,
+            PendingProposals = clonedProposals,
+            PendingCharacterProposals = clonedCharProposals,
+            AdoptedCharacters = clonedChars,
+            RejectedProposalNotes = source.RejectedProposalNotes.ToList(),
+            Messages = clonedMessages,
+            Digest = clonedDigest,
+            OrganizedStructure = clonedOrg,
             LastHandedOffAt = source.LastHandedOffAt,
             CreatedAt = now,
             UpdatedAt = now

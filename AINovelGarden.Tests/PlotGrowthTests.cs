@@ -1,0 +1,771 @@
+using System.IO;
+using AINovelGarden.Models;
+using AINovelGarden.Services;
+using AINovelGarden.ViewModels;
+using Xunit;
+
+namespace AINovelGarden.Tests;
+
+public sealed class PlotGrowthTests : IDisposable
+{
+    private readonly string _root;
+
+    public PlotGrowthTests()
+    {
+        _root = Path.Combine(Path.GetTempPath(), "AINovelGarden_PlotGrowthTests_" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(_root);
+        LocalizationService.Instance.ApplyLanguage("ja");
+    }
+
+    public void Dispose()
+    {
+        LocalizationService.Instance.ApplyLanguage(LocalizationService.SystemSettingValue);
+        try
+        {
+            if (Directory.Exists(_root))
+                Directory.Delete(_root, recursive: true);
+        }
+        catch
+        {
+            // Ignore cleanup errors
+        }
+    }
+
+    private static NovelProject CreateNovel(WorkspaceRepository repo, string title = "プロット育成テスト")
+    {
+        var novel = new NovelProject
+        {
+            Title = title,
+            Genre = "学園コメディ",
+            Synopsis = "既存あらすじ",
+            Chapters = [new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" }]
+        };
+        repo.SaveNovel(novel, []);
+        return novel;
+    }
+
+    [Theory]
+    [InlineData(4096, 1500, 3, 5)]
+    [InlineData(8192, 2000, 6, 10)]
+    [InlineData(16384, 3000, 8, 12)]
+    [InlineData(32768, 3000, 10, 15)]
+    [InlineData(65536, 3000, 12, 20)]
+    public void NovelScaleEstimator_OllamaContextLengths_ProduceMonotonicRecommendations(
+        int ctx, int expectedWords, int minRecEp, int maxRecEp)
+    {
+        var settings = new AppSettings
+        {
+            TextAiProvider = TextAiProviderKind.Ollama,
+            OllamaModel = "gemma4:12b",
+            OllamaContextLength = ctx
+        };
+        var novel = new NovelProject { Title = "規模算出テスト" };
+
+        var est = NovelScaleEstimator.Estimate(settings, novel, languageCode: "ja");
+
+        Assert.Equal(ctx, est.EffectiveContextLength);
+        Assert.Equal(expectedWords, est.RecommendedWordsPerEpisode);
+        Assert.InRange(est.RecommendedEpisodeCount, minRecEp, maxRecEp);
+        Assert.True(est.MaxEpisodesCompact >= est.MaxEpisodesFullFidelity);
+    }
+
+    [Fact]
+    public void NovelScaleEstimator_EvaluatesFeasibilityLevels_MaxTokens_LanguageRatio_AndOfflineFallback()
+    {
+        var novel = new NovelProject { Title = "適合度テスト" };
+
+        // 1. Comfortable vs Compact vs Overcrowded at 8192 ctx
+        var settings8k = new AppSettings
+        {
+            TextAiProvider = TextAiProviderKind.Ollama,
+            OllamaModel = "qwen3:8b",
+            OllamaContextLength = 8192
+        };
+        var estComfy = NovelScaleEstimator.Estimate(settings8k, novel, requestedWordsPerEpisode: 2000, requestedEpisodeCount: 2, languageCode: "ja");
+        Assert.Equal(ScaleFeasibilityLevel.Comfortable, estComfy.FeasibilityLevel);
+
+        var estOver = NovelScaleEstimator.Estimate(settings8k, novel, requestedWordsPerEpisode: 5000, requestedEpisodeCount: 60, languageCode: "ja");
+        Assert.Equal(ScaleFeasibilityLevel.Overcrowded, estOver.FeasibilityLevel);
+
+        // 2. OllamaMaxTokens constraint limits output -> Overcrowded when requested words exceed num_predict
+        var settingsSmallPredict = new AppSettings
+        {
+            TextAiProvider = TextAiProviderKind.Ollama,
+            OllamaModel = "gemma4:12b",
+            OllamaContextLength = 32768,
+            OllamaMaxTokens = 2000
+        };
+        var estPredictFail = NovelScaleEstimator.Estimate(settingsSmallPredict, novel, requestedWordsPerEpisode: 3000, requestedEpisodeCount: 8, languageCode: "ja");
+        Assert.Equal(ScaleFeasibilityLevel.Overcrowded, estPredictFail.FeasibilityLevel);
+        Assert.True(estPredictFail.RecommendedWordsPerEpisode <= 1500);
+
+        // 3. English (Latin ~0.35 tok/char) fits more episodes than Japanese (CJK ~1.1 tok/char) at same context
+        var estJa = NovelScaleEstimator.Estimate(settings8k, novel, requestedWordsPerEpisode: 2000, requestedEpisodeCount: 8, languageCode: "ja");
+        var estEn = NovelScaleEstimator.Estimate(settings8k, novel, requestedWordsPerEpisode: 2000, requestedEpisodeCount: 8, languageCode: "en");
+        Assert.True(estEn.MaxEpisodesFullFidelity >= estJa.MaxEpisodesFullFidelity);
+        Assert.True(estEn.EstimatedTokensAtFinalEpisode < estJa.EstimatedTokensAtFinalEpisode);
+
+        // 4. Offline fallback uses DefaultOllamaFallbackContextLength safely
+        var settingsAuto = new AppSettings
+        {
+            TextAiProvider = TextAiProviderKind.Ollama,
+            OllamaModel = "gemma4:12b",
+            OllamaContextLength = null
+        };
+        var estOffline = NovelScaleEstimator.Estimate(settingsAuto, novel, detectedOllamaContextLength: null, isOfflineFallback: true, languageCode: "ja");
+        Assert.True(estOffline.IsOfflineFallback);
+        Assert.Equal(AppSettings.DefaultOllamaFallbackContextLength, estOffline.EffectiveContextLength);
+    }
+
+    [Fact]
+    public void PlotGrowthService_ManagesBeatsRejectionMemoryProgressAndLockedCharacterProtection()
+    {
+        var session = new PlotGrowthSession
+        {
+            CoreSeedPlot = "DeepSeekちゃんが中学校の入学式にランドセルで登校し、猫を出して切り抜ける",
+            ScaleTarget = new PlotScaleTarget { TargetWordsPerEpisode = 3000, TargetEpisodeCount = 10 }
+        };
+
+        PlotGrowthService.EnsureCoreSeedBeat(session);
+        PlotGrowthService.EnsureCoreSeedBeat(session); // idempotent
+        Assert.Single(session.Beats);
+        Assert.True(session.Beats[0].IsCoreSeed);
+        var coreId = session.Beats[0].Id;
+
+        // Adopt proposal anchored BEFORE core seed
+        var prequelProposal = new PlotBeatProposal
+        {
+            Title = "入学式前夜の準備ミス",
+            Summary = "新品の通学カバンを買い忘れてランドセルを磨いてしまう",
+            StoryValue = "ランドセル登校の自然な原因を作る",
+            Angle = PlotExpansionAngle.EveOrPreparation,
+            ArcStage = PlotArcStage.Opening,
+            EstimatedEpisodes = 1.0,
+            InsertAnchorBeatId = coreId,
+            InsertPosition = PlotInsertPosition.Before
+        };
+        var adoptedBefore = PlotGrowthService.AdoptBeatProposal(session, prequelProposal);
+        Assert.Equal(PlotProposalStatus.Adopted, prequelProposal.Status);
+        Assert.Equal(2, session.Beats.Count);
+        Assert.Equal(adoptedBefore.Id, session.Beats[0].Id);
+        Assert.Equal(coreId, session.Beats[1].Id);
+
+        // Reject a proposal -> recorded in rejection memory
+        var rejectedProposal = new PlotBeatProposal
+        {
+            Title = "宇宙人が襲来する",
+            Summary = "急にSF展開になる"
+        };
+        PlotGrowthService.RejectBeatProposal(session, rejectedProposal);
+        Assert.Equal(PlotProposalStatus.Rejected, rejectedProposal.Status);
+        Assert.Single(session.RejectedProposalNotes);
+        Assert.Contains("宇宙人が襲来する", session.RejectedProposalNotes[0]);
+
+        // Progress summary detects underfed volume (2 / 10)
+        var progress = PlotGrowthService.ComputeProgress(session);
+        Assert.Equal(2.0, progress.CurrentEpisodes);
+        Assert.Equal(8.0, progress.MissingEpisodes);
+        Assert.True(progress.IsUnderfed);
+        Assert.Equal(5, progress.StageBalances.Count);
+
+        // New character proposal adoption & Consultation Mode sync (protecting locked card!)
+        var consult = new ConsultationSession();
+        var lockedChar = new ConceptCharacterCard
+        {
+            Name = "風紀委員・黒鉄",
+            Role = "既存確定ロール",
+            Personality = "確定済みの厳格さ",
+            IsConfirmed = true
+        };
+        consult.Concept.Characters.Add(lockedChar);
+
+        var lockedCharProp = new PlotCharacterProposal
+        {
+            Name = "風紀委員・黒鉄",
+            Role = "AIが書き換えようとしたロール",
+            Personality = "別性格",
+            StoryImpact = "対立軸"
+        };
+        PlotGrowthService.AdoptCharacterProposal(session, lockedCharProp, consult);
+        // Locked card in Consultation Mode must remain untouched!
+        Assert.Equal("既存確定ロール", lockedChar.Role);
+        Assert.Equal("確定済みの厳格さ", lockedChar.Personality);
+
+        // Brand-new character proposal creates an unlocked card in Consultation Mode and links ID
+        var newCharProp = new PlotCharacterProposal
+        {
+            Name = "茶トラのタマ",
+            Role = "ランドセルの住猫",
+            Personality = "ふてぶてしいが空気を読む",
+            StoryImpact = "窮地を毎回ひっくり返す"
+        };
+        var adoptedNewChar = PlotGrowthService.AdoptCharacterProposal(session, newCharProp, consult);
+        Assert.False(string.IsNullOrWhiteSpace(adoptedNewChar.LinkedConceptCharacterId));
+        var syncedCard = consult.Concept.Characters.Single(c => c.Id == adoptedNewChar.LinkedConceptCharacterId);
+        Assert.False(syncedCard.IsConfirmed);
+        Assert.Equal("茶トラのタマ", syncedCard.Name);
+        Assert.Equal("ランドセルの住猫", syncedCard.Role);
+    }
+
+    [Fact]
+    public void PlotGrowthService_ApplyHandoff_ExecutesAllThreeRoutesSafelyAndProtectsWrittenEpisodesAndLockedChapters()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        var novel = CreateNovel(repo, "三ルート引き渡しテスト");
+
+        // Create an existing WRITTEN episode on disk, then unload its body (IsBodyLoaded == false)
+        var existingCh = novel.Chapters[0];
+        var writtenEp = new NovelEpisode
+        {
+            NovelId = novel.Id,
+            ChapterId = existingCh.Id,
+            EpisodeNumber = 1,
+            SortOrder = 0,
+            Title = "第1話 既存本文あり",
+            BodyText = "これは既に執筆済みの大切な原稿本文です。"
+        };
+        repo.SaveEpisode(novel, writtenEp);
+        var loadedMetadataOnly = repo.LoadEpisodesForNovel(novel, loadBodies: false);
+        Assert.False(loadedMetadataOnly[0].IsBodyLoaded);
+
+        // Consultation session with a LOCKED chapter of the same title
+        var consult = new ConsultationSession { NovelId = novel.Id };
+        consult.Concept.ChapterPlans.Add(new ConceptChapterPlan
+        {
+            Title = "第1章 確定済みの章",
+            Summary = "変更してはいけない確定章",
+            IsConfirmed = true,
+            Episodes = [new ConceptEpisodeOutline { Title = "確定話", OutlineMemo = "変更不可", IsConfirmed = true }]
+        });
+        repo.SaveConsultationSession(novel, consult, "# concept");
+
+        // Plot Growth session with organized structure + adopted character
+        var plotSession = new PlotGrowthSession
+        {
+            NovelId = novel.Id,
+            CoreSeedPlot = "ランドセルと猫の中学生活",
+            ScaleTarget = new PlotScaleTarget { TargetWordsPerEpisode = 2500, TargetEpisodeCount = 4 },
+            AdoptedCharacters =
+            [
+                new PlotGrowthCharacter
+                {
+                    Name = "隣の席のミカ",
+                    Role = "クラスメイト",
+                    Personality = "ツッコミ役",
+                    StoryImpact = "最初の友人になる"
+                }
+            ],
+            OrganizedStructure = new PlotChapterStructureDraft
+            {
+                Summary = "全2章構成",
+                Chapters =
+                [
+                    new ConceptChapterPlan
+                    {
+                        Order = 0,
+                        Title = "第1章 確定済みの章",
+                        Summary = "上書き試行",
+                        Episodes = [new ConceptEpisodeOutline { Order = 0, Title = "上書き案", OutlineMemo = "上書き試行", TargetWordCount = 2500 }]
+                    },
+                    new ConceptChapterPlan
+                    {
+                        Order = 1,
+                        Title = "第2章 入学式と猫",
+                        Summary = "ランドセル事件から新生活へ",
+                        Episodes =
+                        [
+                            new ConceptEpisodeOutline { Order = 0, Title = "前夜の準備", OutlineMemo = "ランドセルを選ぶ", TargetWordCount = 2500 },
+                            new ConceptEpisodeOutline { Order = 1, Title = "入学式の大騒動", OutlineMemo = "猫が出てきて場が和む", TargetWordCount = 2500 }
+                        ]
+                    }
+                ]
+            }
+        };
+
+        var result = PlotGrowthService.ApplyHandoff(
+            repo,
+            novel,
+            loadedMetadataOnly,
+            plotSession,
+            consult,
+            new PlotGrowthHandoffOptions
+            {
+                SendToConsultationMode = true,
+                SendToBatchDraft = true,
+                SendToNovelTree = true,
+                SyncAdoptedCharactersToConsultation = true,
+                SyncAdoptedCharactersToStoryBible = true
+            });
+
+        // 1. Consultation Mode: locked chapter skipped, unlocked chapter added, character synced
+        var reloadedConsult = repo.LoadConsultationSession(novel)!;
+        Assert.Equal(1, result.SkippedConfirmedConsultationChapters);
+        Assert.Equal(1, result.AddedConsultationChapters);
+        Assert.Equal(1, result.SyncedConsultationCharacters);
+        Assert.Equal("変更してはいけない確定章", reloadedConsult.Concept.ChapterPlans[0].Summary);
+        Assert.Contains(reloadedConsult.Concept.ChapterPlans, c => c.Title == "第2章 入学式と猫");
+        Assert.Contains(reloadedConsult.Concept.Characters, c => c.Name == "隣の席のミカ");
+
+        // 2. Story Bible character added
+        Assert.Equal(1, result.AddedStoryBibleCharacters);
+        Assert.Contains(novel.Bible.Characters, c => c.Name == "隣の席のミカ");
+
+        // 3. Batch Writing draft created with DefaultTargetWordCount = 2500
+        Assert.True(result.BatchDraftUpdated);
+        var batchDraft = repo.LoadBatchPlanDraft(novel)!;
+        Assert.Equal(2500, batchDraft.DefaultTargetWordCount);
+        Assert.Equal(3, batchDraft.Items.Count);
+
+        // 4. Novel Tree: new chapters & unwritten episodes created, existing written episode body intact!
+        Assert.Equal(2, result.AddedTreeChapters);
+        Assert.Equal(3, result.AddedTreeEpisodes);
+        var existingBodyPath = Path.Combine(paths.GetEpisodeDirectory(novel.FolderName, writtenEp.FolderName), "body.txt");
+        Assert.Equal("これは既に執筆済みの大切な原稿本文です。", File.ReadAllText(existingBodyPath));
+
+        // 5. Idempotency: re-running NovelTree handoff does NOT duplicate already-linked chapters/episodes
+        var secondResult = PlotGrowthService.ApplyHandoff(
+            repo,
+            novel,
+            loadedMetadataOnly,
+            plotSession,
+            reloadedConsult,
+            new PlotGrowthHandoffOptions
+            {
+                SendToConsultationMode = false,
+                SendToBatchDraft = false,
+                SendToNovelTree = true,
+                SyncAdoptedCharactersToConsultation = false,
+                SyncAdoptedCharactersToStoryBible = true
+            });
+        Assert.Equal(0, secondResult.AddedTreeChapters);
+        Assert.Equal(0, secondResult.AddedTreeEpisodes);
+        Assert.Equal(0, secondResult.AddedStoryBibleCharacters);
+    }
+
+    [Fact]
+    public void PlotGrowthContextBuilder_PreservesTier1AndThrowsOverflowInsteadOfSilentTruncation()
+    {
+        var novel = new NovelProject { Title = "コンテキストテスト" };
+        novel.Bible.WorldSetting = new string('世', 600);
+
+        var consult = new ConsultationSession();
+        consult.Concept.EndingPlan.Value = "最後はみんな笑顔で中学2年生へ進級する";
+        consult.Concept.EndingPlan.IsConfirmed = true;
+
+        var session = new PlotGrowthSession
+        {
+            CoreSeedPlot = "ランドセルで入学式に行く",
+            IncludeExistingBibleAndConcept = true,
+            RejectedProposalNotes = ["[Episode] 却下済みネタ: 宇宙人展開"]
+        };
+        PlotGrowthService.EnsureCoreSeedBeat(session);
+        session.AdoptedCharacters.Add(new PlotGrowthCharacter { Name = "新キャラA", Role = "ライバル" });
+        for (var i = 0; i < 8; i++)
+        {
+            session.Messages.Add(new ConsultationTurn { Role = i % 2 == 0 ? "user" : "assistant", Content = $"履歴ターン {i} " + new string('あ', 120) });
+        }
+
+        // Plenty of room -> includes Tier 1, confirmed consult, rejected notes, and recent turns
+        var full = PlotGrowthContextBuilder.BuildContext(novel, session, consult, [], "中盤の対立を提案して", 16384);
+        Assert.Contains("ランドセルで入学式に行く", full.AssembledContext);
+        Assert.Contains("最後はみんな笑顔で中学2年生へ進級する", full.AssembledContext);
+        Assert.Contains("却下済みネタ", full.AssembledContext);
+        Assert.Contains("新キャラA", full.AssembledContext);
+        Assert.True(full.IncludedRecentTurnCount > 0);
+
+        // Very tight context where even Tier 1 cannot fit -> must throw OllamaContextOverflowException
+        Assert.Throws<OllamaContextOverflowException>(() =>
+            PlotGrowthContextBuilder.BuildContext(novel, session, consult, [], "テスト", 1000));
+    }
+
+    [Fact]
+    public void NovelAiService_Parsers_HandleValidPlotGrowthAndOrganizeJsonAndResilientErrors()
+    {
+        const string validConsultJson = """
+            {
+              "reply": "とても面白い核ですね！対立軸になる新キャラも1人提案します。",
+              "diagnosisNote": "中盤とクライマックスが不足しています。",
+              "creativeInvitations": [
+                "主人公と対立する新キャラクターが欲しいです",
+                "入学式前夜に起きた小さな事件を追加しませんか？"
+              ],
+              "proposals": [
+                {
+                  "title": "入学式前夜のランドセル磨き",
+                  "summary": "通学カバンを買い忘れたことに気づかずランドセルをピカピカに磨く。",
+                  "storyValue": "当日のハプニングに説得力と可愛げを与える",
+                  "angle": "EveOrPreparation",
+                  "arcStage": "Opening",
+                  "estimatedEpisodes": 1.0,
+                  "insertPosition": "Before",
+                  "involvedCharacters": ["DeepSeekちゃん"]
+                },
+                {
+                  "title": "",
+                  "summary": ""
+                }
+              ],
+              "characterProposals": [
+                {
+                  "name": "風紀委員・黒鉄",
+                  "reading": "くろがね",
+                  "role": "厳格な先輩",
+                  "appearance": "黒縁メガネと腕章",
+                  "personality": "校則第一だが猫に弱い",
+                  "speechStyle": "「校則第3条違反だ！」",
+                  "abilities": "校則暗記",
+                  "storyImpact": "ランドセルを咎める対立役だが猫で陥落する"
+                }
+              ]
+            }
+            """;
+
+        var parsed = NovelAiService.ParsePlotGrowthConsultationResult(validConsultJson, strictJson: true);
+        Assert.Contains("面白い核", parsed.Reply);
+        Assert.Equal(2, parsed.CreativeInvitations.Count);
+        Assert.Single(parsed.Proposals);
+        Assert.Equal("入学式前夜のランドセル磨き", parsed.Proposals[0].Title);
+        Assert.Equal(PlotExpansionAngle.EveOrPreparation, parsed.Proposals[0].Angle);
+        Assert.Single(parsed.CharacterProposals);
+        Assert.Equal("風紀委員・黒鉄", parsed.CharacterProposals[0].Name);
+        Assert.False(string.IsNullOrWhiteSpace(parsed.ParseWarning)); // 1 empty proposal skipped
+
+        const string validOrganizeJson = """
+            {
+              "summary": "全2章・2話の構成案",
+              "chapters": [
+                {
+                  "title": "第1章 ランドセルの朝",
+                  "summary": "入学式までの騒動",
+                  "episodes": [
+                    { "title": "前夜の準備", "outlineMemo": "カバンを買い忘れる", "targetWordCount": 3000 },
+                    { "title": "入学式と猫", "outlineMemo": "猫が出てきて解決", "targetWordCount": 3200 }
+                  ]
+                }
+              ]
+            }
+            """;
+        var organized = NovelAiService.ParsePlotOrganizeStructureResult(validOrganizeJson, 3000);
+        Assert.Single(organized.Chapters);
+        Assert.Equal(2, organized.Chapters[0].Episodes.Count);
+        Assert.Equal(3200, organized.Chapters[0].Episodes[1].TargetWordCount);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            NovelAiService.ParsePlotOrganizeStructureResult("{\"chapters\": []}", 3000));
+    }
+
+    [Fact]
+    public async Task MainViewModel_EndToEnd_SubModeGrowthPersistRestartAndBatchLock()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        var novel = CreateNovel(repo, "ランドセル物語");
+
+        // Pre-populate Consultation Mode seed so Plot Growth inherits it seamlessly
+        var seedConsult = new ConsultationSession
+        {
+            NovelId = novel.Id,
+            SeedPlot = "DeepSeekちゃんが中学校の入学式にランドセルで登校し、猫を取り出して切り抜ける"
+        };
+        repo.SaveConsultationSession(novel, seedConsult, "# seed");
+
+        var fakeAi = new ControlledPlotGrowthFakeAiService();
+        var coordinator = new WindowWorkspaceCoordinator();
+        var vm = new MainViewModel(paths, aiService: fakeAi, windowCoordinator: coordinator);
+        await vm.LoadWorkspaceAsync();
+        vm.SelectedNovel = vm.Novels.Single(n => n.Id == novel.Id);
+        vm.ActiveTab = "Consultation";
+        vm.ActiveConsultationSubMode = "PlotGrowth";
+
+        Assert.True(vm.IsPlotGrowthSubModeActive);
+        Assert.Contains("ランドセル", vm.PlotCoreSeedPlot);
+        Assert.Single(vm.PlotBeats); // Core seed auto-created
+
+        // Customize scale
+        vm.PlotTargetWordsPerEpisode = 3000;
+        vm.PlotTargetEpisodeCount = 10;
+
+        // Ask AI to grow plot -> receives episode proposals, new character proposal, and creative invitations
+        vm.PlotGrowthChatInput = "10話に育てるための新展開や新キャラを自由に提案して";
+        await vm.RunPlotGrowthAiAsync(null, null, vm.PlotGrowthChatInput);
+
+        Assert.Equal(2, vm.PlotGrowthTurns.Count);
+        Assert.Equal(2, vm.PlotCreativeInvitations.Count);
+        Assert.Equal(2, vm.PlotPendingBeatProposals.Count);
+        Assert.Single(vm.PlotPendingCharacterProposals);
+
+        // Adopt first episode proposal and new character proposal
+        vm.AdoptPlotBeatProposalCommand.Execute(vm.PlotPendingBeatProposals[0]);
+        vm.AdoptPlotCharacterProposalCommand.Execute(vm.PlotPendingCharacterProposals[0]);
+
+        Assert.Equal(2, vm.PlotBeats.Count);
+        Assert.Single(vm.PlotAdoptedCharacters);
+        Assert.True(vm.PlotAdoptedCharacters[0].IsSyncedToConsultation);
+
+        // Verify character synced into Consultation Mode immediately!
+        var consultAfterAdopt = repo.LoadConsultationSession(novel)!;
+        Assert.Contains(consultAfterAdopt.Concept.Characters, c => c.Name == "風紀委員・黒鉄");
+
+        // Organize with AI
+        await vm.OrganizePlotWithAiAsync();
+        Assert.True(vm.HasPlotOrganizedStructure);
+        Assert.True(File.Exists(paths.GetNovelPlotGrowthFilePath(novel.FolderName)));
+        Assert.True(File.Exists(paths.GetNovelPlotGrowthMarkdownPath(novel.FolderName)));
+
+        // Verify batch lock disables Plot Growth editing
+        var batchOwnerId = Guid.NewGuid();
+        Assert.True(coordinator.TryAcquireBatchLock(novel.Id, batchOwnerId, out _));
+        Assert.False(vm.CanEditPlotGrowth);
+        coordinator.ReleaseBatchLock(novel.Id, batchOwnerId);
+        Assert.True(vm.CanEditPlotGrowth);
+
+        // Close & simulate restart
+        Assert.True(vm.TrySaveBeforeClose(out var err), err);
+
+        var restarted = new MainViewModel(paths, aiService: fakeAi);
+        await restarted.LoadWorkspaceAsync();
+        restarted.SelectedNovel = restarted.Novels.Single(n => n.Id == novel.Id);
+        restarted.ActiveTab = "Consultation";
+        restarted.ActiveConsultationSubMode = "PlotGrowth";
+
+        Assert.Equal(3000, restarted.PlotTargetWordsPerEpisode);
+        Assert.Equal(10, restarted.PlotTargetEpisodeCount);
+        Assert.Equal(2, restarted.PlotBeats.Count);
+        Assert.Single(restarted.PlotAdoptedCharacters);
+        Assert.Equal(2, restarted.PlotGrowthTurns.Count);
+        Assert.True(restarted.HasPlotOrganizedStructure);
+    }
+
+    [Fact]
+    public async Task NovelDuplication_ClonesPlotGrowthSessionIndependentlyWithRemappedIds()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        var novel = CreateNovel(repo, "複製元プロット作品");
+        var bibleChar = new CharacterProfile { Name = "新キャラX" };
+        novel.Bible.Characters.Add(bibleChar);
+        var ep = new NovelEpisode { NovelId = novel.Id, ChapterId = novel.Chapters[0].Id, EpisodeNumber = 1, Title = "第1話" };
+        repo.SaveNovel(novel, [ep]);
+        repo.SaveEpisode(novel, ep);
+
+        var consult = new ConsultationSession { NovelId = novel.Id };
+        var consultChar = new ConceptCharacterCard { Name = "新キャラX", LinkedStoryBibleId = bibleChar.Id };
+        consult.Concept.Characters.Add(consultChar);
+        repo.SaveConsultationSession(novel, consult, "# consult");
+
+        var plotSession = new PlotGrowthSession
+        {
+            NovelId = novel.Id,
+            CoreSeedPlot = "複製テストの核プロット",
+            Beats = [new PlotBeat { IsCoreSeed = true, Title = "核ビート", Summary = "詳細" }],
+            AdoptedCharacters =
+            [
+                new PlotGrowthCharacter
+                {
+                    Name = "新キャラX",
+                    LinkedConceptCharacterId = consultChar.Id,
+                    LinkedStoryBibleId = bibleChar.Id
+                }
+            ],
+            OrganizedStructure = new PlotChapterStructureDraft
+            {
+                Summary = "構成案",
+                Chapters =
+                [
+                    new ConceptChapterPlan
+                    {
+                        Title = "第1章",
+                        LinkedChapterId = novel.Chapters[0].Id,
+                        Episodes = [new ConceptEpisodeOutline { Title = "第1話", LinkedEpisodeId = ep.Id }]
+                    }
+                ]
+            }
+        };
+        repo.SavePlotGrowthSession(novel, plotSession, "# plot growth");
+
+        var dupResult = await NovelDuplicationService.DuplicateNovelAsync(paths, repo, novel, [ep], [novel.Title]);
+        Assert.True(dupResult.Success, dupResult.ErrorMessage);
+        var clonedNovel = dupResult.DuplicatedNovel!;
+
+        var clonedPlot = repo.LoadPlotGrowthSession(clonedNovel);
+        var clonedConsult = repo.LoadConsultationSession(clonedNovel)!;
+        Assert.NotNull(clonedPlot);
+        Assert.Equal(clonedNovel.Id, clonedPlot!.NovelId);
+        Assert.NotEqual(plotSession.Beats[0].Id, clonedPlot.Beats[0].Id);
+        Assert.NotEqual(plotSession.AdoptedCharacters[0].Id, clonedPlot.AdoptedCharacters[0].Id);
+        Assert.Equal("複製テストの核プロット", clonedPlot.CoreSeedPlot);
+
+        // Linked IDs must be remapped to the cloned novel's objects!
+        Assert.Equal(clonedConsult.Concept.Characters[0].Id, clonedPlot.AdoptedCharacters[0].LinkedConceptCharacterId);
+        Assert.Equal(clonedNovel.Bible.Characters[0].Id, clonedPlot.AdoptedCharacters[0].LinkedStoryBibleId);
+        Assert.Equal(clonedNovel.Chapters[0].Id, clonedPlot.OrganizedStructure!.Chapters[0].LinkedChapterId);
+        Assert.Equal(dupResult.DuplicatedEpisodes[0].Id, clonedPlot.OrganizedStructure.Chapters[0].Episodes[0].LinkedEpisodeId);
+
+        // Editing clone does not affect source
+        clonedPlot.CoreSeedPlot = "複製先だけ変更";
+        repo.SavePlotGrowthSession(clonedNovel, clonedPlot, "# edited");
+        Assert.Equal("複製テストの核プロット", repo.LoadPlotGrowthSession(novel)!.CoreSeedPlot);
+        Assert.True(File.Exists(paths.GetNovelPlotGrowthMarkdownPath(clonedNovel.FolderName)));
+    }
+
+    [Fact]
+    public void ConsultationAndPlotGrowthViews_BindToMainViewModel_WithoutBindingExceptions()
+    {
+        Exception? staException = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var paths = new PortablePathService(_root);
+                var repo = new WorkspaceRepository(paths);
+                var novel = CreateNovel(repo, "WPFバインド検証小説");
+                var fakeAi = new ControlledPlotGrowthFakeAiService();
+                var vm = new MainViewModel(paths, aiService: fakeAi);
+                vm.LoadWorkspaceAsync().GetAwaiter().GetResult();
+                vm.SelectedNovel = vm.Novels.Single(n => n.Id == novel.Id);
+                vm.ActiveTab = "Consultation";
+
+                if (System.Windows.Application.Current is null)
+                {
+                    var app = new System.Windows.Application
+                    {
+                        ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown
+                    };
+                    app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
+                    {
+                        Source = new Uri("pack://application:,,,/AINovelGarden;component/Themes/LightColors.xaml", UriKind.Absolute)
+                    });
+                    app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
+                    {
+                        Source = new Uri("pack://application:,,,/AINovelGarden;component/Themes/NovelGardenTheme.xaml", UriKind.Absolute)
+                    });
+                }
+
+                var view = new AINovelGarden.Views.ConsultationModeView();
+                try
+                {
+                    view.DataContext = vm;
+                    view.Measure(new System.Windows.Size(1280, 800));
+                    view.Arrange(new System.Windows.Rect(0, 0, 1280, 800));
+                    view.UpdateLayout();
+
+                    vm.ActiveConsultationSubMode = "PlotGrowth";
+                    view.Measure(new System.Windows.Size(1280, 800));
+                    view.Arrange(new System.Windows.Rect(0, 0, 1280, 800));
+                    view.UpdateLayout();
+
+                    // Pump dispatcher so deferred DataBindEngine tasks execute and throw if any TwoWay-on-ReadOnly error exists
+                    var frame = new System.Windows.Threading.DispatcherFrame();
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(
+                        System.Windows.Threading.DispatcherPriority.Background,
+                        new Action(() => frame.Continue = false));
+                    System.Windows.Threading.Dispatcher.PushFrame(frame);
+                }
+                finally
+                {
+                    view.DataContext = null;
+                    vm.ReleaseEventSubscriptions();
+                }
+            }
+            catch (Exception ex)
+            {
+                staException = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(10)), "WPF STA view binding smoke test timed out.");
+        Assert.Null(staException);
+    }
+
+    private sealed class ControlledPlotGrowthFakeAiService : INovelAiService
+    {
+        public Task<EpisodeDraftResult> DraftEpisodeAsync(EpisodeDraftRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<EpisodeContinueResult> ContinueEpisodeAsync(EpisodeContinueRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<EpisodeRevisionResult> ReviseEpisodeAsync(EpisodeRevisionRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ConsultationResult> ConsultStoryAsync(ConsultationRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<EpisodeAnalysisResult> AnalyzeEpisodeAndExtractSettingsAsync(NovelProject novel, NovelEpisode episode, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ConsistencyCheckResult> CheckConsistencyAsync(NovelProject novel, IReadOnlyList<NovelEpisode> targetEpisodes, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<RedundancyCheckResult> CheckRedundancyAsync(RedundancyCheckRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<IllustrationProposalResult> ProposeIllustrationsAsync(NovelProject novel, NovelEpisode episode, IReadOnlyList<ReferenceAsset> availableAssets, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+
+        public Task<PlotGrowthConsultationResult> GrowPlotAsync(
+            PlotGrowthConsultationRequest request,
+            AppSettings settings,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new PlotGrowthConsultationResult
+            {
+                Reply = "入学式前夜の伏線と、ランドセルを厳しく咎める風紀委員の対立軸を提案します。",
+                DiagnosisNote = "序盤の動機づけと中盤の対立を足しましょう。",
+                CreativeInvitations =
+                [
+                    "主人公と対立する新キャラクターが欲しいです",
+                    "放課後にクラスメイトと仲良くなる日常回を入れませんか？"
+                ],
+                Proposals =
+                [
+                    new PlotBeatProposal
+                    {
+                        Title = "入学式前夜の準備ミス",
+                        Summary = "新品の通学カバンを買い忘れ、愛用していたランドセルを磨く",
+                        StoryValue = "ランドセル登校の説得力とキャラの可愛さを立てる",
+                        Angle = PlotExpansionAngle.EveOrPreparation,
+                        ArcStage = PlotArcStage.Opening,
+                        EstimatedEpisodes = 1.0,
+                        InsertPosition = PlotInsertPosition.Before
+                    },
+                    new PlotBeatProposal
+                    {
+                        Title = "風紀委員の指導と猫の逆転劇",
+                        Summary = "校門で止められた瞬間にランドセルから猫が顔を出し、実は猫好きの風紀委員が陥落する",
+                        StoryValue = "対立キャラとの化学反応でコメディを加速させる",
+                        Angle = PlotExpansionAngle.NewCharacterArc,
+                        ArcStage = PlotArcStage.Development,
+                        EstimatedEpisodes = 1.5,
+                        InsertPosition = PlotInsertPosition.After
+                    }
+                ],
+                CharacterProposals =
+                [
+                    new PlotCharacterProposal
+                    {
+                        Name = "風紀委員・黒鉄",
+                        Reading = "くろがね",
+                        Role = "厳格だが猫に弱い先輩",
+                        Appearance = "黒縁メガネに風紀委員の腕章",
+                        Personality = "真面目一徹だが動物には甘い",
+                        SpeechStyle = "「校則違反だ！」",
+                        StoryImpact = "ランドセルを咎める最初の壁になる"
+                    }
+                ]
+            });
+        }
+
+        public Task<PlotOrganizeStructureResult> OrganizePlotIntoChaptersAsync(
+            PlotOrganizeStructureRequest request,
+            AppSettings settings,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new PlotOrganizeStructureResult
+            {
+                Summary = "全2章・2話構成に整理しました。",
+                Chapters =
+                [
+                    new ConceptChapterPlan
+                    {
+                        Order = 0,
+                        Title = "第1章 ランドセルと猫の入学式",
+                        Summary = "前夜から入学式当日まで",
+                        Episodes =
+                        [
+                            new ConceptEpisodeOutline { Order = 0, Title = "前夜の準備ミス", OutlineMemo = "ランドセルを磨く", TargetWordCount = request.TargetWordsPerEpisode },
+                            new ConceptEpisodeOutline { Order = 1, Title = "ランドセルから猫", OutlineMemo = "入学式を切り抜ける", TargetWordCount = request.TargetWordsPerEpisode }
+                        ]
+                    }
+                ]
+            });
+        }
+    }
+}

@@ -290,6 +290,7 @@ public sealed partial class MainViewModel
         !IsBusy &&
         !IsSendingConsultation &&
         !IsConsultationModeBusy &&
+        !IsPlotGrowthBusy &&
         BatchPlanItems.Any(i => i.IsCommitted && i.IsIncluded);
 
     public bool CanPauseBatch => _isBatchRunningLocally && !_batchPauseRequested;
@@ -300,6 +301,7 @@ public sealed partial class MainViewModel
         !IsBusy &&
         !IsSendingConsultation &&
         !IsConsultationModeBusy &&
+        !IsPlotGrowthBusy &&
         _currentBatchRunState is not null &&
         _currentBatchRunState.Status is BatchRunStatus.Paused or BatchRunStatus.Failed or BatchRunStatus.Canceled or BatchRunStatus.Running;
 
@@ -1444,6 +1446,8 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(CanSendConsultation));
         OnPropertyChanged(nameof(CanEditConsultationMode));
         OnPropertyChanged(nameof(CanSendConceptConsultation));
+        OnPropertyChanged(nameof(CanEditPlotGrowth));
+        OnPropertyChanged(nameof(CanSendPlotGrowthChat));
         OnPropertyChanged(nameof(CanApplyRedundancySuggestions));
         RelayCommand.RaiseCanExecuteChanged();
     }

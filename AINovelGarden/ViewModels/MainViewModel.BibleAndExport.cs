@@ -611,7 +611,7 @@ public sealed partial class MainViewModel
 
     // --- UI & Synchronized AI Generation Language ---
     public Func<string, string, bool>? ConfirmLanguageChangeHandler { get; set; }
-    public bool CanChangeUiLanguage => !IsBusy && !IsSendingConsultation && !IsConsultationModeBusy && !IsAnyBatchRunning && !(_windowCoordinator?.IsAnyWindowBusy ?? false);
+    public bool CanChangeUiLanguage => !IsBusy && !IsSendingConsultation && !IsConsultationModeBusy && !IsPlotGrowthBusy && !IsAnyBatchRunning && !(_windowCoordinator?.IsAnyWindowBusy ?? false);
 
     public string SelectedUiLanguage
     {
@@ -813,6 +813,7 @@ public sealed partial class MainViewModel
         LoreCategoryOptions[5].DisplayName = loc.Get("Enum.LoreCategory.CultureOrHistory");
         LoreCategoryOptions[6].DisplayName = loc.Get("Enum.LoreCategory.Other");
         RefreshConsultationModeLocalization();
+        RefreshPlotGrowthLocalization();
 
         ForeshadowingStatusOptions[0].DisplayName = loc.Get("Enum.Foreshadowing.Unresolved");
         ForeshadowingStatusOptions[1].DisplayName = loc.Get("Enum.Foreshadowing.Hinted");

@@ -28,6 +28,10 @@ public interface INovelAiService
         => throw new NotSupportedException("Concept extraction is not implemented by this AI service.");
     Task<ConsultationDigestResult> SummarizeConsultationHistoryAsync(ConsultationDigestRequest request, AppSettings settings, CancellationToken ct = default)
         => throw new NotSupportedException("Consultation history summarization is not implemented by this AI service.");
+    Task<PlotGrowthConsultationResult> GrowPlotAsync(PlotGrowthConsultationRequest request, AppSettings settings, CancellationToken ct = default)
+        => throw new NotSupportedException("Plot growth consultation is not implemented by this AI service.");
+    Task<PlotOrganizeStructureResult> OrganizePlotIntoChaptersAsync(PlotOrganizeStructureRequest request, AppSettings settings, CancellationToken ct = default)
+        => throw new NotSupportedException("Plot chapter organization is not implemented by this AI service.");
 }
 
 public interface IAiGenerationStatusReporter
@@ -348,6 +352,86 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
 }
 """;
 
+    private const string PlotGrowthConsultationJsonSchema = """
+{
+  "type": "object",
+  "properties": {
+    "reply": { "type": "string" },
+    "diagnosisNote": { "type": "string" },
+    "creativeInvitations": { "type": "array", "items": { "type": "string" } },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "angle": { "type": "string", "enum": ["FreeIdea", "Backstory", "EveOrPreparation", "JourneyIncident", "CharacterEncounter", "Aftermath", "MidpointConflict", "ForeshadowingAndMystery", "ClimaxAndResolution", "NewCharacterArc"] },
+          "arcStage": { "type": "string", "enum": ["Opening", "Development", "TurningPoint", "Climax", "Ending"] },
+          "insertAnchorBeatId": { "type": "string" },
+          "insertPosition": { "type": "string", "enum": ["Before", "After", "End"] },
+          "estimatedEpisodes": { "type": "number" },
+          "summary": { "type": "string" },
+          "storyValue": { "type": "string" },
+          "involvedCharacters": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["title", "angle", "arcStage", "estimatedEpisodes", "summary", "storyValue"]
+      }
+    },
+    "characterProposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "reading": { "type": "string" },
+          "role": { "type": "string" },
+          "appearance": { "type": "string" },
+          "personality": { "type": "string" },
+          "speechStyle": { "type": "string" },
+          "abilities": { "type": "string" },
+          "storyImpact": { "type": "string" }
+        },
+        "required": ["name", "role", "personality", "storyImpact"]
+      }
+    }
+  },
+  "required": ["reply", "creativeInvitations", "proposals", "characterProposals"]
+}
+""";
+
+    private const string PlotOrganizeStructureJsonSchema = """
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string" },
+    "chapters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "summary": { "type": "string" },
+          "episodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": { "type": "string" },
+                "outlineMemo": { "type": "string" },
+                "targetWordCount": { "type": "integer" }
+              },
+              "required": ["title", "outlineMemo", "targetWordCount"]
+            }
+          }
+        },
+        "required": ["title", "summary", "episodes"]
+      }
+    }
+  },
+  "required": ["summary", "chapters"]
+}
+""";
+
     private readonly AntigravityCliRunner _cliRunner;
     private readonly ISecretStore _secretStore;
     private readonly HttpClient _httpClient;
@@ -503,6 +587,26 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         var prompt = BuildConsultationDigestPrompt(request);
         var raw = await InvokeTextAiAsync(prompt, ConsultationDigestJsonSchema, settings, ct);
         return ParseConsultationDigestResult(raw);
+    }
+
+    public async Task<PlotGrowthConsultationResult> GrowPlotAsync(
+        PlotGrowthConsultationRequest request,
+        AppSettings settings,
+        CancellationToken ct = default)
+    {
+        var prompt = BuildPlotGrowthConsultationPrompt(request);
+        var raw = await InvokeTextAiAsync(prompt, PlotGrowthConsultationJsonSchema, settings, ct);
+        return ParsePlotGrowthConsultationResult(raw, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
+    }
+
+    public async Task<PlotOrganizeStructureResult> OrganizePlotIntoChaptersAsync(
+        PlotOrganizeStructureRequest request,
+        AppSettings settings,
+        CancellationToken ct = default)
+    {
+        var prompt = BuildPlotOrganizeStructurePrompt(request);
+        var raw = await InvokeTextAiAsync(prompt, PlotOrganizeStructureJsonSchema, settings, ct);
+        return ParsePlotOrganizeStructureResult(raw, request.TargetWordsPerEpisode);
     }
 
     private async Task<string> InvokeTextAiAsync(string prompt, string jsonSchema, AppSettings settings, CancellationToken ct)
@@ -1995,6 +2099,309 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
             card.Notes = fallbackText.Trim();
         }
         return card;
+    }
+
+    public static string BuildPlotGrowthConsultationPrompt(PlotGrowthConsultationRequest request)
+    {
+        var loc = LocalizationService.Instance;
+        var guidanceParts = new List<string>();
+        if (request.RequestedAngle.HasValue)
+        {
+            var angleLabel = loc.Get($"PlotGrowth.Angle.{request.RequestedAngle.Value}");
+            guidanceParts.Add(loc.FormatPrompt("Prompt.PlotGrowth.AngleGuideSelected", angleLabel));
+        }
+        if (request.RequestedArcStage.HasValue)
+        {
+            var stageLabel = loc.Get($"PlotGrowth.Arc.{request.RequestedArcStage.Value}");
+            guidanceParts.Add(loc.FormatPrompt("Prompt.PlotGrowth.StageGuideSelected", stageLabel));
+        }
+        if (guidanceParts.Count == 0)
+        {
+            guidanceParts.Add(loc.GetPrompt("Prompt.PlotGrowth.AngleGuideNone"));
+        }
+
+        var userMsg = string.IsNullOrWhiteSpace(request.UserMessage)
+            ? loc.GetPrompt("Common.Unspecified")
+            : request.UserMessage.Trim();
+
+        return loc.FormatPrompt(
+            "Prompt.PlotGrowth.Consult",
+            string.Join("\n", guidanceParts),
+            request.AssembledContext,
+            userMsg);
+    }
+
+    public static string BuildPlotOrganizeStructurePrompt(PlotOrganizeStructureRequest request)
+    {
+        var loc = LocalizationService.Instance;
+        return loc.FormatPrompt(
+            "Prompt.PlotGrowth.Organize",
+            request.TargetEpisodeCount,
+            request.TargetWordsPerEpisode,
+            request.AssembledContext);
+    }
+
+    public static PlotGrowthConsultationResult ParsePlotGrowthConsultationResult(string raw, bool strictJson = false)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        var json = ExtractJsonBlock(raw);
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                if (root.ValueKind == JsonValueKind.Object)
+                {
+                    var reply = TryGetStringProperty(root, "reply")?.Trim() ?? string.Empty;
+                    var diag = TryGetStringProperty(root, "diagnosisNote")?.Trim() ?? string.Empty;
+                    var invitations = ParseStringArrayProperty(root, "creativeInvitations");
+                    var (proposals, skippedEp) = ParsePlotBeatProposalsArray(root, "proposals");
+                    var (charProposals, skippedChar) = ParsePlotCharacterProposalsArray(root, "characterProposals");
+                    var totalSkipped = skippedEp + skippedChar;
+
+                    if (!string.IsNullOrWhiteSpace(reply) || proposals.Count > 0 || charProposals.Count > 0 || invitations.Count > 0)
+                    {
+                        return new PlotGrowthConsultationResult
+                        {
+                            Reply = string.IsNullOrWhiteSpace(reply)
+                                ? LocalizationService.Instance.Get("PlotGrowth.Reply.ProposalsOnlyFallback")
+                                : reply,
+                            DiagnosisNote = diag,
+                            CreativeInvitations = invitations,
+                            Proposals = proposals,
+                            CharacterProposals = charProposals,
+                            ParseWarning = totalSkipped > 0
+                                ? LocalizationService.Instance.Format("Consult.Warning.PartialProposalsSkipped", totalSkipped)
+                                : null
+                        };
+                    }
+                }
+            }
+            catch
+            {
+                // Fall through
+            }
+        }
+
+        if (LooksLikeStructuredPayload(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        return new PlotGrowthConsultationResult
+        {
+            Reply = raw.Trim(),
+            ParseWarning = strictJson ? LocalizationService.Instance.Get("Consult.Warning.PlainTextFallback") : null
+        };
+    }
+
+    public static PlotOrganizeStructureResult ParsePlotOrganizeStructureResult(string raw, int fallbackWordCount)
+    {
+        var json = ExtractJsonBlock(raw);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            var summary = TryGetStringProperty(root, "summary")?.Trim() ?? string.Empty;
+            if (!TryGetPropertyIgnoreCase(root, "chapters", out var chaptersEl) || chaptersEl.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            var chapters = new List<ConceptChapterPlan>();
+            var chOrder = 0;
+            foreach (var chEl in chaptersEl.EnumerateArray())
+            {
+                if (chEl.ValueKind != JsonValueKind.Object) continue;
+                var chTitle = TryGetStringProperty(chEl, "title")?.Trim() ?? string.Empty;
+                var chSummary = TryGetStringProperty(chEl, "summary")?.Trim() ?? string.Empty;
+                var episodes = new List<ConceptEpisodeOutline>();
+
+                if (TryGetPropertyIgnoreCase(chEl, "episodes", out var epsEl) && epsEl.ValueKind == JsonValueKind.Array)
+                {
+                    var epOrder = 0;
+                    foreach (var epEl in epsEl.EnumerateArray())
+                    {
+                        if (epEl.ValueKind != JsonValueKind.Object) continue;
+                        var epTitle = TryGetStringProperty(epEl, "title")?.Trim() ?? string.Empty;
+                        var epOutline = TryGetStringProperty(epEl, "outlineMemo")?.Trim() ?? string.Empty;
+                        if (string.IsNullOrWhiteSpace(epTitle) && string.IsNullOrWhiteSpace(epOutline)) continue;
+
+                        var wc = Math.Clamp(fallbackWordCount <= 0 ? 3000 : fallbackWordCount, 300, 30000);
+                        if (TryGetPropertyIgnoreCase(epEl, "targetWordCount", out var wcEl) &&
+                            wcEl.ValueKind == JsonValueKind.Number &&
+                            wcEl.TryGetInt32(out var parsedWc) &&
+                            parsedWc >= 300 && parsedWc <= 30000)
+                        {
+                            wc = parsedWc;
+                        }
+
+                        episodes.Add(new ConceptEpisodeOutline
+                        {
+                            Order = epOrder++,
+                            Title = string.IsNullOrWhiteSpace(epTitle)
+                                ? LocalizationService.Instance.Format("Common.EpisodeNumberLabel", epOrder)
+                                : epTitle,
+                            OutlineMemo = epOutline,
+                            TargetWordCount = wc
+                        });
+                    }
+                }
+
+                if (episodes.Count == 0 && string.IsNullOrWhiteSpace(chTitle)) continue;
+                chapters.Add(new ConceptChapterPlan
+                {
+                    Order = chOrder++,
+                    Title = string.IsNullOrWhiteSpace(chTitle)
+                        ? LocalizationService.Instance.Format("Common.ChapterNumberLabel", chOrder)
+                        : chTitle,
+                    Summary = chSummary,
+                    Episodes = episodes
+                });
+            }
+
+            if (chapters.Count == 0 || chapters.Sum(c => c.Episodes.Count) == 0)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            return new PlotOrganizeStructureResult
+            {
+                Summary = summary,
+                Chapters = chapters
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+    }
+
+    private static (List<PlotBeatProposal> Proposals, int Skipped) ParsePlotBeatProposalsArray(JsonElement root, string propName)
+    {
+        var list = new List<PlotBeatProposal>();
+        var skipped = 0;
+        if (!TryGetPropertyIgnoreCase(root, propName, out var arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            return (list, skipped);
+        }
+
+        foreach (var item in arr.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) { skipped++; continue; }
+            try
+            {
+                var title = TryGetStringProperty(item, "title")?.Trim() ?? string.Empty;
+                var summary = TryGetStringProperty(item, "summary")?.Trim() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(summary))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                var angleStr = TryGetStringProperty(item, "angle");
+                var angle = !string.IsNullOrWhiteSpace(angleStr) && Enum.TryParse<PlotExpansionAngle>(angleStr.Trim(), ignoreCase: true, out var pa)
+                    ? pa
+                    : PlotExpansionAngle.FreeIdea;
+
+                var stageStr = TryGetStringProperty(item, "arcStage");
+                var stage = !string.IsNullOrWhiteSpace(stageStr) && Enum.TryParse<PlotArcStage>(stageStr.Trim(), ignoreCase: true, out var ps)
+                    ? ps
+                    : PlotArcStage.Development;
+
+                var posStr = TryGetStringProperty(item, "insertPosition");
+                var pos = !string.IsNullOrWhiteSpace(posStr) && Enum.TryParse<PlotInsertPosition>(posStr.Trim(), ignoreCase: true, out var pp)
+                    ? pp
+                    : PlotInsertPosition.End;
+
+                var estEp = 1.0;
+                if (TryGetPropertyIgnoreCase(item, "estimatedEpisodes", out var epEl) &&
+                    epEl.ValueKind == JsonValueKind.Number &&
+                    epEl.TryGetDouble(out var parsedEp) &&
+                    double.IsFinite(parsedEp))
+                {
+                    estEp = Math.Clamp(Math.Round(parsedEp * 2.0) / 2.0, 0.5, 5.0);
+                }
+
+                list.Add(new PlotBeatProposal
+                {
+                    Title = title,
+                    Angle = angle,
+                    ArcStage = stage,
+                    InsertAnchorBeatId = TryGetStringProperty(item, "insertAnchorBeatId")?.Trim(),
+                    InsertPosition = pos,
+                    EstimatedEpisodes = estEp,
+                    Summary = summary,
+                    StoryValue = TryGetStringProperty(item, "storyValue")?.Trim() ?? string.Empty,
+                    InvolvedCharacters = ParseStringArrayProperty(item, "involvedCharacters")
+                });
+            }
+            catch
+            {
+                skipped++;
+            }
+        }
+        return (list, skipped);
+    }
+
+    private static (List<PlotCharacterProposal> Proposals, int Skipped) ParsePlotCharacterProposalsArray(JsonElement root, string propName)
+    {
+        var list = new List<PlotCharacterProposal>();
+        var skipped = 0;
+        if (!TryGetPropertyIgnoreCase(root, propName, out var arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            return (list, skipped);
+        }
+
+        foreach (var item in arr.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) { skipped++; continue; }
+            try
+            {
+                var name = TryGetStringProperty(item, "name")?.Trim() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                list.Add(new PlotCharacterProposal
+                {
+                    Name = name,
+                    Reading = TryGetStringProperty(item, "reading")?.Trim() ?? string.Empty,
+                    Role = TryGetStringProperty(item, "role")?.Trim() ?? string.Empty,
+                    Appearance = TryGetStringProperty(item, "appearance")?.Trim() ?? string.Empty,
+                    Personality = TryGetStringProperty(item, "personality")?.Trim() ?? string.Empty,
+                    SpeechStyle = TryGetStringProperty(item, "speechStyle")?.Trim() ?? string.Empty,
+                    Abilities = TryGetStringProperty(item, "abilities")?.Trim() ?? string.Empty,
+                    StoryImpact = TryGetStringProperty(item, "storyImpact")?.Trim() ?? string.Empty
+                });
+            }
+            catch
+            {
+                skipped++;
+            }
+        }
+        return (list, skipped);
     }
 
     public static string? ExtractJsonBlock(string text)

@@ -66,6 +66,8 @@ public sealed class PanelWidths
     public double? ReferenceAssetDetails { get; set; }
     public double? ConsultationPane { get; set; }
     public double? ConsultationProposalsHeight { get; set; }
+    public double? PlotGrowthPane { get; set; }
+    public double? PlotGrowthChatHeight { get; set; }
 }
 
 public sealed class TreeNavigationState
