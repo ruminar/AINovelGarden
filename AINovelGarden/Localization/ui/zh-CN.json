@@ -1198,5 +1198,8 @@
   "PlotGrowth.Handoff.SyncCharsBible": "将新增角色（{0} 名）注册至设定资料（Story Bible）",
   "PlotGrowth.Handoff.PreviewHeader": "章节结构预览（{0} 章 / {1} 话）",
   "PlotGrowth.Handoff.PartConsult": "构想商谈 {0}章 / 新角色{1}名",
-  "PlotGrowth.Handoff.PartBibleChars": "设定资料 新角色{0}名"
+  "PlotGrowth.Handoff.PartBibleChars": "设定资料 新角色{0}名",
+  "PlotGrowth.Split.PartMiddle": "[第{0}/{1}话・中段] 承接上一话推进局势与转折，引向高潮。",
+  "PlotGrowth.Split.PartLast": "[第{0}/{1}话・后半] 承接前文写出高潮、收束与余韵。",
+  "PlotGrowth.Split.PartFirst": "[第{0}/{1}话・前半] 铺垫背景与事件起因并推进冲突，结局留待下一话。"
 }

@@ -623,10 +623,19 @@ public sealed partial class MainViewModel
         }
     }
 
+    private void InvalidateOrganizedStructure()
+    {
+        if (_currentPlotGrowthSession?.OrganizedStructure is null) return;
+        _currentPlotGrowthSession.OrganizedStructure = null;
+        OnPropertyChanged(nameof(HasPlotOrganizedStructure));
+        OnPropertyChanged(nameof(PlotOrganizedStructureSummary));
+    }
+
     private void MarkPlotGrowthDirty()
     {
         if (_suppressPlotGrowthDirty) return;
         _isPlotGrowthSessionDirty = true;
+        InvalidateOrganizedStructure();
         RefreshPlotScaleAndProgress();
         RelayCommand.RaiseCanExecuteChanged();
     }
@@ -875,6 +884,7 @@ public sealed partial class MainViewModel
     {
         if (_currentPlotGrowthSession is null) return;
         PlotGrowthService.AdoptBeatProposal(_currentPlotGrowthSession, vm.Model);
+        InvalidateOrganizedStructure();
         SyncPlotBeatsToCollection();
         SyncPlotProposalsToCollections();
         RefreshPlotScaleAndProgress();
@@ -1026,13 +1036,19 @@ public sealed partial class MainViewModel
             var consult = GetConsultationSessionForSelectedNovel();
             var ctxBuild = PlotGrowthContextBuilder.BuildContext(novel, session, consult, existingEpisodes, string.Empty, effectiveCtx);
 
+            var progress = PlotGrowthService.ComputeProgress(session);
+            var effectiveTargetEpisodeCount = Math.Clamp(
+                (int)Math.Round(progress.CurrentEpisodes, MidpointRounding.AwayFromZero),
+                1,
+                200);
+
             var organized = await AiService.OrganizePlotIntoChaptersAsync(
                 new PlotOrganizeStructureRequest
                 {
                     Novel = novel,
                     Session = session,
                     AssembledContext = ctxBuild.AssembledContext,
-                    TargetEpisodeCount = session.ScaleTarget.TargetEpisodeCount,
+                    TargetEpisodeCount = effectiveTargetEpisodeCount,
                     TargetWordsPerEpisode = session.ScaleTarget.TargetWordsPerEpisode
                 },
                 Settings,

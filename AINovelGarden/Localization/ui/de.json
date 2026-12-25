@@ -1198,5 +1198,8 @@
   "PlotGrowth.Handoff.SyncCharsBible": "Neue Figuren ({0}) in Story-Bibel eintragen",
   "PlotGrowth.Handoff.PreviewHeader": "Strukturvorschau ({0} Kapitel / {1} Episoden)",
   "PlotGrowth.Handoff.PartConsult": "Konzept {0} Kap. / {1} Fig.",
-  "PlotGrowth.Handoff.PartBibleChars": "Bibel +{0} Fig."
+  "PlotGrowth.Handoff.PartBibleChars": "Bibel +{0} Fig.",
+  "PlotGrowth.Split.PartMiddle": "[Teil {0}/{1} – Mittelteil] An die Vorfolge anknüpfen, Konflikt vertiefen oder wenden und den Höhepunkt vorbereiten.",
+  "PlotGrowth.Split.PartLast": "[Teil {0}/{1} – Finale] Direkt anknüpfen und Höhepunkt, Auflösung sowie Nachklang vollständig ausarbeiten.",
+  "PlotGrowth.Split.PartFirst": "[Teil {0}/{1} – Auftakt] Situation einführen und Konflikt zuspitzen; Auflösung für die nächste Folge aufsparen."
 }

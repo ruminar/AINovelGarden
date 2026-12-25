@@ -1198,5 +1198,8 @@
   "PlotGrowth.Handoff.SyncCharsBible": "採用した新キャラクター（{0} 名）を設定資料（Story Bible）へ登録",
   "PlotGrowth.Handoff.PreviewHeader": "引き渡し対象の章・話構成プレビュー（{0} 章 / {1} 話）",
   "PlotGrowth.Handoff.PartConsult": "構想相談 {0}章 / 新キャラ{1}名",
-  "PlotGrowth.Handoff.PartBibleChars": "設定資料 新キャラ{0}名"
+  "PlotGrowth.Handoff.PartBibleChars": "設定資料 新キャラ{0}名",
+  "PlotGrowth.Split.PartMiddle": "[{0}/{1} 話目・中盤] 前話の展開を受けて事態を深掘り・転換させ、山場へつなぐ。",
+  "PlotGrowth.Split.PartLast": "[{0}/{1} 話目・後半] 前話までの流れを受けてクライマックスと決着・余韻までを描き切る。",
+  "PlotGrowth.Split.PartFirst": "[{0}/{1} 話目・前半] 状況の導入と発端・盛り上がりまでを描き、決着は次話へ引き継ぐ。"
 }

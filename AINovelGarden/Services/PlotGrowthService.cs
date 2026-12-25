@@ -305,21 +305,83 @@ public static class PlotGrowthService
             var (stage, beats) = groupedByStage[chIdx];
             var stageName = loc.Get($"PlotGrowth.Arc.{stage}");
             var chTitle = $"{loc.Format("Common.ChapterNumberLabel", chIdx + 1)}: {stageName}";
+            var episodes = new List<ConceptEpisodeOutline>();
+
+            for (var i = 0; i < beats.Count; i++)
+            {
+                var beat = beats[i];
+                var baseMemo = string.IsNullOrWhiteSpace(beat.StoryValue)
+                    ? beat.Summary.Trim()
+                    : $"{beat.Summary.Trim()}{Environment.NewLine}[{beat.StoryValue.Trim()}]";
+
+                // Combine two consecutive 0.5-episode beats in the same stage into one balanced episode
+                if (beat.EstimatedEpisodes <= 0.5 &&
+                    i + 1 < beats.Count &&
+                    beats[i + 1].EstimatedEpisodes <= 0.5)
+                {
+                    var next = beats[i + 1];
+                    var nextMemo = string.IsNullOrWhiteSpace(next.StoryValue)
+                        ? next.Summary.Trim()
+                        : $"{next.Summary.Trim()}{Environment.NewLine}[{next.StoryValue.Trim()}]";
+
+                    episodes.Add(new ConceptEpisodeOutline
+                    {
+                        Order = episodes.Count,
+                        IsConfirmed = beat.IsConfirmed && next.IsConfirmed,
+                        Title = $"{beat.Title.Trim()} / {next.Title.Trim()}",
+                        OutlineMemo = $"{beat.Title.Trim()}: {baseMemo}{Environment.NewLine}{Environment.NewLine}{next.Title.Trim()}: {nextMemo}",
+                        TargetWordCount = targetWords
+                    });
+                    i++;
+                    continue;
+                }
+
+                // Expand multi-episode beats (e.g., 1.5 -> 2 eps, 2.0 -> 2 eps, 3.0 -> 3 eps) into sequential episodes
+                var partCount = beat.EstimatedEpisodes >= 1.5
+                    ? Math.Clamp((int)Math.Round(beat.EstimatedEpisodes, MidpointRounding.AwayFromZero), 2, 10)
+                    : 1;
+
+                if (partCount == 1)
+                {
+                    episodes.Add(new ConceptEpisodeOutline
+                    {
+                        Order = episodes.Count,
+                        IsConfirmed = beat.IsConfirmed,
+                        Title = beat.Title.Trim(),
+                        OutlineMemo = baseMemo,
+                        TargetWordCount = targetWords
+                    });
+                }
+                else
+                {
+                    for (var part = 1; part <= partCount; part++)
+                    {
+                        var phaseNote = part == 1
+                            ? loc.Format("PlotGrowth.Split.PartFirst", part, partCount)
+                            : part == partCount
+                                ? loc.Format("PlotGrowth.Split.PartLast", part, partCount)
+                                : loc.Format("PlotGrowth.Split.PartMiddle", part, partCount);
+
+                        episodes.Add(new ConceptEpisodeOutline
+                        {
+                            Order = episodes.Count,
+                            IsConfirmed = beat.IsConfirmed,
+                            Title = $"{beat.Title.Trim()} ({part}/{partCount})",
+                            OutlineMemo = string.IsNullOrWhiteSpace(baseMemo)
+                                ? phaseNote
+                                : $"{phaseNote}{Environment.NewLine}{baseMemo}",
+                            TargetWordCount = targetWords
+                        });
+                    }
+                }
+            }
+
             var chPlan = new ConceptChapterPlan
             {
                 Order = chIdx,
                 Title = chTitle,
                 Summary = string.Join(" / ", beats.Select(b => b.Title)),
-                Episodes = beats.Select((b, epIdx) => new ConceptEpisodeOutline
-                {
-                    Order = epIdx,
-                    IsConfirmed = b.IsConfirmed,
-                    Title = b.Title,
-                    OutlineMemo = string.IsNullOrWhiteSpace(b.StoryValue)
-                        ? b.Summary
-                        : $"{b.Summary}{Environment.NewLine}[{b.StoryValue}]",
-                    TargetWordCount = targetWords
-                }).ToList()
+                Episodes = episodes
             };
             chapters.Add(chPlan);
         }

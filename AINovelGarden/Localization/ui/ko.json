@@ -1198,5 +1198,8 @@
   "PlotGrowth.Handoff.SyncCharsBible": "채택한 새 캐릭터 ({0}명)를 설정 자료(Story Bible)에 등록",
   "PlotGrowth.Handoff.PreviewHeader": "장・화 구성 미리보기 ({0}장 / {1}화)",
   "PlotGrowth.Handoff.PartConsult": "구상 상담 {0}장 / 신캐 {1}명",
-  "PlotGrowth.Handoff.PartBibleChars": "설정 자료 신캐 {0}명"
+  "PlotGrowth.Handoff.PartBibleChars": "설정 자료 신캐 {0}명",
+  "PlotGrowth.Split.PartMiddle": "[{0}/{1}화·중반] 이전 화의 전개를 이어받아 사건을 심화·전환하고 절정으로 연결한다.",
+  "PlotGrowth.Split.PartLast": "[{0}/{1}화·후반] 이전 화까지의 흐름을 받아 클라이맥스와 결착·여운까지 완결한다.",
+  "PlotGrowth.Split.PartFirst": "[{0}/{1}화·전반] 상황 도입과 발단·갈등 고조까지 그리고, 결말은 다음 화로 넘긴다."
 }

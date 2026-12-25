@@ -1198,5 +1198,8 @@
   "PlotGrowth.Handoff.SyncCharsBible": "Añadir nuevos personajes ({0}) a la Biblia",
   "PlotGrowth.Handoff.PreviewHeader": "Vista previa ({0} capítulos / {1} episodios)",
   "PlotGrowth.Handoff.PartConsult": "Concepto {0} cap. / {1} pers.",
-  "PlotGrowth.Handoff.PartBibleChars": "Biblia +{0} pers."
+  "PlotGrowth.Handoff.PartBibleChars": "Biblia +{0} pers.",
+  "PlotGrowth.Split.PartMiddle": "[Parte {0}/{1} – Desarrollo] Continuar desde el episodio anterior, profundizar o girar el conflicto y preparar el clímax.",
+  "PlotGrowth.Split.PartLast": "[Parte {0}/{1} – Clímax y cierre] Seguir directamente del episodio anterior hasta el clímax, desenlace y secuelas.",
+  "PlotGrowth.Split.PartFirst": "[Parte {0}/{1} – Inicio] Presentar la situación y escalar el conflicto, dejando la resolución para el siguiente episodio."
 }

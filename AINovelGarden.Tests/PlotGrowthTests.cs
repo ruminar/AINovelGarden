@@ -610,6 +610,90 @@ public sealed class PlotGrowthTests : IDisposable
     }
 
     [Fact]
+    public async Task MultiEpisodeBeats_ExpandIntoMultipleEpisodes_InMechanicalOrganizeAndBatchHandoff_AndInvalidateStaleStructure()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        var novel = CreateNovel(repo, "複数話ビート展開テスト");
+
+        var session = new PlotGrowthSession
+        {
+            NovelId = novel.Id,
+            CoreSeedPlot = "入学式のランドセル騒動",
+            ScaleTarget = new PlotScaleTarget { TargetWordsPerEpisode = 3000, TargetEpisodeCount = 8 },
+            Beats =
+            [
+                new PlotBeat { Order = 0, IsCoreSeed = true, ArcStage = PlotArcStage.Opening, EstimatedEpisodes = 1.0, Title = "入学式と猫", Summary = "ランドセルから猫が出てくる" },
+                new PlotBeat { Order = 1, ArcStage = PlotArcStage.Development, EstimatedEpisodes = 2.0, Title = "風紀委員との対決", Summary = "校則違反を巡る2話連続の騒動", StoryValue = "対立軸を確立する" },
+                new PlotBeat { Order = 2, ArcStage = PlotArcStage.Climax, EstimatedEpisodes = 3.0, Title = "文化祭の大作戦", Summary = "3話かけた山場", StoryValue = "伏線回収" }
+            ]
+        };
+
+        // 1. Mechanical structure expands 1.0 -> 1 ep, 2.0 -> 2 eps, 3.0 -> 3 eps (total = 6 episodes!)
+        var draft = PlotGrowthService.BuildMechanicalStructureFromBeats(session);
+        Assert.Equal(3, draft.Chapters.Count);
+        Assert.Single(draft.Chapters[0].Episodes);
+        Assert.Equal(2, draft.Chapters[1].Episodes.Count);
+        Assert.Equal("風紀委員との対決 (1/2)", draft.Chapters[1].Episodes[0].Title);
+        Assert.Equal("風紀委員との対決 (2/2)", draft.Chapters[1].Episodes[1].Title);
+        Assert.Contains("[1/2", draft.Chapters[1].Episodes[0].OutlineMemo);
+        Assert.Contains("[2/2", draft.Chapters[1].Episodes[1].OutlineMemo);
+        Assert.Equal(3, draft.Chapters[2].Episodes.Count);
+        Assert.Equal("文化祭の大作戦 (1/3)", draft.Chapters[2].Episodes[0].Title);
+        Assert.Equal("文化祭の大作戦 (2/3)", draft.Chapters[2].Episodes[1].Title);
+        Assert.Equal("文化祭の大作戦 (3/3)", draft.Chapters[2].Episodes[2].Title);
+
+        // 2. Direct handoff to Batch Writing (without calling Organize first) expands into all 6 BatchPlanItems!
+        var handoff = PlotGrowthService.ApplyHandoff(
+            repo,
+            novel,
+            [],
+            session,
+            null,
+            new PlotGrowthHandoffOptions
+            {
+                SendToConsultationMode = false,
+                SendToBatchDraft = true,
+                SendToNovelTree = false,
+                SyncAdoptedCharactersToConsultation = false,
+                SyncAdoptedCharactersToStoryBible = false
+            });
+        Assert.True(handoff.BatchDraftUpdated);
+        Assert.Equal(6, handoff.AddedBatchPlanItems);
+        var batchDraft = repo.LoadBatchPlanDraft(novel)!;
+        Assert.Equal(6, batchDraft.Items.Count);
+        Assert.Equal("風紀委員との対決 (1/2)", batchDraft.Items[1].Title);
+        Assert.Equal("風紀委員との対決 (2/2)", batchDraft.Items[2].Title);
+
+        // 3. ViewModel: adopting a new 2.0-episode beat invalidates any previously cached OrganizedStructure!
+        var fakeAi = new ControlledPlotGrowthFakeAiService();
+        var vm = new MainViewModel(paths, aiService: fakeAi);
+        await vm.LoadWorkspaceAsync();
+        vm.SelectedNovel = vm.Novels.Single(n => n.Id == novel.Id);
+        vm.ActiveTab = "Consultation";
+        vm.ActiveConsultationSubMode = "PlotGrowth";
+        vm.PlotCoreSeedPlot = "ランドセルと猫";
+
+        vm.OrganizePlotMechanically();
+        Assert.True(vm.HasPlotOrganizedStructure);
+
+        // Changing beat[0] from 1.0 to 2.0 invalidates stale OrganizedStructure so next handoff re-expands to 2+2+3 = 7 episodes!
+        vm.PlotBeats[0].EstimatedEpisodes = 2.0;
+        Assert.False(vm.HasPlotOrganizedStructure);
+
+        var vmHandoff = vm.ApplyPlotGrowthHandoff(new PlotGrowthHandoffOptions
+        {
+            SendToConsultationMode = false,
+            SendToBatchDraft = true,
+            SendToNovelTree = false,
+            SyncAdoptedCharactersToConsultation = false,
+            SyncAdoptedCharactersToStoryBible = false
+        });
+        Assert.NotNull(vmHandoff);
+        Assert.Equal(7, vmHandoff!.AddedBatchPlanItems);
+    }
+
+    [Fact]
     public async Task ScopeTabNavigation_RemembersNovelAndEpisodeTabs_AppliesUniformlyFromBatch_AndRestoresRecentEpisodeOnManualSwitch()
     {
         var paths = new PortablePathService(_root);

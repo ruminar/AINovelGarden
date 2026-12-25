@@ -1198,5 +1198,8 @@
   "PlotGrowth.Handoff.SyncCharsBible": "Add adopted new characters ({0}) to Story Bible",
   "PlotGrowth.Handoff.PreviewHeader": "Organized Chapter & Episode Preview ({0} chapters / {1} episodes)",
   "PlotGrowth.Handoff.PartConsult": "Concept {0} ch / {1} char(s)",
-  "PlotGrowth.Handoff.PartBibleChars": "Story Bible +{0} char(s)"
+  "PlotGrowth.Handoff.PartBibleChars": "Story Bible +{0} char(s)",
+  "PlotGrowth.Split.PartMiddle": "[Part {0}/{1} - Middle] Build on the previous episode, deepen or twist the conflict, and set up the climax.",
+  "PlotGrowth.Split.PartLast": "[Part {0}/{1} - Climax & Payoff] Continue directly from the previous episode to deliver the climax, resolution, and aftermath.",
+  "PlotGrowth.Split.PartFirst": "[Part {0}/{1} - Setup] Establish the situation and escalate the conflict, leaving the payoff for the next episode."
 }
