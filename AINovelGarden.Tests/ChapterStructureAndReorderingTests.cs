@@ -367,12 +367,14 @@ public sealed class ChapterStructureAndReorderingTests : IDisposable
 
         var novelBNode = vm.ExplorerTreeRoots.First(r => r.Novel?.Id == novelB.Id);
         vm.ActivateTreeNode(novelBNode);
-        Assert.Equal(epB1.Id, vm.SelectedEpisode?.Id);
+        Assert.Equal(novelB.Id, vm.SelectedNovel?.Id);
+        Assert.Null(vm.SelectedEpisode); // Clicking a novel does NOT auto-open an episode
+        Assert.Equal("Consultation", vm.ActiveTab); // Opens remembered novel-scope tab
 
-        // 3. Switch to Story Bible, collapse Novel A and its chapters, then click Novel A ->
-        //    - Returns ActiveTab to "Writing"
-        //    - Restores epA2 (last worked in Novel A, NOT epA1!)
-        //    - Expands Novel A and Ch1 so epA2 is visible!
+        // 3. Switch to Story Bible (updates remembered novel-scope tab to "Bible"),
+        //    collapse Novel A and its chapters, then click Novel A ->
+        //    - Opens Novel A in remembered novel-scope tab ("Bible")
+        //    - Does NOT auto-select an episode or expand collapsed Novel A!
         vm.ActiveTab = "Bible";
         Assert.True(vm.IsBibleActive);
 
@@ -384,20 +386,25 @@ public sealed class ChapterStructureAndReorderingTests : IDisposable
         novelANode.IsExpanded = false;
 
         vm.ActivateTreeNode(novelANode);
-        Assert.Equal("Writing", vm.ActiveTab);
+        Assert.Equal(novelA.Id, vm.SelectedNovel?.Id);
+        Assert.Equal("Bible", vm.ActiveTab);
+        Assert.Null(vm.SelectedEpisode);
+        Assert.False(novelANode.IsExpanded);
+
+        // Manually clicking an episode-scope tab ("Writing") restores epA2 (last worked in Novel A, NOT epA1!)
+        vm.ActiveTab = "Writing";
         Assert.Equal(epA2.Id, vm.SelectedEpisode?.Id);
         Assert.True(novelANode.IsExpanded);
         Assert.True(chA1Node.IsExpanded);
 
-        // 4. Click collapsed Ch2 -> restores epA4 (last worked in Ch2, NOT epA3!) and expands Ch2!
-        vm.ActiveTab = "Bible";
+        // 4. Click collapsed Ch2 -> switches to novel-scope tab WITHOUT auto-selecting an episode!
         chA2Node.IsExpanded = false;
         vm.ActivateTreeNode(chA2Node);
-        Assert.Equal("Writing", vm.ActiveTab);
-        Assert.Equal(epA4.Id, vm.SelectedEpisode?.Id);
-        Assert.True(chA2Node.IsExpanded);
+        Assert.Equal("Bible", vm.ActiveTab);
+        Assert.Null(vm.SelectedEpisode);
+        Assert.False(chA2Node.IsExpanded);
 
-        // 5. Persist & reload -> custom novel display order & last-worked story memory both survive restart!
+        // 5. Persist & reload -> custom novel display order, scope-tab memory & last-worked story memory all survive restart!
         vm.SyncTreeStateToSettings();
         repo.SaveSettings(vm.Settings);
 
@@ -407,13 +414,17 @@ public sealed class ChapterStructureAndReorderingTests : IDisposable
             .Select(r => r.Novel!.Id)
             .ToArray();
         Assert.Equal(expectedNovelIds, reloadedNovelIds);
+        Assert.Equal("Bible", vmReloaded.LastNovelScopeTab);
+        Assert.Equal("Writing", vmReloaded.LastEpisodeScopeTab);
 
         var reloadedNovelANode = vmReloaded.ExplorerTreeRoots.First(r => r.Novel?.Id == novelA.Id);
-        var reloadedChA1Node = reloadedNovelANode.Children.First(c => c.Chapter?.Id == chA1.Id);
-        reloadedChA1Node.IsExpanded = false;
-        vmReloaded.ActivateTreeNode(reloadedChA1Node);
+        vmReloaded.ActivateTreeNode(reloadedNovelANode);
+        Assert.Equal("Bible", vmReloaded.ActiveTab);
+        Assert.Null(vmReloaded.SelectedEpisode);
+
+        // Manually switching to Writing restores epA2 from persisted LastEpisodeIdByNovel!
+        vmReloaded.ActiveTab = "Writing";
         Assert.Equal(epA2.Id, vmReloaded.SelectedEpisode?.Id);
-        Assert.True(reloadedChA1Node.IsExpanded);
     }
 
     [Fact]

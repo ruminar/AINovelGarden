@@ -20,17 +20,21 @@ public sealed record BatchDraftContextBuildResult(
 /// </summary>
 public static class BatchContextBuilder
 {
-    private const int DefaultRecentSummaryWindow = 5;
-    private const int DefaultImmediateTailChars = 1200;
-    private const int CompactImmediateTailChars = 500;
-    private const int CompactOldSummaryChars = 120;
+    internal const int DefaultRecentSummaryWindow = 5;
+    internal const int DefaultImmediateTailChars = 1200;
+    internal const int DefaultOlderSummaryChars = 240;
+    internal const int CompactRecentSummaryWindow = 2;
+    internal const int CompactImmediateTailChars = 500;
+    internal const int CompactOldSummaryChars = 120;
+    internal const int DraftPromptFrameTokens = 800;
     private const int MinOutputHeadroomTokens = 512;
 
     public static BatchDraftContextBuildResult BuildDraftContext(
         NovelProject novel,
         IReadOnlyList<NovelEpisode> allOrderedEpisodes,
         NovelEpisode targetEpisode,
-        int? effectiveContextLengthTokens = null)
+        int? effectiveContextLengthTokens = null,
+        string? modelName = null)
     {
         var loc = LocalizationService.Instance;
         var targetIndex = -1;
@@ -64,11 +68,11 @@ public static class BatchContextBuilder
             pastWritten,
             recentWindow: DefaultRecentSummaryWindow,
             immediateTailChars: DefaultImmediateTailChars,
-            compactOldChars: 240,
+            compactOldChars: DefaultOlderSummaryChars,
             includeOlderDigest: true);
 
         var fullGuidance = BuildBatchGuidance(upcomingPlanned, loc);
-        var estimatedFull = EstimateDraftTokens(fullContext, fullGuidance, targetEpisode.OutlineMemo);
+        var estimatedFull = EstimateDraftTokens(fullContext, fullGuidance, targetEpisode.OutlineMemo, novel.Bible.StyleGuide, modelName);
 
         if (!effectiveContextLengthTokens.HasValue || effectiveContextLengthTokens.Value <= 0)
         {
@@ -85,12 +89,12 @@ public static class BatchContextBuilder
         var compactContext = AssembleContext(
             coreBible,
             pastWritten,
-            recentWindow: 2,
+            recentWindow: CompactRecentSummaryWindow,
             immediateTailChars: CompactImmediateTailChars,
             compactOldChars: CompactOldSummaryChars,
             includeOlderDigest: true);
 
-        var estimatedCompact = EstimateDraftTokens(compactContext, fullGuidance, targetEpisode.OutlineMemo);
+        var estimatedCompact = EstimateDraftTokens(compactContext, fullGuidance, targetEpisode.OutlineMemo, novel.Bible.StyleGuide, modelName);
         if (estimatedCompact <= maxAllowedPromptTokens)
         {
             return new BatchDraftContextBuildResult(compactContext, fullGuidance, estimatedCompact, OlderHistoryCompacted: true);
@@ -105,7 +109,7 @@ public static class BatchContextBuilder
             compactOldChars: 0,
             includeOlderDigest: false);
 
-        var estimatedMinimal = EstimateDraftTokens(minimalHistoryContext, fullGuidance, targetEpisode.OutlineMemo);
+        var estimatedMinimal = EstimateDraftTokens(minimalHistoryContext, fullGuidance, targetEpisode.OutlineMemo, novel.Bible.StyleGuide, modelName);
         if (estimatedMinimal <= maxAllowedPromptTokens)
         {
             return new BatchDraftContextBuildResult(minimalHistoryContext, fullGuidance, estimatedMinimal, OlderHistoryCompacted: true);
@@ -297,13 +301,15 @@ public static class BatchContextBuilder
         return sb.ToString().Trim();
     }
 
-    private static int EstimateDraftTokens(string context, string guidance, string outlineMemo)
+    private static int EstimateDraftTokens(string context, string guidance, string outlineMemo, string? styleGuide, string? modelName)
     {
-        // Include prompt template framing overhead (~550 tokens)
-        return OllamaClient.EstimateTokenCount(context)
-               + OllamaClient.EstimateTokenCount(guidance)
-               + OllamaClient.EstimateTokenCount(outlineMemo)
-               + 550;
+        // Single chat framing overhead (+64) + Draft.Prompt framing (~800) + 2nd StyleGuide insertion in Draft.Prompt rules
+        return OllamaClient.ChatFramingOverheadTokens
+               + DraftPromptFrameTokens
+               + OllamaClient.EstimateRawTextTokenCount(context, modelName)
+               + OllamaClient.EstimateRawTextTokenCount(guidance, modelName)
+               + OllamaClient.EstimateRawTextTokenCount(outlineMemo, modelName)
+               + OllamaClient.EstimateRawTextTokenCount(styleGuide, modelName);
     }
 
     private static string ExtractTail(string? body, int maxChars)

@@ -598,6 +598,138 @@ public sealed class WorkspaceRepository
         }
     }
 
+    public ConsultationSession? LoadConsultationSession(NovelProject novel)
+    {
+        if (string.IsNullOrWhiteSpace(novel.FolderName))
+        {
+            return null;
+        }
+
+        var filePath = _paths.GetNovelConsultationSessionFilePath(novel.FolderName);
+        if (!File.Exists(filePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var json = File.ReadAllText(filePath, Encoding.UTF8);
+            var session = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.ConsultationSession);
+            if (session is not null)
+            {
+                session.NovelId = novel.Id;
+                session.EnsureNonNullMembers();
+            }
+            return session;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public void SaveConsultationSession(NovelProject novel, ConsultationSession session, string? conceptMarkdown = null)
+    {
+        _paths.EnsureDirectories();
+        if (string.IsNullOrWhiteSpace(novel.FolderName))
+        {
+            SaveNovel(novel, []);
+        }
+
+        session.NovelId = novel.Id;
+        session.EnsureNonNullMembers();
+        session.UpdatedAt = DateTimeOffset.Now;
+
+        var filePath = _paths.GetNovelConsultationSessionFilePath(novel.FolderName);
+        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        var json = JsonSerializer.Serialize(session, AppJsonContext.Pretty.ConsultationSession);
+        WriteTextAtomic(filePath, json);
+
+        if (conceptMarkdown is not null)
+        {
+            var mdPath = _paths.GetNovelConsultationConceptMarkdownPath(novel.FolderName);
+            WriteTextAtomic(mdPath, conceptMarkdown);
+        }
+    }
+
+    public PlotGrowthSession? LoadPlotGrowthSession(NovelProject novel)
+    {
+        if (string.IsNullOrWhiteSpace(novel.FolderName))
+        {
+            return null;
+        }
+
+        var filePath = _paths.GetNovelPlotGrowthFilePath(novel.FolderName);
+        if (!File.Exists(filePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var json = File.ReadAllText(filePath, Encoding.UTF8);
+            var session = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.PlotGrowthSession);
+            if (session is not null)
+            {
+                session.NovelId = novel.Id;
+                session.EnsureNonNullMembers();
+            }
+            return session;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public void SavePlotGrowthSession(NovelProject novel, PlotGrowthSession session, string? markdown = null)
+    {
+        _paths.EnsureDirectories();
+        if (string.IsNullOrWhiteSpace(novel.FolderName))
+        {
+            SaveNovel(novel, []);
+        }
+
+        session.NovelId = novel.Id;
+        session.EnsureNonNullMembers();
+        session.UpdatedAt = DateTimeOffset.Now;
+
+        var filePath = _paths.GetNovelPlotGrowthFilePath(novel.FolderName);
+        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        var json = JsonSerializer.Serialize(session, AppJsonContext.Pretty.PlotGrowthSession);
+        WriteTextAtomic(filePath, json);
+
+        if (markdown is not null)
+        {
+            var mdPath = _paths.GetNovelPlotGrowthMarkdownPath(novel.FolderName);
+            WriteTextAtomic(mdPath, markdown);
+        }
+    }
+
+    public void DeleteConsultationAndPlotGrowthSessions(NovelProject novel)
+    {
+        if (string.IsNullOrWhiteSpace(novel.FolderName))
+        {
+            return;
+        }
+
+        var files = new[]
+        {
+            _paths.GetNovelConsultationSessionFilePath(novel.FolderName),
+            _paths.GetNovelConsultationConceptMarkdownPath(novel.FolderName),
+            _paths.GetNovelPlotGrowthFilePath(novel.FolderName),
+            _paths.GetNovelPlotGrowthMarkdownPath(novel.FolderName)
+        };
+
+        foreach (var path in files)
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
     private static void WriteTextAtomic(string targetPath, string content)
     {
         var dir = Path.GetDirectoryName(targetPath);

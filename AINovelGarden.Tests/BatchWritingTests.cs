@@ -834,9 +834,10 @@ public sealed class BatchWritingTests : IDisposable
 
         var nodeA = vm.ExplorerTreeRoots.Single(n => n.Kind == ExplorerNodeKind.Novel && n.Novel?.Id == novelA.Id);
         var nodeB = vm.ExplorerTreeRoots.Single(n => n.Kind == ExplorerNodeKind.Novel && n.Novel?.Id == novelB.Id);
+        var epA1Node = nodeA.Children.Single().Children.Single(e => e.Episode?.Id == epA1.Id);
 
         // Select epA1 under novelA (novelA and its chapter are expanded)
-        vm.ActivateTreeNode(nodeA);
+        vm.ActivateTreeNode(epA1Node);
         Assert.Equal(epA1.Id, vm.SelectedEpisode?.Id);
         Assert.True(nodeA.IsExpanded);
 
@@ -850,16 +851,19 @@ public sealed class BatchWritingTests : IDisposable
         Assert.False(nodeA.IsExpanded);
         Assert.Equal(epA1.Id, vm.SelectedEpisode?.Id);
 
-        // Clicking another novel (novelB) opens novelB to its last-worked story while novelA stays collapsed!
+        // Clicking another novel (novelB) selects novelB in novel-scope tab without auto-expanding or auto-opening an episode
+        nodeB.IsExpanded = false;
         vm.SelectedTreeNode = nodeB;
+        Assert.Equal(novelB.Id, vm.SelectedNovel?.Id);
+        Assert.Null(vm.SelectedEpisode);
+        Assert.False(nodeB.IsExpanded);
+        Assert.False(nodeA.IsExpanded);
+
+        // Manually switching to Writing restores novelB's last-worked episode (epB1) and expands novelB!
+        vm.ActiveTab = "Writing";
         Assert.True(nodeB.IsExpanded);
         Assert.Equal(epB1.Id, vm.SelectedEpisode?.Id);
         Assert.False(nodeA.IsExpanded);
-
-        // Clicking novelA's row again re-expands novelA to reveal epA1!
-        vm.ActivateTreeNode(nodeA);
-        Assert.True(nodeA.IsExpanded);
-        Assert.Equal(epA1.Id, vm.SelectedEpisode?.Id);
     }
 
     [Fact]

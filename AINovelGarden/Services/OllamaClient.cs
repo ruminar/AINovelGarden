@@ -85,11 +85,24 @@ public sealed class OllamaContextOverflowException : InvalidOperationException
     }
 }
 
+public readonly record struct TokenEstimationRates(
+    double CjkTokensPerChar,
+    double LatinTokensPerChar,
+    double WhitespaceTokensPerChar);
+
+public sealed record OllamaEffectiveContextResolution(
+    int EffectiveContextLength,
+    int? NativeContextLength,
+    bool UsedFallbackDefault,
+    string? Warning);
+
 public interface IOllamaClient
 {
     Task<OllamaConnectionTestResult> TestConnectionAsync(AppSettings settings, CancellationToken ct = default);
     Task<IReadOnlyList<OllamaModelInfo>> ListModelsAsync(AppSettings settings, CancellationToken ct = default);
     Task<OllamaModelContextInfo?> GetModelContextInfoAsync(AppSettings settings, string modelName, CancellationToken ct = default);
+    Task<int?> GetRunningModelContextLengthAsync(AppSettings settings, string modelName, CancellationToken ct = default)
+        => Task.FromResult<int?>(null);
     Task<OllamaChatResult> GenerateChatAsync(AppSettings settings, OllamaChatRequest request, CancellationToken ct = default);
     Task UnloadModelAsync(AppSettings settings, CancellationToken ct = default);
     void InvalidateModelInfoCache();
@@ -144,29 +157,136 @@ public sealed partial class OllamaClient : IOllamaClient
         return uri.GetLeftPart(UriPartial.Authority) + uri.AbsolutePath.TrimEnd('/');
     }
 
-    public static int EstimateTokenCount(string? text)
+    public const int ChatFramingOverheadTokens = 64;
+
+    /// <summary>
+    /// Returns conservative, model-family-aware token-per-character estimation rates
+    /// (empirical tokenizer rates plus ~20-25% safety margin).
+    /// Unknown or legacy models retain conservative 1.10 CJK tokens/char.
+    /// </summary>
+    public static TokenEstimationRates GetTokenRatesForModel(string? modelName)
+    {
+        if (string.IsNullOrWhiteSpace(modelName))
+        {
+            return new TokenEstimationRates(1.10, 0.30, 0.20);
+        }
+
+        var normalized = modelName.Trim().ToLowerInvariant();
+        // Gemma 2/3/4 (256k SentencePiece vocab; live gemma4:12b measured ~0.64 CJK, ~0.17 Latin -> +25% safety margin)
+        if (normalized.Contains("gemma4", StringComparison.Ordinal) ||
+            normalized.Contains("gemma3", StringComparison.Ordinal) ||
+            normalized.Contains("gemma2", StringComparison.Ordinal) ||
+            normalized.StartsWith("gemma:", StringComparison.Ordinal))
+        {
+            return new TokenEstimationRates(0.80, 0.25, 0.20);
+        }
+
+        // Large-vocab multilingual families (Qwen 2.5/3, DeepSeek, Gemini, GPT-4o, Claude)
+        if (normalized.Contains("qwen3", StringComparison.Ordinal) ||
+            normalized.Contains("qwen2.5", StringComparison.Ordinal) ||
+            normalized.Contains("qwen2", StringComparison.Ordinal) ||
+            normalized.Contains("deepseek", StringComparison.Ordinal) ||
+            normalized.Contains("gemini", StringComparison.Ordinal) ||
+            normalized.Contains("gpt-4", StringComparison.Ordinal) ||
+            normalized.Contains("claude", StringComparison.Ordinal))
+        {
+            return new TokenEstimationRates(0.85, 0.28, 0.22);
+        }
+
+        // Unknown / legacy / smaller-vocab models (e.g., Llama 3, Mistral): conservative fallback
+        return new TokenEstimationRates(1.10, 0.30, 0.20);
+    }
+
+    public static int EstimateTokenCount(string? text) => EstimateTokenCount(text, modelName: null);
+
+    public static int EstimateTokenCount(string? text, string? modelName)
     {
         if (string.IsNullOrEmpty(text))
             return 0;
 
-        double estimate = 64; // Chat framing & role tokens overhead
+        return ChatFramingOverheadTokens + EstimateRawTextTokenCount(text, modelName);
+    }
+
+    /// <summary>
+    /// Estimates tokens for raw text WITHOUT adding per-call chat framing overhead (+64),
+    /// safe for summing multiple prompt fragments without double-counting framing tokens.
+    /// </summary>
+    public static int EstimateRawTextTokenCount(string? text, string? modelName = null)
+    {
+        if (string.IsNullOrEmpty(text))
+            return 0;
+
+        var rates = GetTokenRatesForModel(modelName);
+        double estimate = 0;
         foreach (var ch in text)
         {
             if (IsCjkOrFullWidth(ch))
             {
-                estimate += 1.1;
+                estimate += rates.CjkTokensPerChar;
             }
             else if (char.IsWhiteSpace(ch))
             {
-                estimate += 0.2;
+                estimate += rates.WhitespaceTokensPerChar;
             }
             else
             {
-                estimate += 0.3;
+                estimate += rates.LatinTokensPerChar;
             }
         }
 
         return (int)Math.Ceiling(estimate);
+    }
+
+    /// <summary>
+    /// Single canonical effective context length resolver shared by runtime Ollama pre-flight checks,
+    /// BatchContextBuilder, Consultation Mode, and Plot Growth scale estimation.
+    /// NEVER treats a model's native theoretical context_length as Ollama's active num_ctx when unset.
+    /// </summary>
+    public static OllamaEffectiveContextResolution ResolveEffectiveContextLength(
+        AppSettings settings,
+        OllamaModelContextInfo? modelInfo,
+        int? runningContextLength = null)
+    {
+        var loc = LocalizationService.Instance;
+        var configured = settings.OllamaContextLength is > 0 ? settings.OllamaContextLength : null;
+        var nativeMax = modelInfo?.NativeContextLength is > 0 ? modelInfo.NativeContextLength : null;
+        var modelfileNumCtx = modelInfo?.ModelfileNumCtx is > 0 ? modelInfo.ModelfileNumCtx : null;
+        var runningCtx = runningContextLength is > 0 ? runningContextLength : null;
+
+        if (configured.HasValue)
+        {
+            if (nativeMax.HasValue && configured.Value > nativeMax.Value)
+            {
+                return new OllamaEffectiveContextResolution(
+                    EffectiveContextLength: nativeMax.Value,
+                    NativeContextLength: nativeMax,
+                    UsedFallbackDefault: false,
+                    Warning: loc.Format("Service.OllamaContextAboveNative", configured.Value, nativeMax.Value));
+            }
+
+            return new OllamaEffectiveContextResolution(
+                EffectiveContextLength: configured.Value,
+                NativeContextLength: nativeMax,
+                UsedFallbackDefault: false,
+                Warning: null);
+        }
+
+        if (runningCtx.HasValue)
+        {
+            var effective = nativeMax.HasValue ? Math.Min(runningCtx.Value, nativeMax.Value) : runningCtx.Value;
+            return new OllamaEffectiveContextResolution(effective, nativeMax, UsedFallbackDefault: false, Warning: null);
+        }
+
+        if (modelfileNumCtx.HasValue)
+        {
+            var effective = nativeMax.HasValue ? Math.Min(modelfileNumCtx.Value, nativeMax.Value) : modelfileNumCtx.Value;
+            return new OllamaEffectiveContextResolution(effective, nativeMax, UsedFallbackDefault: false, Warning: null);
+        }
+
+        var fallback = nativeMax.HasValue
+            ? Math.Min(AppSettings.DefaultOllamaFallbackContextLength, nativeMax.Value)
+            : AppSettings.DefaultOllamaFallbackContextLength;
+        return new OllamaEffectiveContextResolution(fallback, nativeMax, UsedFallbackDefault: true, Warning: null);
     }
 
     private static bool IsCjkOrFullWidth(char ch) =>
@@ -325,6 +445,76 @@ public sealed partial class OllamaClient : IOllamaClient
         }
     }
 
+    public async Task<int?> GetRunningModelContextLengthAsync(
+        AppSettings settings,
+        string modelName,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(modelName))
+            return null;
+
+        var baseUrl = NormalizeBaseUrl(settings.OllamaBaseUrl);
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
+
+        try
+        {
+            using var resp = await _httpClient.GetAsync($"{baseUrl}/api/ps", timeoutCts.Token);
+            if (!resp.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var body = await resp.Content.ReadAsStringAsync(timeoutCts.Token);
+            return ParseRunningModelContextLength(body, modelName.Trim());
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    internal static int? ParseRunningModelContextLength(string json, string modelName)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("models", out var models) || models.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            foreach (var item in models.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) continue;
+                var name = item.TryGetProperty("name", out var np) && np.ValueKind == JsonValueKind.String ? np.GetString() : null;
+                var model = item.TryGetProperty("model", out var mp) && mp.ValueKind == JsonValueKind.String ? mp.GetString() : null;
+                var matched = string.Equals(name, modelName, StringComparison.OrdinalIgnoreCase)
+                              || string.Equals(model, modelName, StringComparison.OrdinalIgnoreCase)
+                              || (!modelName.Contains(':') && string.Equals(name, $"{modelName}:latest", StringComparison.OrdinalIgnoreCase));
+                if (!matched) continue;
+
+                if (item.TryGetProperty("context_length", out var ctxProp) &&
+                    ctxProp.ValueKind == JsonValueKind.Number &&
+                    ctxProp.TryGetInt32(out var ctxVal) &&
+                    ctxVal > 0)
+                {
+                    return ctxVal;
+                }
+            }
+        }
+        catch
+        {
+            // Ignore malformed /api/ps payload
+        }
+
+        return null;
+    }
+
     public async Task UnloadModelAsync(AppSettings settings, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(settings.OllamaModel))
@@ -367,12 +557,16 @@ public sealed partial class OllamaClient : IOllamaClient
 
         // Pre-flight model context check: never silently truncate Story Bible or user instructions.
         var modelInfo = await GetModelContextInfoAsync(settings, model, ct);
-        var estimatedPromptTokens = EstimateTokenCount(request.Prompt);
+        int? runningCtx = settings.OllamaContextLength is > 0
+            ? null
+            : await GetRunningModelContextLengthAsync(settings, model, ct);
+        var estimatedPromptTokens = EstimateTokenCount(request.Prompt, model);
 
         var (effectiveContextLength, preflightWarning) = EvaluateContextBudget(
             settings,
             modelInfo,
-            estimatedPromptTokens);
+            estimatedPromptTokens,
+            runningCtx);
 
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
@@ -386,6 +580,23 @@ public sealed partial class OllamaClient : IOllamaClient
             timeoutSeconds,
             ct,
             timeoutCts.Token);
+
+        // Post-flight safety guard: if Ollama reports prompt_eval_count >= effectiveContextLength,
+        // the server saturated or truncated input tokens -> never treat as a clean success!
+        if (result.PromptEvalCount.HasValue &&
+            effectiveContextLength > 0 &&
+            result.PromptEvalCount.Value >= effectiveContextLength)
+        {
+            var nativeHint = modelInfo?.NativeContextLength is > 0
+                ? loc.Format("Service.OllamaContextNativeHint", modelInfo.NativeContextLength.Value)
+                : string.Empty;
+            var msg = loc.Format(
+                "Service.OllamaContextExceeded",
+                result.PromptEvalCount.Value,
+                effectiveContextLength,
+                nativeHint);
+            throw new OllamaContextOverflowException(msg, result.PromptEvalCount.Value, effectiveContextLength, modelInfo?.NativeContextLength);
+        }
 
         var warnings = new List<string>();
         if (!string.IsNullOrWhiteSpace(preflightWarning))
@@ -420,38 +631,14 @@ public sealed partial class OllamaClient : IOllamaClient
     private static (int EffectiveContextLength, string? Warning) EvaluateContextBudget(
         AppSettings settings,
         OllamaModelContextInfo? modelInfo,
-        int estimatedPromptTokens)
+        int estimatedPromptTokens,
+        int? runningContextLength = null)
     {
         var loc = LocalizationService.Instance;
-        var configured = settings.OllamaContextLength is > 0 ? settings.OllamaContextLength : null;
-        var nativeMax = modelInfo?.NativeContextLength is > 0 ? modelInfo.NativeContextLength : null;
-        var modelfileNumCtx = modelInfo?.ModelfileNumCtx is > 0 ? modelInfo.ModelfileNumCtx : null;
-
-        int effectiveCtx;
-        string? warning = null;
-
-        if (configured.HasValue)
-        {
-            if (nativeMax.HasValue && configured.Value > nativeMax.Value)
-            {
-                effectiveCtx = nativeMax.Value;
-                warning = loc.Format("Service.OllamaContextAboveNative", configured.Value, nativeMax.Value);
-            }
-            else
-            {
-                effectiveCtx = configured.Value;
-            }
-        }
-        else if (modelfileNumCtx.HasValue)
-        {
-            effectiveCtx = nativeMax.HasValue ? Math.Min(modelfileNumCtx.Value, nativeMax.Value) : modelfileNumCtx.Value;
-        }
-        else
-        {
-            effectiveCtx = nativeMax.HasValue
-                ? Math.Min(AppSettings.DefaultOllamaFallbackContextLength, nativeMax.Value)
-                : AppSettings.DefaultOllamaFallbackContextLength;
-        }
+        var resolved = ResolveEffectiveContextLength(settings, modelInfo, runningContextLength);
+        var effectiveCtx = resolved.EffectiveContextLength;
+        var nativeMax = resolved.NativeContextLength;
+        var warning = resolved.Warning;
 
         if (estimatedPromptTokens + MinOutputHeadroomTokens > effectiveCtx)
         {

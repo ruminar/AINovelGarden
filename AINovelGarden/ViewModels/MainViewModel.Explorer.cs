@@ -682,145 +682,152 @@ public sealed partial class MainViewModel
         }
     }
 
+    private void SelectTreeNodeWithoutExpanding(ExplorerTreeNodeViewModel target)
+    {
+        var previousSuppress = _suppressTreeEvents;
+        _suppressTreeEvents = true;
+        try
+        {
+            if (_selectedTreeNode is not null && !ReferenceEquals(_selectedTreeNode, target))
+            {
+                _selectedTreeNode.SetSelectedSilent(false);
+            }
+
+            target.SetSelectedSilent(true);
+            _selectedTreeNode = target;
+            OnPropertyChanged(nameof(SelectedTreeNode));
+            UpdateEditingCurrentTreeNode();
+        }
+        finally
+        {
+            _suppressTreeEvents = previousSuppress;
+        }
+    }
+
+    private void EnsureLastWorkedEpisodeSelectedForCurrentNovel()
+    {
+        if (SelectedNovel is null)
+        {
+            return;
+        }
+
+        if (SelectedEpisode is not null &&
+            !SelectedEpisode.Model.IsStandalone &&
+            string.Equals(SelectedEpisode.Model.NovelId, SelectedNovel.Id, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var targetEp = ResolveLastWorkedEpisodeForNovel(SelectedNovel.Model);
+        if (targetEp is null)
+        {
+            return;
+        }
+
+        var epVm = CurrentEpisodes.FirstOrDefault(e => ReferenceEquals(e.Model, targetEp) || e.Id == targetEp.Id)
+            ?? FindOrCreateEpisodeVmForTree(targetEp, string.Empty);
+        SelectedEpisode = epVm;
+        SyncSelectedTreeNodeFromCurrentSelection();
+    }
+
     public void ActivateTreeNode(ExplorerTreeNodeViewModel node)
     {
         if (node is null) return;
-
-        // If the user is viewing Story Bible and clicks an item in the left tree, return to Writing Studio.
-        if (IsBibleActive)
-        {
-            ActiveTab = "Writing";
-        }
 
         switch (node.Kind)
         {
             case ExplorerNodeKind.Episode when node.Episode is not null:
                 SelectEpisodeItem(node.Episode);
+                ActiveTab = LastEpisodeScopeTab;
                 break;
 
             case ExplorerNodeKind.Novel when node.Novel is not null:
             {
-                var targetEp = ResolveLastWorkedEpisodeForNovel(node.Novel.Model);
-                if (SelectedNovel != node.Novel)
-                {
-                    _pendingEpisodeToSelectOnNovelSwitch = targetEp;
-                    try
-                    {
-                        SelectedNovel = node.Novel;
-                    }
-                    finally
-                    {
-                        _pendingEpisodeToSelectOnNovelSwitch = null;
-                    }
-                }
-                else if (targetEp is not null && SelectedEpisode?.Id != targetEp.Id)
-                {
-                    var epVm = CurrentEpisodes.FirstOrDefault(e => e.Id == targetEp.Id)
-                        ?? FindOrCreateEpisodeVmForTree(targetEp, string.Empty);
-                    SelectEpisodeItem(epVm);
-                }
-
-                // Expand the novel and target chapter so the active story is visible in the tree.
-                SyncSelectedTreeNodeFromCurrentSelection();
+                SelectNovelWithoutAutoEpisode(node.Novel);
+                SelectTreeNodeWithoutExpanding(node);
+                ActiveTab = LastNovelScopeTab;
                 break;
             }
 
             case ExplorerNodeKind.Chapter when node.Novel is not null && node.Chapter is not null:
             {
-                var targetEp = ResolveLastWorkedEpisodeForChapter(node.Novel.Model, node.Chapter.Id);
-                if (SelectedNovel != node.Novel)
-                {
-                    _pendingEpisodeToSelectOnNovelSwitch = targetEp;
-                    try
-                    {
-                        SelectedNovel = node.Novel;
-                    }
-                    finally
-                    {
-                        _pendingEpisodeToSelectOnNovelSwitch = null;
-                    }
-                }
-                else if (targetEp is not null && SelectedEpisode?.Id != targetEp.Id)
-                {
-                    var epVm = CurrentEpisodes.FirstOrDefault(e => e.Id == targetEp.Id)
-                        ?? FindOrCreateEpisodeVmForTree(targetEp, node.Chapter.DisplayTitle);
-                    SelectEpisodeItem(epVm);
-                }
-
+                SelectNovelWithoutAutoEpisode(node.Novel);
                 SelectedChapterForManagement = CurrentChapters.FirstOrDefault(c => c.Id == node.Chapter.Id);
-                if (targetEp is not null)
-                {
-                    SyncSelectedTreeNodeFromCurrentSelection();
-                }
-                else
-                {
-                    node.SetExpandedSilent(true);
-                    _expandedNodeKeys.Add(node.Key);
-                    ExpandAncestorsSilent(node);
-                }
+                SelectTreeNodeWithoutExpanding(node);
+                ActiveTab = LastNovelScopeTab;
                 break;
             }
 
             case ExplorerNodeKind.UncategorizedGroup when node.Novel is not null:
             {
-                var targetEp = ResolveLastWorkedEpisodeForChapter(node.Novel.Model, string.Empty);
-                if (SelectedNovel != node.Novel)
-                {
-                    _pendingEpisodeToSelectOnNovelSwitch = targetEp;
-                    try
-                    {
-                        SelectedNovel = node.Novel;
-                    }
-                    finally
-                    {
-                        _pendingEpisodeToSelectOnNovelSwitch = null;
-                    }
-                }
-                else if (targetEp is not null && SelectedEpisode?.Id != targetEp.Id)
-                {
-                    var epVm = CurrentEpisodes.FirstOrDefault(e => e.Id == targetEp.Id)
-                        ?? FindOrCreateEpisodeVmForTree(targetEp, LocalizationService.Instance.Get("Common.Uncategorized"));
-                    SelectEpisodeItem(epVm);
-                }
-
-                if (targetEp is not null)
-                {
-                    SyncSelectedTreeNodeFromCurrentSelection();
-                }
-                else
-                {
-                    node.SetExpandedSilent(true);
-                    _expandedNodeKeys.Add(node.Key);
-                    ExpandAncestorsSilent(node);
-                }
+                SelectNovelWithoutAutoEpisode(node.Novel);
+                SelectTreeNodeWithoutExpanding(node);
+                ActiveTab = LastNovelScopeTab;
                 break;
             }
 
             case ExplorerNodeKind.StandaloneRoot:
             {
-                var targetEp = ResolveLastWorkedStandaloneEpisode();
-                if (targetEp is not null)
+                if (SelectedNovel is not null)
                 {
-                    if (SelectedEpisode?.Id != targetEp.Id)
+                    SaveCurrentEpisodeIfDirty();
+                    SaveCurrentNovelIfDirty();
+                    SaveConsultationSessionIfDirty();
+                    SavePlotGrowthSessionIfDirty();
+                    _suppressAutoSave = true;
+                    try
                     {
-                        SelectEpisodeItem(FindOrCreateEpisodeVmForTree(targetEp, LocalizationService.Instance.Get("Common.Standalone")));
+                        SelectedNovel = null;
                     }
-                    else
+                    finally
                     {
-                        SyncSelectedTreeNodeFromCurrentSelection();
+                        _suppressAutoSave = false;
                     }
                 }
-                else
+                else if (SelectedEpisode is not null)
                 {
-                    node.SetExpandedSilent(true);
-                    _expandedNodeKeys.Add(node.Key);
+                    SaveCurrentEpisodeIfDirty();
+                    SelectedEpisode = null;
                 }
+
+                node.SetExpandedSilent(true);
+                _expandedNodeKeys.Add(node.Key);
+                SelectTreeNodeWithoutExpanding(node);
                 break;
             }
         }
 
         Settings.TreeNavigation.HasSavedState = true;
         Settings.TreeNavigation.SelectedNodeKey = SelectedTreeNode?.Key ?? node.Key;
+    }
+
+    private void SelectNovelWithoutAutoEpisode(NovelItemViewModel novelVm)
+    {
+        if (SelectedNovel != novelVm)
+        {
+            _suppressAutoSelectEpisodeOnNovelSwitch = true;
+            try
+            {
+                SelectedNovel = novelVm;
+            }
+            finally
+            {
+                _suppressAutoSelectEpisodeOnNovelSwitch = false;
+            }
+        }
+        else if (SelectedEpisode is not null)
+        {
+            SaveCurrentEpisodeIfDirty();
+            _suppressAutoSave = true;
+            try
+            {
+                SelectedEpisode = null;
+            }
+            finally
+            {
+                _suppressAutoSave = false;
+            }
+        }
     }
 
     public void SelectEpisodeItem(EpisodeItemViewModel episodeVm)
@@ -833,6 +840,8 @@ public sealed partial class MainViewModel
             {
                 SaveCurrentEpisodeIfDirty();
                 SaveCurrentNovelIfDirty();
+                SaveConsultationSessionIfDirty();
+                SavePlotGrowthSessionIfDirty();
                 _suppressAutoSave = true;
                 try
                 {

@@ -44,7 +44,7 @@ public sealed class WindowWorkspaceCoordinator
     public IReadOnlyCollection<string> DetachedNovelIds => _detachedByNovelId.Keys.ToList();
 
     public bool IsAnyWindowBusy =>
-        _windowsById.Values.Any(w => w.ViewModel.IsBusy || w.ViewModel.IsSendingConsultation);
+        _windowsById.Values.Any(w => w.ViewModel.IsBusy || w.ViewModel.IsSendingConsultation || w.ViewModel.IsConsultationModeBusy || w.ViewModel.IsPlotGrowthBusy);
 
     public bool IsAnyBatchRunning
     {

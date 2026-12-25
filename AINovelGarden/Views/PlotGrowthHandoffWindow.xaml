@@ -1,0 +1,56 @@
+<Window x:Class="AINovelGarden.Views.PlotGrowthHandoffWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:infra="clr-namespace:AINovelGarden.Infrastructure"
+        Title="{infra:Loc PlotGrowth.Handoff.WindowTitle}"
+        Width="600"
+        Height="560"
+        MinWidth="500"
+        MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip"
+        Background="{DynamicResource CanvasBgBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="{infra:Loc PlotGrowth.Handoff.Header}" FontSize="15" FontWeight="Bold" Margin="0,0,0,4" />
+            <TextBlock x:Name="SummaryTextBlock" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- Destination Checkboxes (All 3 Routes Supported!) -->
+        <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="12" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="{infra:Loc PlotGrowth.Handoff.DestinationsHeader}" FontWeight="Bold" Margin="0,0,0,6" />
+                <CheckBox x:Name="SendToConsultCheck" IsChecked="True" Content="{infra:Loc PlotGrowth.Handoff.DestConsult}" Margin="0,3" />
+                <CheckBox x:Name="SendToBatchCheck" IsChecked="True" Content="{infra:Loc PlotGrowth.Handoff.DestBatch}" Margin="0,3" />
+                <CheckBox x:Name="SendToTreeCheck" IsChecked="False" Content="{infra:Loc PlotGrowth.Handoff.DestTree}" Margin="0,3" />
+                <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,6" />
+                <CheckBox x:Name="SyncCharsConsultCheck" IsChecked="True" Margin="0,2" />
+                <CheckBox x:Name="SyncCharsBibleCheck" IsChecked="True" Margin="0,2" />
+                <TextBlock Text="{infra:Loc Consult.Handoff.SafetyNote}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+            </StackPanel>
+        </Border>
+
+        <!-- Preview of Organized Chapters & Episodes -->
+        <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="10">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" x:Name="PreviewHeaderText" FontWeight="Bold" FontSize="12" Margin="0,0,0,6" />
+                <TextBox x:Name="StructurePreviewBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="{DynamicResource SurfaceSubtleBrush}" />
+            </DockPanel>
+        </Border>
+
+        <DockPanel Grid.Row="3" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="{infra:Loc Common.Cancel}" Style="{StaticResource SecondaryButtonStyle}" Padding="14,5" Margin="0,0,8,0" Click="Cancel_Click" />
+                <Button Content="{infra:Loc Consult.Handoff.ConfirmButton}" Style="{StaticResource PrimaryButtonStyle}" Padding="16,5" Click="Confirm_Click" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

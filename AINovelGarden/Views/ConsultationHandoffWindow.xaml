@@ -1,0 +1,99 @@
+<Window x:Class="AINovelGarden.Views.ConsultationHandoffWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:infra="clr-namespace:AINovelGarden.Infrastructure"
+        Title="{infra:Loc Consult.Handoff.WindowTitle}"
+        Width="560"
+        Height="560"
+        MinWidth="480"
+        MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip"
+        Background="{DynamicResource CanvasBgBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock Text="{infra:Loc Consult.Handoff.Header}" FontSize="15" FontWeight="Bold" Margin="0,0,0,4" />
+            <TextBlock x:Name="SummaryTextBlock" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- 1. Basic & Story Bible Text Fields -->
+                <Border Style="{StaticResource CardBorderStyle}" Padding="12" Margin="0,0,0,10">
+                    <StackPanel>
+                        <CheckBox x:Name="ApplyBasicFieldsCheck" IsChecked="True" FontWeight="Bold" Content="{infra:Loc Consult.Handoff.BasicFields}" Margin="0,0,0,8" />
+                        <Grid IsEnabled="{Binding IsChecked, ElementName=ApplyBasicFieldsCheck}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="170" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{infra:Loc Consult.Section.Title}" VerticalAlignment="Center" Margin="0,3" />
+                            <ComboBox x:Name="TitleModeCombo" Grid.Row="0" Grid.Column="1" Margin="0,2" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{infra:Loc Consult.Section.Genre}" VerticalAlignment="Center" Margin="0,3" />
+                            <ComboBox x:Name="GenreModeCombo" Grid.Row="1" Grid.Column="1" Margin="0,2" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="{infra:Loc Consult.Section.Synopsis}" VerticalAlignment="Center" Margin="0,3" />
+                            <ComboBox x:Name="SynopsisModeCombo" Grid.Row="2" Grid.Column="1" Margin="0,2" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="{infra:Loc Consult.Section.WorldSetting}" VerticalAlignment="Center" Margin="0,3" />
+                            <ComboBox x:Name="WorldModeCombo" Grid.Row="3" Grid.Column="1" Margin="0,2" />
+
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="{infra:Loc Consult.Section.StyleGuide}" VerticalAlignment="Center" Margin="0,3" />
+                            <ComboBox x:Name="StyleModeCombo" Grid.Row="4" Grid.Column="1" Margin="0,2" />
+
+                            <TextBlock Grid.Row="5" Grid.Column="0" Text="{infra:Loc Consult.Section.ArtStyleHint}" VerticalAlignment="Center" Margin="0,3" />
+                            <ComboBox x:Name="ArtModeCombo" Grid.Row="5" Grid.Column="1" Margin="0,2" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. Story Bible Cards -->
+                <Border Style="{StaticResource CardBorderStyle}" Padding="12" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="{infra:Loc Consult.Handoff.CardsHeader}" FontWeight="Bold" Margin="0,0,0,6" />
+                        <CheckBox x:Name="ApplyCharactersCheck" IsChecked="True" Margin="0,2" />
+                        <CheckBox x:Name="ApplyRelationshipsCheck" IsChecked="True" Margin="0,2" />
+                        <CheckBox x:Name="ApplyLoreCheck" IsChecked="True" Margin="0,2" />
+                        <CheckBox x:Name="ApplyForeshadowingsCheck" IsChecked="True" Margin="0,2" />
+                        <CheckBox x:Name="UpdateLinkedCardsCheck" IsChecked="True" Content="{infra:Loc Consult.Handoff.UpdateLinkedCards}" Margin="0,6,0,0" FontSize="11.5" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. Chapter & Episode Structure Handoff -->
+                <Border Style="{StaticResource CardBorderStyle}" Padding="12">
+                    <StackPanel>
+                        <TextBlock x:Name="StructureHeaderText" FontWeight="Bold" Margin="0,0,0,6" />
+                        <RadioButton x:Name="TargetBatchDraftRadio" GroupName="StructureTarget" IsChecked="True" Content="{infra:Loc Consult.Handoff.TargetBatchDraft}" Margin="0,3" />
+                        <RadioButton x:Name="TargetNovelTreeRadio" GroupName="StructureTarget" Content="{infra:Loc Consult.Handoff.TargetNovelTree}" Margin="0,3" />
+                        <RadioButton x:Name="TargetNoneRadio" GroupName="StructureTarget" Content="{infra:Loc Consult.Handoff.TargetNone}" Margin="0,3" />
+                        <TextBlock Text="{infra:Loc Consult.Handoff.SafetyNote}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <DockPanel Grid.Row="2" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="{infra:Loc Common.Cancel}" Style="{StaticResource SecondaryButtonStyle}" Padding="14,5" Margin="0,0,8,0" Click="Cancel_Click" />
+                <Button Content="{infra:Loc Consult.Handoff.ConfirmButton}" Style="{StaticResource PrimaryButtonStyle}" Padding="16,5" Click="Confirm_Click" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

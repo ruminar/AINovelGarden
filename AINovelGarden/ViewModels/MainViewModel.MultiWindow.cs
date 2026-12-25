@@ -37,7 +37,7 @@ public sealed partial class MainViewModel
             return false;
         }
 
-        if ((IsBusy || IsSendingConsultation) &&
+        if ((IsBusy || IsSendingConsultation || IsConsultationModeBusy || IsPlotGrowthBusy) &&
             SelectedNovel is not null &&
             string.Equals(SelectedNovel.Id, novelId, StringComparison.Ordinal))
         {
@@ -58,6 +58,8 @@ public sealed partial class MainViewModel
             if (SelectedNovel is not null &&
                 string.Equals(SelectedNovel.Id, novelId, StringComparison.Ordinal))
             {
+                SaveConsultationSessionIfDirty();
+                SavePlotGrowthSessionIfDirty();
                 SaveCurrentNovel(showStatus: false);
             }
         }
@@ -198,7 +200,7 @@ public sealed partial class MainViewModel
         errorMessage = null;
         var loc = LocalizationService.Instance;
 
-        if (IsBusy || IsSendingConsultation || IsBatchRunning)
+        if (IsBusy || IsSendingConsultation || IsConsultationModeBusy || IsPlotGrowthBusy || IsBatchRunning)
         {
             errorMessage = loc.Get("Dialog.CloseBlockedBusy.Body");
             return false;
@@ -210,6 +212,9 @@ public sealed partial class MainViewModel
 
             if (IsWorkspaceLoaded)
             {
+                SaveConsultationSessionIfDirty();
+                SavePlotGrowthSessionIfDirty();
+
                 if (SelectedEpisode is not null)
                 {
                     SaveCurrentEpisode(showStatus: false);
@@ -284,6 +289,13 @@ public sealed partial class MainViewModel
         Settings.OllamaTopP = source.OllamaTopP;
         Settings.OllamaMaxTokens = source.OllamaMaxTokens;
         Settings.OllamaTimeoutSeconds = source.OllamaTimeoutSeconds;
+        Settings.DefaultAuthor = source.DefaultAuthor;
+        Settings.DefaultGenre = source.DefaultGenre;
+        Settings.DefaultSynopsis = source.DefaultSynopsis;
+        Settings.DefaultWorldSetting = source.DefaultWorldSetting;
+        Settings.DefaultNovelStyle = source.DefaultNovelStyle;
+        Settings.DefaultArtStyleHint = source.DefaultArtStyleHint;
+        Settings.DefaultEpisodeWordCount = source.DefaultEpisodeWordCount;
         SyncOllamaSettingsToFields();
 
         OnPropertyChanged(nameof(ThemeMode));
@@ -302,5 +314,14 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(ExportIndentMode));
         OnPropertyChanged(nameof(SelectedUiLanguage));
         NotifyPreviewAppearanceChanged();
+    }
+
+    public void ReleaseEventSubscriptions()
+    {
+        LocalizationService.Instance.LanguageChanged -= OnLocalizationLanguageChanged;
+        if (_windowCoordinator is not null)
+        {
+            _windowCoordinator.BatchLockChanged -= OnCoordinatorBatchLockChanged;
+        }
     }
 }

@@ -71,14 +71,69 @@ public sealed partial class MainViewModel : ObservableObject
     public event EventHandler<(int Start, int Length)>? SelectEditorRangeRequested;
     public Func<Task>? CheckForUpdatesHandlerAsync { get; set; }
 
+    public static bool IsNovelScopeTab(string? tab) => tab is "Consultation" or "Bible";
+    public static bool IsEpisodeScopeTab(string? tab) => tab is "Writing" or "Illustrations" or "Preview";
+
+    private static string NormalizeNovelScopeTab(string? tab) =>
+        IsNovelScopeTab(tab) ? tab! : "Consultation";
+
+    private static string NormalizeEpisodeScopeTab(string? tab) =>
+        IsEpisodeScopeTab(tab) ? tab! : "Writing";
+
+    public string LastNovelScopeTab
+    {
+        get => NormalizeNovelScopeTab(Settings.TreeNavigation.LastNovelScopeTab);
+        private set
+        {
+            var normalized = NormalizeNovelScopeTab(value);
+            if (!string.Equals(Settings.TreeNavigation.LastNovelScopeTab, normalized, StringComparison.Ordinal))
+            {
+                Settings.TreeNavigation.LastNovelScopeTab = normalized;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string LastEpisodeScopeTab
+    {
+        get => NormalizeEpisodeScopeTab(Settings.TreeNavigation.LastEpisodeScopeTab);
+        private set
+        {
+            var normalized = NormalizeEpisodeScopeTab(value);
+            if (!string.Equals(Settings.TreeNavigation.LastEpisodeScopeTab, normalized, StringComparison.Ordinal))
+            {
+                Settings.TreeNavigation.LastEpisodeScopeTab = normalized;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    private bool _suppressAutoSelectEpisodeOnNovelSwitch;
+
     private string _activeTab = "Writing";
     public string ActiveTab
     {
         get => _activeTab;
         set
         {
+            if (IsNovelScopeTab(value))
+            {
+                LastNovelScopeTab = value;
+            }
+            else if (IsEpisodeScopeTab(value))
+            {
+                LastEpisodeScopeTab = value;
+            }
+
+            if (_activeTab == "Consultation" && value != "Consultation")
+            {
+                SaveConsultationSessionIfDirty();
+                SavePlotGrowthSessionIfDirty();
+            }
+
             if (SetProperty(ref _activeTab, value))
             {
+                OnPropertyChanged(nameof(IsConsultationActive));
                 OnPropertyChanged(nameof(IsWritingActive));
                 OnPropertyChanged(nameof(IsBibleActive));
                 OnPropertyChanged(nameof(IsIllustrationsActive));
@@ -87,7 +142,26 @@ public sealed partial class MainViewModel : ObservableObject
                 OnPropertyChanged(nameof(IsAssetsActive));
                 OnPropertyChanged(nameof(IsSettingsActive));
 
-                if (value == "Preview")
+                // When manually entering an episode-scope tab while a novel is selected without an active episode,
+                // automatically restore that novel's most-recently-worked episode (preserving per-novel history).
+                if (IsEpisodeScopeTab(value))
+                {
+                    EnsureLastWorkedEpisodeSelectedForCurrentNovel();
+                }
+
+                if (value == "Consultation")
+                {
+                    NotifyConsultationModeHeaderProperties();
+                    if (IsPlotGrowthSubModeActive)
+                    {
+                        EnsurePlotGrowthLoaded();
+                    }
+                    else
+                    {
+                        EnsureConsultationModeLoaded();
+                    }
+                }
+                else if (value == "Preview")
                 {
                     RefreshPreview();
                 }
@@ -119,9 +193,14 @@ public sealed partial class MainViewModel : ObservableObject
                     EnsureAssetsCollectionsLoaded();
                 }
             }
+            else if (IsEpisodeScopeTab(value))
+            {
+                EnsureLastWorkedEpisodeSelectedForCurrentNovel();
+            }
         }
     }
 
+    public bool IsConsultationActive => ActiveTab == "Consultation";
     public bool IsWritingActive => ActiveTab == "Writing";
     public bool IsBibleActive => ActiveTab == "Bible";
     public bool IsIllustrationsActive => ActiveTab == "Illustrations";
@@ -187,6 +266,29 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsBibleForeshadowingActive => ActiveBibleTab == "Foreshadowing";
     public bool IsBibleCandidatesActive => ActiveBibleTab == "Candidates";
     public bool IsBibleConsistencyActive => ActiveBibleTab == "Consistency";
+
+    private string _activeSettingsTab = "Appearance";
+    public string ActiveSettingsTab
+    {
+        get => _activeSettingsTab;
+        set
+        {
+            if (SetProperty(ref _activeSettingsTab, value))
+            {
+                OnPropertyChanged(nameof(IsSettingsAppearanceActive));
+                OnPropertyChanged(nameof(IsSettingsNovelDefaultsActive));
+                OnPropertyChanged(nameof(IsSettingsTextAiActive));
+                OnPropertyChanged(nameof(IsSettingsImageAndVaultActive));
+                OnPropertyChanged(nameof(IsSettingsDataAndUpdateActive));
+            }
+        }
+    }
+
+    public bool IsSettingsAppearanceActive => ActiveSettingsTab == "Appearance";
+    public bool IsSettingsNovelDefaultsActive => ActiveSettingsTab == "NovelDefaults";
+    public bool IsSettingsTextAiActive => ActiveSettingsTab == "TextAi";
+    public bool IsSettingsImageAndVaultActive => ActiveSettingsTab == "ImageAndVault";
+    public bool IsSettingsDataAndUpdateActive => ActiveSettingsTab == "DataAndUpdate";
 
     private string _statusMessage = LocalizationService.Instance.Get("Main.Status.ReadyInitial");
     public string StatusMessage
@@ -280,6 +382,8 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 SaveCurrentEpisodeIfDirty();
                 SaveCurrentNovelIfDirty();
+                SaveConsultationSessionIfDirty();
+                SavePlotGrowthSessionIfDirty();
             }
 
             if (SetProperty(ref _selectedNovel, value))
@@ -287,10 +391,32 @@ public sealed partial class MainViewModel : ObservableObject
                 _isCurrentNovelDirty = false;
                 _bibleSyncedNovelId = null;
                 _batchLoadedNovelId = null;
+                _consultationLoadedNovelId = null;
+                _currentConsultationSession = null;
+                _isConsultationSessionDirty = false;
+                _plotGrowthLoadedNovelId = null;
+                _currentPlotGrowthSession = null;
+                _isPlotGrowthSessionDirty = false;
                 _assetsCollectionsDirty = true;
                 _consultationSynced = false;
 
                 LoadSelectedNovelWorkspace();
+                if (IsConsultationActive)
+                {
+                    NotifyConsultationModeHeaderProperties();
+                    if (IsPlotGrowthSubModeActive)
+                    {
+                        EnsurePlotGrowthLoaded(forceReload: true);
+                    }
+                    else
+                    {
+                        EnsureConsultationModeLoaded(forceReload: true);
+                    }
+                }
+                else
+                {
+                    NotifyConsultationModeHeaderProperties();
+                }
                 if (IsBatchActive)
                 {
                     EnsureBatchWorkspaceLoaded(forceReload: true);
@@ -609,6 +735,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ICommand NavigateCommand { get; }
     public ICommand SwitchEditorSideTabCommand { get; }
     public ICommand SwitchBibleTabCommand { get; }
+    public ICommand SwitchSettingsTabCommand { get; }
     public ICommand CancelBusyCommand { get; }
 
     public ICommand NewNovelCommand { get; }
@@ -785,6 +912,7 @@ public sealed partial class MainViewModel : ObservableObject
         NavigateCommand = new RelayCommand(p => { if (p is string tab) ActiveTab = tab; });
         SwitchEditorSideTabCommand = new RelayCommand(p => { if (p is string tab) ActiveEditorSideTab = tab; });
         SwitchBibleTabCommand = new RelayCommand(p => { if (p is string tab) ActiveBibleTab = tab; });
+        SwitchSettingsTabCommand = new RelayCommand(p => { if (p is string tab) ActiveSettingsTab = tab; });
         CancelBusyCommand = new RelayCommand(CancelBusyOperation, () => IsBusy);
 
         NewNovelCommand = new RelayCommand(CreateNewNovel, () => IsMainWindow);
@@ -920,6 +1048,8 @@ public sealed partial class MainViewModel : ObservableObject
         OpenDataFolderCommand = new RelayCommand(() => OpenFolderInExplorer(Paths.DataDirectory));
         CheckForUpdatesCommand = new AsyncRelayCommand(CheckForUpdatesAsync, () => !IsCheckingUpdate && !IsAnyBatchRunning, HandleAsyncError);
         InitializeBatchCommands();
+        InitializeConsultationModeCommands();
+        InitializePlotGrowthCommands();
 
         ThemeService.EffectiveThemeChanged += (_, isDark) =>
         {
@@ -1246,15 +1376,22 @@ public sealed partial class MainViewModel : ObservableObject
         _suppressAutoSave = true;
         try
         {
-            var preferred = _pendingEpisodeToSelectOnNovelSwitch ?? ResolveLastWorkedEpisodeForNovel(novel);
-            if (preferred is not null)
+            if (_suppressAutoSelectEpisodeOnNovelSwitch)
             {
-                SelectedEpisode = CurrentEpisodes.FirstOrDefault(e => ReferenceEquals(e.Model, preferred) || e.Id == preferred.Id)
-                    ?? CurrentEpisodes.FirstOrDefault();
+                SelectedEpisode = null;
             }
             else
             {
-                SelectedEpisode = CurrentEpisodes.FirstOrDefault();
+                var preferred = _pendingEpisodeToSelectOnNovelSwitch ?? ResolveLastWorkedEpisodeForNovel(novel);
+                if (preferred is not null)
+                {
+                    SelectedEpisode = CurrentEpisodes.FirstOrDefault(e => ReferenceEquals(e.Model, preferred) || e.Id == preferred.Id)
+                        ?? CurrentEpisodes.FirstOrDefault();
+                }
+                else
+                {
+                    SelectedEpisode = CurrentEpisodes.FirstOrDefault();
+                }
             }
         }
         finally
@@ -1328,11 +1465,15 @@ public sealed partial class MainViewModel : ObservableObject
         var novel = new NovelProject
         {
             Title = loc.Format("Default.NewNovelTitle", Novels.Count + 1),
+            Author = Settings.DefaultAuthor ?? string.Empty,
+            Genre = Settings.DefaultGenre ?? string.Empty,
+            Synopsis = Settings.DefaultSynopsis ?? string.Empty,
             Chapters = [ch1],
             Bible = new StoryBible
             {
-                StyleGuide = Settings.DefaultNovelStyle,
-                ArtStyleHint = Settings.DefaultArtStyleHint
+                WorldSetting = Settings.DefaultWorldSetting ?? string.Empty,
+                StyleGuide = Settings.DefaultNovelStyle ?? string.Empty,
+                ArtStyleHint = Settings.DefaultArtStyleHint ?? string.Empty
             }
         };
         Repository.SaveNovel(novel, []);
@@ -1590,18 +1731,22 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void OnAiGenerationStatusUpdated(object? sender, string status)
     {
-        if (!IsBusy || string.IsNullOrWhiteSpace(status)) return;
+        if ((!IsBusy && !IsConsultationModeBusy && !IsPlotGrowthBusy) || string.IsNullOrWhiteSpace(status)) return;
         var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher is not null && !dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished && dispatcher.Thread.IsAlive && !dispatcher.CheckAccess())
         {
             dispatcher.BeginInvoke(() =>
             {
                 if (IsBusy) BusyMessage = status;
+                if (IsConsultationModeBusy) ConsultationModeStatusBanner = status;
+                if (IsPlotGrowthBusy) PlotGrowthStatusBanner = status;
             });
         }
         else
         {
-            BusyMessage = status;
+            if (IsBusy) BusyMessage = status;
+            if (IsConsultationModeBusy) ConsultationModeStatusBanner = status;
+            if (IsPlotGrowthBusy) PlotGrowthStatusBanner = status;
         }
     }
 
