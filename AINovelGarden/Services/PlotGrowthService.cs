@@ -106,6 +106,33 @@ public static class PlotGrowthService
         }
     }
 
+    /// <summary>
+    /// Clears all unlocked non-core beats, pending beat/character proposals, and any cached chapter structure
+    /// while strictly preserving the core seed beat and every locked (IsConfirmed == true) beat.
+    /// </summary>
+    public static int ClearUnlockedItems(PlotGrowthSession session)
+    {
+        session.EnsureNonNullMembers();
+        var cleared = 0;
+        cleared += session.Beats.RemoveAll(b => !b.IsCoreSeed && !b.IsConfirmed);
+        ReindexBeatOrders(session);
+
+        var pendingBeats = session.PendingProposals.Count(p => p.Status == PlotProposalStatus.Pending);
+        session.PendingProposals.RemoveAll(p => p.Status == PlotProposalStatus.Pending);
+        cleared += pendingBeats;
+
+        var pendingChars = session.PendingCharacterProposals.Count(p => p.Status == PlotProposalStatus.Pending);
+        session.PendingCharacterProposals.RemoveAll(p => p.Status == PlotProposalStatus.Pending);
+        cleared += pendingChars;
+
+        if (session.OrganizedStructure is not null)
+        {
+            session.OrganizedStructure = null;
+        }
+
+        return cleared;
+    }
+
     public static PlotBeat AdoptBeatProposal(PlotGrowthSession session, PlotBeatProposal proposal)
     {
         session.EnsureNonNullMembers();

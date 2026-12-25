@@ -888,6 +888,138 @@ public sealed class PlotGrowthTests : IDisposable
     }
 
     [Fact]
+    public async Task ClearUnlockedCommands_RemoveOnlyUnlockedItems_PreserveLockedAndCoreItems_AndAutoSaveToDisk()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        var novel = CreateNovel(repo, "未確定クリア検証");
+
+        var consult = new ConsultationSession
+        {
+            NovelId = novel.Id,
+            SeedPlot = "残すべき起点プロット"
+        };
+        consult.Concept.Title.Value = "確定タイトル";
+        consult.Concept.Title.IsConfirmed = true;
+        consult.Concept.Genre.Value = "未確定ジャンル";
+        consult.Concept.Genre.IsConfirmed = false;
+        consult.Concept.WorldSetting.Value = "確定世界観";
+        consult.Concept.WorldSetting.IsConfirmed = true;
+        consult.Concept.StyleGuide.Value = "未確定文体";
+        consult.Concept.StyleGuide.IsConfirmed = false;
+        consult.Concept.Characters.Add(new ConceptCharacterCard { Name = "確定キャラ", IsConfirmed = true });
+        consult.Concept.Characters.Add(new ConceptCharacterCard { Name = "未確定キャラ", IsConfirmed = false });
+        consult.Concept.ChapterPlans.Add(new ConceptChapterPlan
+        {
+            Title = "未確定章（中に確定話あり）",
+            IsConfirmed = false,
+            Episodes =
+            [
+                new ConceptEpisodeOutline { Title = "確定話", IsConfirmed = true },
+                new ConceptEpisodeOutline { Title = "未確定話", IsConfirmed = false }
+            ]
+        });
+        consult.Concept.ChapterPlans.Add(new ConceptChapterPlan { Title = "完全に未確定な章", IsConfirmed = false });
+        consult.PendingProposals.Add(new ConceptUpdateProposal
+        {
+            Section = ConceptSectionKind.Synopsis,
+            Operation = ConceptProposalOperation.SetField,
+            Status = ConceptProposalStatus.Pending,
+            Payload = new ConceptProposalPayload { FieldValue = "未承認案（基本タブ）" }
+        });
+        consult.PendingProposals.Add(new ConceptUpdateProposal
+        {
+            Section = ConceptSectionKind.StyleGuide,
+            Operation = ConceptProposalOperation.SetField,
+            Status = ConceptProposalStatus.Pending,
+            Payload = new ConceptProposalPayload { FieldValue = "未承認案（世界観タブ）" }
+        });
+        repo.SaveConsultationSession(novel, consult, "# consult");
+
+        var plot = new PlotGrowthSession
+        {
+            NovelId = novel.Id,
+            CoreSeedPlot = "残すべき核プロット",
+            Beats =
+            [
+                new PlotBeat { Order = 0, IsCoreSeed = true, IsConfirmed = false, Title = "核ビート" },
+                new PlotBeat { Order = 1, IsCoreSeed = false, IsConfirmed = true, Title = "確定済みビート" },
+                new PlotBeat { Order = 2, IsCoreSeed = false, IsConfirmed = false, Title = "未確定ビート" }
+            ],
+            PendingProposals = [new PlotBeatProposal { Title = "未採用エピソード案", Status = PlotProposalStatus.Pending }],
+            PendingCharacterProposals = [new PlotCharacterProposal { Name = "未採用キャラ案", Status = PlotProposalStatus.Pending }],
+            OrganizedStructure = new PlotChapterStructureDraft
+            {
+                Chapters = [new ConceptChapterPlan { Title = "一時章", Episodes = [new ConceptEpisodeOutline { Title = "一時話" }] }]
+            }
+        };
+        repo.SavePlotGrowthSession(novel, plot, "# plot");
+
+        var vm = new MainViewModel(paths);
+        await vm.LoadWorkspaceAsync();
+        vm.SelectedNovel = vm.Novels.Single(n => n.Id == novel.Id);
+        vm.ActiveTab = "Consultation";
+        vm.ConfirmConsultationActionHandler = (_, _) => true;
+
+        // 1. Left-click Clear while on "World" tab -> clears ONLY unlocked World items & World proposal!
+        vm.ActiveConceptSubTab = "World";
+        vm.ClearUnlockedConceptCommand.Execute(null);
+        Assert.Equal("確定世界観", vm.ConceptWorldSetting);
+        Assert.Equal(string.Empty, vm.ConceptStyleGuide);
+        // Other tabs' unlocked items & proposals MUST remain untouched!
+        Assert.Equal("未確定ジャンル", vm.ConceptGenre);
+        Assert.Equal(2, vm.ConceptCharacters.Count);
+        Assert.Single(vm.ConceptPendingProposals); // Synopsis proposal kept, StyleGuide proposal cleared
+
+        // 2. Right-click "Clear All Unlocked" -> clears unlocked across ALL tabs & proposals, preserves locked!
+        vm.ClearAllUnlockedConceptCommand.Execute(null);
+        Assert.Equal("確定タイトル", vm.ConceptTitle);
+        Assert.Equal(string.Empty, vm.ConceptGenre);
+        Assert.Single(vm.ConceptCharacters);
+        Assert.Equal("確定キャラ", vm.ConceptCharacters[0].Name);
+        Assert.Single(vm.ConceptChapterPlans);
+        Assert.Single(vm.ConceptChapterPlans[0].Episodes);
+        Assert.Equal("確定話", vm.ConceptChapterPlans[0].Episodes[0].Title);
+        Assert.Empty(vm.ConceptPendingProposals);
+
+        var diskConsult = repo.LoadConsultationSession(novel)!;
+        Assert.Equal("確定タイトル", diskConsult.Concept.Title.Value);
+        Assert.Equal(string.Empty, diskConsult.Concept.Genre.Value);
+        Assert.Single(diskConsult.Concept.Characters);
+        Assert.Empty(diskConsult.PendingProposals);
+
+        // 3. Clear unlocked in PlotGrowth sub-mode -> preserves core & locked beats, clears unlocked & auto-saves!
+        vm.ActiveConsultationSubMode = "PlotGrowth";
+        vm.ClearUnlockedPlotGrowthCommand.Execute(null);
+        Assert.Equal(2, vm.PlotBeats.Count);
+        Assert.Equal("核ビート", vm.PlotBeats[0].Title);
+        Assert.Equal("確定済みビート", vm.PlotBeats[1].Title);
+        Assert.Empty(vm.PlotPendingBeatProposals);
+        Assert.Empty(vm.PlotPendingCharacterProposals);
+        Assert.False(vm.HasPlotOrganizedStructure);
+
+        var diskPlot = repo.LoadPlotGrowthSession(novel)!;
+        Assert.Equal(2, diskPlot.Beats.Count);
+        Assert.Empty(diskPlot.PendingProposals);
+        Assert.Empty(diskPlot.PendingCharacterProposals);
+        Assert.Null(diskPlot.OrganizedStructure);
+
+        // 4. Right-click "Full Reset" -> wipes BOTH Concept & PlotGrowth (including locked, seed, disk files) while protecting Novel Story Bible!
+        vm.FullResetConsultationModeCommand.Execute(null);
+        Assert.Equal(string.Empty, vm.ConsultationSeedPlot);
+        Assert.Equal(string.Empty, vm.ConceptTitle);
+        Assert.False(vm.ConceptTitleConfirmed);
+        Assert.Empty(vm.ConceptCharacters);
+        Assert.Empty(vm.ConceptChapterPlans);
+        Assert.Equal(string.Empty, vm.PlotCoreSeedPlot);
+        Assert.Empty(vm.PlotBeats);
+        Assert.False(File.Exists(paths.GetNovelConsultationSessionFilePath(novel.FolderName)));
+        Assert.False(File.Exists(paths.GetNovelPlotGrowthFilePath(novel.FolderName)));
+        // Novel's own Story Bible / Synopsis stays untouched!
+        Assert.Equal("既存あらすじ", vm.SelectedNovel!.Model.Synopsis);
+    }
+
+    [Fact]
     public async Task NovelDefaultsInSettings_PersistAcrossRestart_ApplyToNewNovels_AndBindCleanlyInTabbedSettingsView()
     {
         var paths = new PortablePathService(_root);

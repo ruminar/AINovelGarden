@@ -1216,5 +1216,20 @@
   "Settings.Defaults.WorldLabel": "Standard-Weltbild & Setting",
   "Settings.Defaults.StyleLabel": "Standard-Werkweiter Prompt (Stil, Schreibrichtlinien & Erzählregeln / immer an KI gesendet)",
   "Settings.Defaults.ArtStyleLabel": "Standard-Illustrationsstil (an Nano Banana gesendet)",
-  "Settings.Defaults.ExistingNote": "Hinweis: Diese Standardwerte gelten nur für neu erstellte Werke und Episoden. Bestehende Werke bleiben unverändert."
+  "Settings.Defaults.ExistingNote": "Hinweis: Diese Standardwerte gelten nur für neu erstellte Werke und Episoden. Bestehende Werke bleiben unverändert.",
+  "Consult.Button.ClearUnlocked": "Offene leeren",
+  "Consult.Button.ClearUnlockedTip": "Linksklick: Nur ungesperrte Einträge im aktuellen Tab leeren & speichern.\nRechtsklick: „Alle offenen Konzept-Einträge löschen“ und „Vollständig zurücksetzen“.",
+  "Consult.Dialog.ClearUnlockedTitle": "Ungesperrte Einträge leeren",
+  "Consult.Dialog.ClearUnlockedBody": "Alle ungesperrten Konzeptfelder, Karten und offenen KI-Vorschläge werden gelöscht und automatisch gespeichert.\n\nGesperrte Einträge, Grundidee und Chatverlauf bleiben erhalten. Fortfahren?",
+  "Consult.Status.UnlockedCleared": "{0} ungesperrte(n) Konzept-Eintrag/Einträge geleert und gespeichert.",
+  "PlotGrowth.Button.ClearUnlockedTip": "Linksklick: Ungesperrte Beats & offene Vorschläge leeren & speichern.\nRechtsklick: „Alle offenen Konzept-Einträge löschen“ und „Vollständig zurücksetzen“.",
+  "PlotGrowth.Dialog.ClearUnlockedBody": "Alle ungesperrten Story-Beats, offenen Vorschläge und temporären Struktur-Entwürfe werden gelöscht und automatisch gespeichert.\n\nKern-Beat und gesperrte Beats bleiben erhalten. Fortfahren?",
+  "PlotGrowth.Status.UnlockedCleared": "{0} ungesperrte(n) Plot-Eintrag/Einträge geleert und gespeichert.",
+  "Consult.Menu.ClearAllUnlocked": "Alle offenen Konzept-Einträge löschen",
+  "Consult.Menu.FullReset": "Vollständig zurücksetzen (gesamten Beratungsmodus)",
+  "Consult.Dialog.ClearTabUnlockedBody": "Alle ungesperrten Einträge und zugehörigen Vorschläge im Tab „{0}“ werden gelöscht und gespeichert.\n\nAndere Tabs, gesperrte Einträge und der Chatverlauf bleiben erhalten. Fortfahren?",
+  "Consult.Status.TabUnlockedCleared": "{1} ungesperrte(r) Eintrag/Einträge in „{0}“ geleert und gespeichert.",
+  "Consult.Dialog.FullResetTitle": "Beratungsmodus vollständig zurücksetzen",
+  "Consult.Dialog.FullResetBody": "Setzt den gesamten Beratungsmodus (Konzeptberatung & Plot-Entwicklung) für dieses Werk — inklusive gesperrter Einträge, Grundidee, Chatverlauf, Beats und Vorschläge — komplett zurück.\n\nManuskripte, Kapitel, Story Bible und Illustrationen bleiben unberührt. Fortfahren?",
+  "Consult.Status.FullResetDone": "Beratungsmodus (Konzeptberatung & Plot-Entwicklung) vollständig zurückgesetzt."
 }

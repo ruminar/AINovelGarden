@@ -706,6 +706,30 @@ public sealed class WorkspaceRepository
         }
     }
 
+    public void DeleteConsultationAndPlotGrowthSessions(NovelProject novel)
+    {
+        if (string.IsNullOrWhiteSpace(novel.FolderName))
+        {
+            return;
+        }
+
+        var files = new[]
+        {
+            _paths.GetNovelConsultationSessionFilePath(novel.FolderName),
+            _paths.GetNovelConsultationConceptMarkdownPath(novel.FolderName),
+            _paths.GetNovelPlotGrowthFilePath(novel.FolderName),
+            _paths.GetNovelPlotGrowthMarkdownPath(novel.FolderName)
+        };
+
+        foreach (var path in files)
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
     private static void WriteTextAtomic(string targetPath, string content)
     {
         var dir = Path.GetDirectoryName(targetPath);

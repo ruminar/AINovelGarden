@@ -331,6 +331,136 @@ public static class ConsultationConceptService
         return sb.ToString().TrimEnd() + Environment.NewLine;
     }
 
+    /// <summary>
+    /// Clears every unlocked scalar field, unlocked card, unlocked episode inside an unlocked chapter,
+    /// and pending proposal across ALL tabs while strictly preserving all locked (IsConfirmed == true) items.
+    /// </summary>
+    public static int ClearUnlockedItems(NovelConceptDocument concept, IList<ConceptUpdateProposal> pendingProposals) =>
+        ClearUnlockedItemsForSubTab(concept, pendingProposals, subTab: null);
+
+    /// <summary>
+    /// Clears unlocked items and matching pending proposals for a specific Consultation sub-tab
+    /// ("Premise", "World", "Characters", "Relationships", "Lore", "Foreshadowing", "Chapters"),
+    /// or across ALL tabs when <paramref name="subTab"/> is null/empty.
+    /// Strictly preserves all locked (IsConfirmed == true) items.
+    /// </summary>
+    public static int ClearUnlockedItemsForSubTab(
+        NovelConceptDocument concept,
+        IList<ConceptUpdateProposal> pendingProposals,
+        string? subTab)
+    {
+        concept.EnsureNonNullMembers();
+        var clearAll = string.IsNullOrWhiteSpace(subTab);
+        var cleared = 0;
+
+        static int ClearScalarIfUnlocked(LockableTextField field)
+        {
+            if (field.IsConfirmed || string.IsNullOrEmpty(field.Value))
+            {
+                return 0;
+            }
+            field.Value = string.Empty;
+            field.UpdatedBy = ConceptEditSource.User;
+            field.UpdatedAt = DateTimeOffset.Now;
+            return 1;
+        }
+
+        if (clearAll || string.Equals(subTab, "Premise", StringComparison.OrdinalIgnoreCase))
+        {
+            cleared += ClearScalarIfUnlocked(concept.Title);
+            cleared += ClearScalarIfUnlocked(concept.Genre);
+            cleared += ClearScalarIfUnlocked(concept.ThemeAndHook);
+            cleared += ClearScalarIfUnlocked(concept.Synopsis);
+            cleared += ClearScalarIfUnlocked(concept.EndingPlan);
+        }
+
+        if (clearAll || string.Equals(subTab, "World", StringComparison.OrdinalIgnoreCase))
+        {
+            cleared += ClearScalarIfUnlocked(concept.WorldSetting);
+            cleared += ClearScalarIfUnlocked(concept.StyleGuide);
+            cleared += ClearScalarIfUnlocked(concept.ArtStyleHint);
+        }
+
+        if (clearAll || string.Equals(subTab, "Characters", StringComparison.OrdinalIgnoreCase))
+        {
+            cleared += concept.Characters.RemoveAll(c => !c.IsConfirmed);
+        }
+
+        if (clearAll || string.Equals(subTab, "Relationships", StringComparison.OrdinalIgnoreCase))
+        {
+            cleared += concept.Relationships.RemoveAll(r => !r.IsConfirmed);
+        }
+
+        if (clearAll || string.Equals(subTab, "Lore", StringComparison.OrdinalIgnoreCase))
+        {
+            cleared += concept.LoreEntries.RemoveAll(l => !l.IsConfirmed);
+        }
+
+        if (clearAll || string.Equals(subTab, "Foreshadowing", StringComparison.OrdinalIgnoreCase))
+        {
+            cleared += concept.Foreshadowings.RemoveAll(f => !f.IsConfirmed);
+        }
+
+        if (clearAll || string.Equals(subTab, "Chapters", StringComparison.OrdinalIgnoreCase))
+        {
+            for (var i = concept.ChapterPlans.Count - 1; i >= 0; i--)
+            {
+                var ch = concept.ChapterPlans[i];
+                if (ch.IsConfirmed)
+                {
+                    continue;
+                }
+
+                if (ch.Episodes.Any(e => e.IsConfirmed))
+                {
+                    cleared += ch.Episodes.RemoveAll(e => !e.IsConfirmed);
+                    for (var epIdx = 0; epIdx < ch.Episodes.Count; epIdx++)
+                    {
+                        ch.Episodes[epIdx].Order = epIdx;
+                    }
+                }
+                else
+                {
+                    concept.ChapterPlans.RemoveAt(i);
+                    cleared++;
+                }
+            }
+            for (var i = 0; i < concept.ChapterPlans.Count; i++)
+            {
+                concept.ChapterPlans[i].Order = i;
+            }
+        }
+
+        for (var i = pendingProposals.Count - 1; i >= 0; i--)
+        {
+            var p = pendingProposals[i];
+            if (p.Status != ConceptProposalStatus.Pending)
+            {
+                continue;
+            }
+
+            if (clearAll || DoesSectionBelongToSubTab(p.Section, subTab!))
+            {
+                pendingProposals.RemoveAt(i);
+                cleared++;
+            }
+        }
+
+        return cleared;
+    }
+
+    private static bool DoesSectionBelongToSubTab(ConceptSectionKind section, string subTab) => subTab switch
+    {
+        "Premise" => section is ConceptSectionKind.Title or ConceptSectionKind.Genre or ConceptSectionKind.ThemeAndHook or ConceptSectionKind.Synopsis or ConceptSectionKind.EndingPlan,
+        "World" => section is ConceptSectionKind.WorldSetting or ConceptSectionKind.StyleGuide or ConceptSectionKind.ArtStyleHint,
+        "Characters" => section == ConceptSectionKind.Character,
+        "Relationships" => section == ConceptSectionKind.Relationship,
+        "Lore" => section == ConceptSectionKind.Lore,
+        "Foreshadowing" => section == ConceptSectionKind.Foreshadowing,
+        "Chapters" => section == ConceptSectionKind.ChapterPlan,
+        _ => false
+    };
+
     private static void AppendScalarSection(StringBuilder sb, string heading, LockableTextField field)
     {
         if (string.IsNullOrWhiteSpace(field.Value))

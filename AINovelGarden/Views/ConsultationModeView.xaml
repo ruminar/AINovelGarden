@@ -45,18 +45,44 @@
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource SecondaryButtonStyle}"
-                            Command="{Binding SaveConsultationSessionCommand}"
-                            Padding="10,4">
-                        <TextBlock Text="{infra:Loc Consult.Button.Save}" />
+                            Command="{Binding ClearUnlockedConceptCommand}"
+                            Padding="10,4"
+                            ToolTip="{infra:Loc Consult.Button.ClearUnlockedTip}">
+                        <Button.ContextMenu>
+                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                <MenuItem Header="{infra:Loc Consult.Menu.ClearAllUnlocked}"
+                                          Command="{Binding ClearAllUnlockedConceptCommand}" />
+                                <Separator />
+                                <MenuItem Header="{infra:Loc Consult.Menu.FullReset}"
+                                          Command="{Binding FullResetConsultationModeCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🧹 " />
+                            <TextBlock Text="{infra:Loc Consult.Button.ClearUnlocked}" />
+                        </StackPanel>
                     </Button>
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
                             Visibility="{Binding IsPlotGrowthSubModeActive, Converter={StaticResource BoolToVis}}">
                     <Button Style="{StaticResource SecondaryButtonStyle}"
-                            Command="{Binding SavePlotGrowthSessionCommand}"
-                            Padding="10,4">
-                        <TextBlock Text="{infra:Loc Consult.Button.Save}" />
+                            Command="{Binding ClearUnlockedPlotGrowthCommand}"
+                            Padding="10,4"
+                            ToolTip="{infra:Loc PlotGrowth.Button.ClearUnlockedTip}">
+                        <Button.ContextMenu>
+                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                <MenuItem Header="{infra:Loc Consult.Menu.ClearAllUnlocked}"
+                                          Command="{Binding ClearAllUnlockedConceptCommand}" />
+                                <Separator />
+                                <MenuItem Header="{infra:Loc Consult.Menu.FullReset}"
+                                          Command="{Binding FullResetConsultationModeCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🧹 " />
+                            <TextBlock Text="{infra:Loc Consult.Button.ClearUnlocked}" />
+                        </StackPanel>
                     </Button>
                 </StackPanel>
 

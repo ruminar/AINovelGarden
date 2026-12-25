@@ -1216,5 +1216,20 @@
   "Settings.Defaults.WorldLabel": "Mundo y ambientación predeterminados",
   "Settings.Defaults.StyleLabel": "Prompt común predeterminado (estilo, enfoque y reglas de narración / siempre enviado a la IA)",
   "Settings.Defaults.ArtStyleLabel": "Estilo de ilustración predeterminado (enviado a Nano Banana)",
-  "Settings.Defaults.ExistingNote": "Nota: estos valores solo se aplican a obras y episodios nuevos. Las obras existentes no se modifican."
+  "Settings.Defaults.ExistingNote": "Nota: estos valores solo se aplican a obras y episodios nuevos. Las obras existentes no se modifican.",
+  "Consult.Button.ClearUnlocked": "Limpiar sin bloquear",
+  "Consult.Button.ClearUnlockedTip": "Clic izquierdo: limpia solo los elementos sin bloquear de la pestaña actual y guarda.\nClic derecho: «Borrar todos los elementos sin bloquear» y «Reinicio completo».",
+  "Consult.Dialog.ClearUnlockedTitle": "Limpiar elementos sin bloquear",
+  "Consult.Dialog.ClearUnlockedBody": "Se borrarán todos los campos, tarjetas y propuestas pendientes sin bloquear y se guardará automáticamente.\n\nLos elementos bloqueados, la idea inicial y el historial se conservarán. ¿Continuar?",
+  "Consult.Status.UnlockedCleared": "Se limpiaron {0} elemento(s) sin bloquear y se guardó automáticamente.",
+  "PlotGrowth.Button.ClearUnlockedTip": "Clic izquierdo: limpia beats sin bloquear y propuestas pendientes y guarda.\nClic derecho: «Borrar todos los elementos sin bloquear» y «Reinicio completo».",
+  "PlotGrowth.Dialog.ClearUnlockedBody": "Se borrarán todos los beats sin bloquear, propuestas pendientes y borradores de estructura y se guardará automáticamente.\n\nEl beat central y los beats bloqueados se conservarán. ¿Continuar?",
+  "PlotGrowth.Status.UnlockedCleared": "Se limpiaron {0} elemento(s) de trama sin bloquear y se guardó automáticamente.",
+  "Consult.Menu.ClearAllUnlocked": "Borrar todos los elementos sin bloquear",
+  "Consult.Menu.FullReset": "Reinicio completo (todo el modo Consulta)",
+  "Consult.Dialog.ClearTabUnlockedBody": "Se borrarán todos los elementos sin bloquear y propuestas relacionadas de la pestaña «{0}» y se guardará automáticamente.\n\nLas demás pestañas, elementos bloqueados y el historial se conservan. ¿Continuar?",
+  "Consult.Status.TabUnlockedCleared": "Se limpiaron {1} elemento(s) sin bloquear en «{0}» y se guardó automáticamente.",
+  "Consult.Dialog.FullResetTitle": "Reinicio completo del modo Consulta",
+  "Consult.Dialog.FullResetBody": "Reinicia por completo el modo Consulta (Consulta de concepto + Desarrollo de trama) de esta obra —incluidos elementos bloqueados, idea inicial, historial, beats y propuestas— al estado inicial de una obra nueva.\n\nNo modifica manuscritos, capítulos, Biblia ni ilustraciones. ¿Continuar?",
+  "Consult.Status.FullResetDone": "Se reinició por completo el modo Consulta (Concepto y Desarrollo de trama)."
 }

@@ -59,6 +59,9 @@ public sealed partial class MainViewModel
     public ICommand ImportExistingNovelToConceptCommand { get; private set; } = null!;
     public ICommand OpenConsultationHandoffCommand { get; private set; } = null!;
     public ICommand SaveConsultationSessionCommand { get; private set; } = null!;
+    public ICommand ClearUnlockedConceptCommand { get; private set; } = null!;
+    public ICommand ClearAllUnlockedConceptCommand { get; private set; } = null!;
+    public ICommand FullResetConsultationModeCommand { get; private set; } = null!;
 
     private bool _isConsultationModeBusy;
     public bool IsConsultationModeBusy
@@ -362,6 +365,9 @@ public sealed partial class MainViewModel
         ImportExistingNovelToConceptCommand = new RelayCommand(ImportExistingNovelToConcept, () => CanEditConsultationMode);
         OpenConsultationHandoffCommand = new RelayCommand(ExecuteConsultationHandoff, () => CanEditConsultationMode && _currentConsultationSession is not null && _currentConsultationSession.Concept.HasAnyContent());
         SaveConsultationSessionCommand = new RelayCommand(() => SaveConsultationSession(showStatus: true), () => SelectedNovel is not null && _currentConsultationSession is not null);
+        ClearUnlockedConceptCommand = new RelayCommand(ClearCurrentSubTabUnlockedConceptItems, () => CanEditConsultationMode && _currentConsultationSession is not null);
+        ClearAllUnlockedConceptCommand = new RelayCommand(ClearAllUnlockedConceptItems, () => CanEditConsultationMode);
+        FullResetConsultationModeCommand = new RelayCommand(FullResetConsultationMode, () => SelectedNovel is not null && !IsSelectedNovelLockedByBatch && !IsConsultationModeBusy && !IsPlotGrowthBusy);
     }
 
     private void RefreshConsultationFocusOptions()
@@ -1055,6 +1061,122 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(ConsultationDigestSummaryDisplay));
         SaveConsultationSession(showStatus: false);
         StatusMessage = loc.Get("Consult.Status.HistoryReset");
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private string GetConceptSubTabDisplayName(string subTab)
+    {
+        var loc = LocalizationService.Instance;
+        return subTab switch
+        {
+            "Premise" => loc.Get("Consult.SubTab.Premise"),
+            "World" => loc.Get("Consult.SubTab.World"),
+            "Characters" => loc.Get("Consult.SubTab.Characters"),
+            "Relationships" => loc.Get("Consult.SubTab.Relationships"),
+            "Lore" => loc.Get("Consult.SubTab.Lore"),
+            "Foreshadowing" => loc.Get("Consult.SubTab.Foreshadowing"),
+            "Chapters" => loc.Get("Consult.SubTab.Chapters"),
+            _ => subTab
+        };
+    }
+
+    private void ClearCurrentSubTabUnlockedConceptItems()
+    {
+        if (_currentConsultationSession is null || !CanEditConsultationMode) return;
+        var loc = LocalizationService.Instance;
+        var subTabName = GetConceptSubTabDisplayName(ActiveConceptSubTab);
+        if (ConfirmConsultationActionHandler is not null &&
+            !ConfirmConsultationActionHandler(
+                loc.Get("Consult.Dialog.ClearUnlockedTitle"),
+                loc.Format("Consult.Dialog.ClearTabUnlockedBody", subTabName)))
+        {
+            return;
+        }
+
+        var cleared = ConsultationConceptService.ClearUnlockedItemsForSubTab(
+            _currentConsultationSession.Concept,
+            _currentConsultationSession.PendingProposals,
+            ActiveConceptSubTab);
+
+        _suppressConsultationDirty = true;
+        try
+        {
+            SyncConsultationSessionToCollections();
+            NotifyAllConsultationProperties();
+        }
+        finally
+        {
+            _suppressConsultationDirty = false;
+        }
+
+        SaveConsultationSession(showStatus: false);
+        StatusMessage = loc.Format("Consult.Status.TabUnlockedCleared", subTabName, cleared);
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void ClearAllUnlockedConceptItems()
+    {
+        if (!CanEditConsultationMode) return;
+        EnsureConsultationModeLoaded();
+        if (_currentConsultationSession is null) return;
+        var loc = LocalizationService.Instance;
+        if (ConfirmConsultationActionHandler is not null &&
+            !ConfirmConsultationActionHandler(
+                loc.Get("Consult.Dialog.ClearUnlockedTitle"),
+                loc.Get("Consult.Dialog.ClearUnlockedBody")))
+        {
+            return;
+        }
+
+        var cleared = ConsultationConceptService.ClearUnlockedItems(
+            _currentConsultationSession.Concept,
+            _currentConsultationSession.PendingProposals);
+
+        _suppressConsultationDirty = true;
+        try
+        {
+            SyncConsultationSessionToCollections();
+            NotifyAllConsultationProperties();
+        }
+        finally
+        {
+            _suppressConsultationDirty = false;
+        }
+
+        SaveConsultationSession(showStatus: false);
+        StatusMessage = loc.Format("Consult.Status.UnlockedCleared", cleared);
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void FullResetConsultationMode()
+    {
+        if (SelectedNovel is null || IsSelectedNovelLockedByBatch || IsConsultationModeBusy || IsPlotGrowthBusy) return;
+        var loc = LocalizationService.Instance;
+        if (ConfirmConsultationActionHandler is not null &&
+            !ConfirmConsultationActionHandler(
+                loc.Get("Consult.Dialog.FullResetTitle"),
+                loc.Get("Consult.Dialog.FullResetBody")))
+        {
+            return;
+        }
+
+        Repository.DeleteConsultationAndPlotGrowthSessions(SelectedNovel.Model);
+
+        // Reset both Concept Consultation & Plot Growth in memory to brand-new state
+        _currentConsultationSession = null;
+        _consultationLoadedNovelId = null;
+        _isConsultationSessionDirty = false;
+        _currentPlotGrowthSession = null;
+        _plotGrowthLoadedNovelId = null;
+        _isPlotGrowthSessionDirty = false;
+        ConceptChatInput = string.Empty;
+        PlotGrowthChatInput = string.Empty;
+
+        EnsureConsultationModeLoaded(forceReload: true);
+        EnsurePlotGrowthLoaded(forceReload: true);
+        NotifyConsultationModeHeaderProperties();
+
+        StatusMessage = loc.Get("Consult.Status.FullResetDone");
         RelayCommand.RaiseCanExecuteChanged();
     }
 

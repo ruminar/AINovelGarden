@@ -1216,5 +1216,20 @@
   "Settings.Defaults.WorldLabel": "Mundo e cenário padrão",
   "Settings.Defaults.StyleLabel": "Prompt comum padrão (estilo, diretrizes e regras de narração / sempre enviado à IA)",
   "Settings.Defaults.ArtStyleLabel": "Estilo de ilustração padrão (enviado ao Nano Banana)",
-  "Settings.Defaults.ExistingNote": "Observação: estes valores aplicam-se apenas a novas obras e episódios. Obras existentes não são alteradas."
+  "Settings.Defaults.ExistingNote": "Observação: estes valores aplicam-se apenas a novas obras e episódios. Obras existentes não são alteradas.",
+  "Consult.Button.ClearUnlocked": "Limpar desbloqueados",
+  "Consult.Button.ClearUnlockedTip": "Clique esquerdo: limpa apenas os itens desbloqueados da aba atual e salva.\nClique direito: \"Limpar toda a consulta (desbloqueados)\" e \"Redefinição completa\".",
+  "Consult.Dialog.ClearUnlockedTitle": "Limpar itens desbloqueados",
+  "Consult.Dialog.ClearUnlockedBody": "Todos os campos, cartões e propostas pendentes desbloqueados serão limpos e salvos automaticamente.\n\nItens bloqueados, ideia inicial e histórico serão preservados. Continuar?",
+  "Consult.Status.UnlockedCleared": "{0} item(ns) desbloqueado(s) limpo(s) e salvo(s) automaticamente.",
+  "PlotGrowth.Button.ClearUnlockedTip": "Clique esquerdo: limpa beats desbloqueados e propostas pendentes e salva.\nClique direito: \"Limpar toda a consulta (desbloqueados)\" e \"Redefinição completa\".",
+  "PlotGrowth.Dialog.ClearUnlockedBody": "Todos os beats desbloqueados, propostas pendentes e rascunhos de estrutura serão limpos e salvos automaticamente.\n\nO beat central e os beats bloqueados serão preservados. Continuar?",
+  "PlotGrowth.Status.UnlockedCleared": "{0} item(ns) de enredo desbloqueado(s) limpo(s) e salvo(s) automaticamente.",
+  "Consult.Menu.ClearAllUnlocked": "Limpar toda a consulta (desbloqueados)",
+  "Consult.Menu.FullReset": "Redefinição completa (todo o modo Consulta)",
+  "Consult.Dialog.ClearTabUnlockedBody": "Limpa todos os itens desbloqueados e propostas relacionadas na aba \"{0}\" e salva automaticamente.\n\nAs demais abas, itens bloqueados e o histórico serão preservados. Continuar?",
+  "Consult.Status.TabUnlockedCleared": "{1} item(ns) desbloqueado(s) limpo(s) em \"{0}\" e salvo(s) automaticamente.",
+  "Consult.Dialog.FullResetTitle": "Redefinição completa do modo Consulta",
+  "Consult.Dialog.FullResetBody": "Redefine completamente todo o modo Consulta (Consulta de Conceito + Desenvolvimento de Enredo) desta obra — incluindo itens bloqueados, ideia inicial, histórico, beats e propostas — ao estado de uma obra recém-criada.\n\nManuscritos, capítulos, Bíblia da história e ilustrações não serão afetados. Continuar?",
+  "Consult.Status.FullResetDone": "Modo Consulta (Conceito e Desenvolvimento de Enredo) completamente redefinido."
 }

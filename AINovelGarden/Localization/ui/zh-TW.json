@@ -1216,5 +1216,20 @@
   "Settings.Defaults.WorldLabel": "預設世界觀與舞台設定",
   "Settings.Defaults.StyleLabel": "預設作品通用提示詞（風格・寫作方針・文體・敘述規則 / 始終傳遞給AI）",
   "Settings.Defaults.ArtStyleLabel": "預設插畫共通畫風（傳遞給 Nano Banana）",
-  "Settings.Defaults.ExistingNote": "※ 此處設定的預設值僅套用於之後新建的作品與話，不會更動既有作品的資料。"
+  "Settings.Defaults.ExistingNote": "※ 此處設定的預設值僅套用於之後新建的作品與話，不會更動既有作品的資料。",
+  "Consult.Button.ClearUnlocked": "清除未鎖定項",
+  "Consult.Button.ClearUnlockedTip": "左鍵：僅清除目前分頁中的未鎖定項並自動儲存（已鎖定項會保留）。\n右鍵：顯示「全部刪除構思商談（未鎖定項）」與「完全初始化」。",
+  "Consult.Dialog.ClearUnlockedTitle": "清除未鎖定項",
+  "Consult.Dialog.ClearUnlockedBody": "將清除所有未鎖定的構想欄位、卡片及待核准的更新提案並自動儲存。\n\n已鎖定的項目、初始構想與對話紀錄將完整保留。確定繼續嗎？",
+  "Consult.Status.UnlockedCleared": "已清除 {0} 項未鎖定構想並自動儲存（已鎖定項已保護）。",
+  "PlotGrowth.Button.ClearUnlockedTip": "左鍵：保留核心與已鎖定節拍，清除未鎖定節拍與待採納提案並自動儲存。\n右鍵：顯示「全部刪除構思商談（未鎖定項）」與「完全初始化」。",
+  "PlotGrowth.Dialog.ClearUnlockedBody": "將保留核心節拍與已鎖定節拍，清除所有未鎖定節拍、待採納提案及暫存章回草稿並自動儲存。\n\n確定繼續嗎？",
+  "PlotGrowth.Status.UnlockedCleared": "已清除 {0} 項未鎖定大綱內容並自動儲存（核心與已鎖定節拍已保護）。",
+  "Consult.Menu.ClearAllUnlocked": "全部刪除構思商談（未鎖定項）",
+  "Consult.Menu.FullReset": "完全初始化（清空整個商談模式）",
+  "Consult.Dialog.ClearTabUnlockedBody": "將清除目前「{0}」分頁中所有未鎖定項及相關待核准提案並自動儲存。\n\n其他分頁、已鎖定項與對話紀錄將完整保留。確定繼續嗎？",
+  "Consult.Status.TabUnlockedCleared": "已清除「{0}」分頁的 {1} 項未鎖定內容並儲存（已鎖定與其他分頁已保護）。",
+  "Consult.Dialog.FullResetTitle": "完全初始化商談模式",
+  "Consult.Dialog.FullResetBody": "將此作品的整個商談模式（構思與設定商談 + 大綱培育）——包含已鎖定項、初始構想、對話紀錄、摘要、節拍與提案——全部重設為新建作品剛開啟時的空白狀態。\n\n不會影響作品正文、章節、設定資料或插畫。確定繼續嗎？",
+  "Consult.Status.FullResetDone": "已完全初始化此作品的商談模式（構思商談與大綱培育）。"
 }

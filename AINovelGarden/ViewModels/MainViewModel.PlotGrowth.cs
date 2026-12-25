@@ -54,6 +54,7 @@ public sealed partial class MainViewModel
     public ICommand OrganizePlotMechanicallyCommand { get; private set; } = null!;
     public ICommand OpenPlotGrowthHandoffCommand { get; private set; } = null!;
     public ICommand SavePlotGrowthSessionCommand { get; private set; } = null!;
+    public ICommand ClearUnlockedPlotGrowthCommand { get; private set; } = null!;
 
     private string _activeConsultationSubMode = "Concept";
     public string ActiveConsultationSubMode
@@ -312,6 +313,7 @@ public sealed partial class MainViewModel
         OrganizePlotMechanicallyCommand = new RelayCommand(OrganizePlotMechanically, () => CanEditPlotGrowth && PlotBeats.Count > 0);
         OpenPlotGrowthHandoffCommand = new RelayCommand(ExecutePlotGrowthHandoff, () => CanEditPlotGrowth && (PlotBeats.Count > 0 || PlotAdoptedCharacters.Count > 0));
         SavePlotGrowthSessionCommand = new RelayCommand(() => SavePlotGrowthSession(showStatus: true), () => SelectedNovel is not null && _currentPlotGrowthSession is not null);
+        ClearUnlockedPlotGrowthCommand = new RelayCommand(ClearUnlockedPlotGrowthItems, () => CanEditPlotGrowth && _currentPlotGrowthSession is not null);
     }
 
     private void RefreshPlotGrowthOptions()
@@ -621,6 +623,37 @@ public sealed partial class MainViewModel
         {
             StatusMessage = LocalizationService.Instance.Get("PlotGrowth.Status.Saved");
         }
+    }
+
+    private void ClearUnlockedPlotGrowthItems()
+    {
+        if (_currentPlotGrowthSession is null || !CanEditPlotGrowth) return;
+        var loc = LocalizationService.Instance;
+        if (ConfirmConsultationActionHandler is not null &&
+            !ConfirmConsultationActionHandler(
+                loc.Get("Consult.Dialog.ClearUnlockedTitle"),
+                loc.Get("PlotGrowth.Dialog.ClearUnlockedBody")))
+        {
+            return;
+        }
+
+        var cleared = PlotGrowthService.ClearUnlockedItems(_currentPlotGrowthSession);
+
+        _suppressPlotGrowthDirty = true;
+        try
+        {
+            SyncPlotGrowthToCollections();
+            RefreshPlotScaleAndProgress();
+            NotifyAllPlotGrowthProperties();
+        }
+        finally
+        {
+            _suppressPlotGrowthDirty = false;
+        }
+
+        SavePlotGrowthSession(showStatus: false);
+        StatusMessage = loc.Format("PlotGrowth.Status.UnlockedCleared", cleared);
+        RelayCommand.RaiseCanExecuteChanged();
     }
 
     private void InvalidateOrganizedStructure()

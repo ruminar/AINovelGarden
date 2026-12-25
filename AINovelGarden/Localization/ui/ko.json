@@ -1216,5 +1216,20 @@
   "Settings.Defaults.WorldLabel": "기본 세계관·배경 설정",
   "Settings.Defaults.StyleLabel": "기본 작품 공통 프롬프트 (작풍·집필 방침·문체·서술 규칙 / AI에 상시 전달)",
   "Settings.Defaults.ArtStyleLabel": "기본 삽화 공통 화풍 (Nano Banana 전달)",
-  "Settings.Defaults.ExistingNote": "※ 여기서 설정한 기본값은 앞으로 새로 만드는 작품과 화에만 적용되며 기존 작품 데이터는 변경되지 않습니다."
+  "Settings.Defaults.ExistingNote": "※ 여기서 설정한 기본값은 앞으로 새로 만드는 작품과 화에만 적용되며 기존 작품 데이터는 변경되지 않습니다.",
+  "Consult.Button.ClearUnlocked": "미확정 항목 비우기",
+  "Consult.Button.ClearUnlockedTip": "좌클릭: 현재 표시 중인 탭의 미확정 항목만 지우고 자동 저장(확정 항목 보호).\n우클릭: '구상·설정 상담 모두 삭제', '완전 초기화' 메뉴 표시.",
+  "Consult.Dialog.ClearUnlockedTitle": "미확정 항목 비우기",
+  "Consult.Dialog.ClearUnlockedBody": "잠금(확정)되지 않은 구상 항목, 카드, 미승인 제안을 모두 지우고 자동 저장합니다.\n\n확정된 항목, 시작 플롯, 대화 기록은 유지됩니다. 계속하시겠습니까?",
+  "Consult.Status.UnlockedCleared": "미확정 구상 항목 {0}건을 비우고 저장했습니다(확정 항목 보호).",
+  "PlotGrowth.Button.ClearUnlockedTip": "좌클릭: 핵심·확정 비트를 남기고 미확정 비트와 미채택 제안을 지운 뒤 자동 저장.\n우클릭: '구상·설정 상담 모두 삭제', '완전 초기화' 메뉴 표시.",
+  "PlotGrowth.Dialog.ClearUnlockedBody": "핵심 비트와 확정된 비트를 남기고 미확정 비트, 미채택 제안, 임시 구성안을 모두 지운 뒤 자동 저장합니다.\n\n계속하시겠습니까?",
+  "PlotGrowth.Status.UnlockedCleared": "미확정 플롯 항목 {0}건을 비우고 저장했습니다(핵심·확정 비트 보호).",
+  "Consult.Menu.ClearAllUnlocked": "구상·설정 상담 모두 삭제(미확정 항목)",
+  "Consult.Menu.FullReset": "완전 초기화(상담 모드 전체 초기화)",
+  "Consult.Dialog.ClearTabUnlockedBody": "현재 「{0}」 탭의 잠금되지 않은 항목과 관련 미승인 제안을 지우고 자동 저장합니다.\n\n다른 탭, 확정 항목, 대화 기록은 유지됩니다. 계속하시겠습니까?",
+  "Consult.Status.TabUnlockedCleared": "「{0}」 탭의 미확정 항목 {1}건을 비우고 저장했습니다(확정·다른 탭 보호).",
+  "Consult.Dialog.FullResetTitle": "상담 모드 완전 초기화",
+  "Consult.Dialog.FullResetBody": "이 작품의 상담 모드 전체(구상·설정 상담 + 플롯 육성)를 확정 항목·시작 플롯·대화 기록·요약·비트·제안 포함 모두 초기화하여 새 작품을 연 직후 상태로 되돌립니다.\n\n작품 본문, 장·화, 설정 자료, 삽화는 변경되지 않습니다. 계속하시겠습니까?",
+  "Consult.Status.FullResetDone": "이 작품의 상담 모드(구상·설정 상담 / 플롯 육성)를 완전 초기화했습니다."
 }

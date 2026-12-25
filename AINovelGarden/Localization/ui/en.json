@@ -1216,5 +1216,20 @@
   "Settings.Defaults.WorldLabel": "Default World & Setting",
   "Settings.Defaults.StyleLabel": "Default Novel-Wide Prompt (Style, Writing Policy, Tone & Narration Rules / Always Sent to AI)",
   "Settings.Defaults.ArtStyleLabel": "Default Illustration Art Style (Sent to Nano Banana)",
-  "Settings.Defaults.ExistingNote": "Note: These defaults apply only to newly created novels and stories. Existing novels are never modified."
+  "Settings.Defaults.ExistingNote": "Note: These defaults apply only to newly created novels and stories. Existing novels are never modified.",
+  "Consult.Button.ClearUnlocked": "Clear Unlocked",
+  "Consult.Button.ClearUnlockedTip": "Left-click: Clear unlocked items in the current tab only and auto-save (locked items are preserved).\nRight-click: Show \"Clear All Unlocked Concept Items\" and \"Full Reset\".",
+  "Consult.Dialog.ClearUnlockedTitle": "Clear Unlocked Items",
+  "Consult.Dialog.ClearUnlockedBody": "This will clear all unlocked concept fields, unlocked cards, and pending AI proposals and auto-save.\n\nLocked (Confirmed) items, seed plot, and chat history will be preserved. Continue?",
+  "Consult.Status.UnlockedCleared": "Cleared {0} unlocked concept item(s) and saved (locked items preserved).",
+  "PlotGrowth.Button.ClearUnlockedTip": "Left-click: Clear unlocked beats and pending proposals and auto-save (core seed and locked beats are preserved).\nRight-click: Show \"Clear All Unlocked Concept Items\" and \"Full Reset\".",
+  "PlotGrowth.Dialog.ClearUnlockedBody": "This will clear all unlocked story beats, pending proposals, and temporary structure drafts and auto-save.\n\nThe core seed beat and locked beats will be preserved. Continue?",
+  "PlotGrowth.Status.UnlockedCleared": "Cleared {0} unlocked plot item(s) and saved (core & locked beats preserved).",
+  "Consult.Menu.ClearAllUnlocked": "Clear All Unlocked Concept Items",
+  "Consult.Menu.FullReset": "Full Reset (Reset Entire Consultation Mode)",
+  "Consult.Dialog.ClearTabUnlockedBody": "Clear all unlocked items and related pending proposals in the \"{0}\" tab and auto-save.\n\nOther tabs, locked items, and chat history will be preserved. Continue?",
+  "Consult.Status.TabUnlockedCleared": "Cleared {1} unlocked item(s) in \"{0}\" and saved (locked items & other tabs preserved).",
+  "Consult.Dialog.FullResetTitle": "Full Reset Consultation Mode",
+  "Consult.Dialog.FullResetBody": "Reset the entire Consultation Mode (both Concept Consultation and Plot Growth) for this novel—including locked items, seed plot, chat history, digests, beats, and proposals—back to a brand-new state.\n\nExisting manuscripts, chapters, Story Bible, and illustrations will NOT be affected. Continue?",
+  "Consult.Status.FullResetDone": "Fully reset Consultation Mode (Concept Consultation & Plot Growth) for this novel."
 }
