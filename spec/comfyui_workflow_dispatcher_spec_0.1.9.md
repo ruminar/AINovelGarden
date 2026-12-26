@@ -1,7 +1,7 @@
 # AINovelGarden 0.1.9「ComfyUI（WorkflowDispatcher）挿絵生成連携」設計書（案）
 
 - **対象バージョン**: `0.1.9`（ベース: `0.1.8` / `develop` ブランチ）
-- **ステータス**: 実装完了・単体テスト全件合格（実機確認待ち）
+- **ステータス**: 正式リリース済み（`0.1.9`）
 - **連携対象**: `ComfyUI-WorkflowDispatcher`（基本設計書 Rev.3 第5章・`instruction_queue.py` 準拠）
 
 ---
