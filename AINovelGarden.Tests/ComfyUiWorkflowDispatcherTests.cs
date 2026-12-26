@@ -173,9 +173,10 @@ public sealed class ComfyUiWorkflowDispatcherTests : IDisposable
         var scriptBody = canReadRealModule
             ? $"""
 import sys, json
+from pathlib import Path
 sys.path.insert(0, r'{pyQueueDir}')
 import instruction_queue as iq
-paths = iq.snapshot(r'{_dispatcherDataDir}')
+paths = iq.snapshot(Path(r'{_dispatcherDataDir}'))
 assert len(paths) == 1, paths
 data = json.loads(iq.read_instruction(paths[0]))
 assert data['filename'] == '\u685c\u821e\u3046\u5165\u5b66\u5f0f', data
