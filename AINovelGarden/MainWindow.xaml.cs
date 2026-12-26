@@ -102,6 +102,33 @@ public partial class MainWindow : Window, IManagedNovelWindow
             var dlg = new PlotGrowthHandoffWindow(novel, session) { Owner = this };
             return dlg.ShowDialog() == true ? dlg.ResultOptions : null;
         };
+        _viewModel.ShowNovelImportDialogHandler = (initialDest, availableNovels) =>
+        {
+            var dlg = new NovelImportWindow(
+                Array.Empty<string>(),
+                initialDest,
+                availableNovels,
+                _viewModel.BodyFontFamily)
+            {
+                Owner = this
+            };
+
+            if (dlg.ShowDialog() != true)
+            {
+                return null;
+            }
+
+            return new NovelImportDialogOutput
+            {
+                DestinationKind = dlg.ResultDestinationKind,
+                TargetNovel = dlg.ResultTargetNovel,
+                TargetChapterId = dlg.ResultTargetChapterId,
+                NovelTitle = dlg.ResultNovelTitle,
+                Author = dlg.ResultAuthor,
+                Drafts = dlg.ResultDrafts,
+                InitialLockAllParagraphs = dlg.ResultInitialLockAllParagraphs
+            };
+        };
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         LocalizationService.Instance.LanguageChanged += OnWindowLanguageChanged;
         DataContext = _viewModel;
@@ -373,6 +400,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
             if (_viewModel.IsMainWindow)
             {
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.NewNovel")}", _viewModel.NewNovelCommand, null);
+                AddContextMenuItem($"📥 {loc.Get("Explorer.Context.ImportNovel")}", _viewModel.ImportNovelFromContextNodeCommand, null);
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStandaloneStory")}", _viewModel.NewStandaloneEpisodeCommand, null);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem($"👁 {loc.Get("Explorer.Context.VisibilityManager")}", _viewModel.OpenNovelVisibilityManagerCommand, null);
@@ -401,6 +429,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
 
             case ExplorerNodeKind.Chapter:
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStory")}", _viewModel.AddEpisodeToNodeCommand, node);
+                AddContextMenuItem($"📥 {loc.Get("Explorer.Context.ImportHere")}", _viewModel.ImportNovelFromContextNodeCommand, node);
                 AddContextMenuItem($"✏ {loc.Get("Explorer.Context.RenameChapter")}...", _viewModel.RenameTreeNodeCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem($"🔢 {loc.Get("Explorer.Context.RenumberStories")}", _viewModel.RenumberEpisodesInChapterCommand, node);
@@ -411,6 +440,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
 
             case ExplorerNodeKind.UncategorizedGroup:
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStory")}", _viewModel.AddEpisodeToNodeCommand, node);
+                AddContextMenuItem($"📥 {loc.Get("Explorer.Context.ImportHere")}", _viewModel.ImportNovelFromContextNodeCommand, node);
                 break;
 
             case ExplorerNodeKind.Novel:
@@ -421,6 +451,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
                 }
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStory")}", _viewModel.AddEpisodeToNodeCommand, node);
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddChapter")}", _viewModel.AddChapterToNovelNodeCommand, node);
+                AddContextMenuItem($"📥 {loc.Get("Explorer.Context.ImportHere")}", _viewModel.ImportNovelFromContextNodeCommand, node);
                 AddContextMenuItem($"✏ {loc.Get("Explorer.Context.RenameNovel")}...", _viewModel.RenameTreeNodeCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem($"🔢 {loc.Get("Explorer.Context.RenumberChapters")}", _viewModel.RenumberChaptersCommand, node);
@@ -445,6 +476,10 @@ public partial class MainWindow : Window, IManagedNovelWindow
 
             case ExplorerNodeKind.StandaloneRoot:
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStandaloneStory")}", _viewModel.NewStandaloneEpisodeCommand, null);
+                if (_viewModel.IsMainWindow)
+                {
+                    AddContextMenuItem($"📥 {loc.Get("Explorer.Context.ImportHere")}", _viewModel.ImportNovelFromContextNodeCommand, node);
+                }
                 AddContextMenuItem($"📁 {loc.Get("Explorer.Context.OpenInExplorer")}", _viewModel.OpenStandaloneFolderCommand, null);
                 break;
         }
