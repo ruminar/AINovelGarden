@@ -1323,5 +1323,12 @@
   "Revision.PointerMode.ReturnButton": "Revenir à l'édition (Échap)",
   "Revision.Status.ModeNormalEdit": "Retour au mode d'édition normal.",
   "Revision.Status.ModeContinuousLock": "Mode verrouillage continu actif. Cliquez sur les paragraphes pour les verrouiller (Échap pour quitter).",
-  "Revision.Status.ModeContinuousUnlock": "Mode déverrouillage continu actif. Cliquez sur les paragraphes pour les déverrouiller (Échap pour quitter)."
+  "Revision.Status.ModeContinuousUnlock": "Mode déverrouillage continu actif. Cliquez sur les paragraphes pour les déverrouiller (Échap pour quitter).",
+  "Illustrations.RightTab.Preview": "Aperçu et historique",
+  "Illustrations.RightTab.Placement": "Positionnement",
+  "Illustrations.Placement.DragHint": "Glissez les cartes d'illustration vers le haut ou le bas pour changer leur position dans le texte (texte en lecture seule).",
+  "Illustrations.Placement.UnplacedHeader": "Illustrations non placées (glisser dans le texte ci-dessous)",
+  "Illustrations.Placement.UnplacedDragHint": "Glisser entre les paragraphes ci-dessous",
+  "Illustrations.Placement.EmptyBodyHint": "Le manuscrit est vide. Glissez une illustration ici pour la placer au début.",
+  "Status.IllPlacementMoved": "Position de l'illustration « {0} » mise à jour."
 }

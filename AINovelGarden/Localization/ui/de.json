@@ -1323,5 +1323,12 @@
   "Revision.PointerMode.ReturnButton": "Zur Bearbeitung (Esc)",
   "Revision.Status.ModeNormalEdit": "Zurück im normalen Bearbeitungsmodus.",
   "Revision.Status.ModeContinuousLock": "Dauersperr-Modus aktiv. Absätze anklicken zum Sperren (Esc zum Beenden).",
-  "Revision.Status.ModeContinuousUnlock": "Dauerentsperr-Modus aktiv. Absätze anklicken zum Entsperren (Esc zum Beenden)."
+  "Revision.Status.ModeContinuousUnlock": "Dauerentsperr-Modus aktiv. Absätze anklicken zum Entsperren (Esc zum Beenden).",
+  "Illustrations.RightTab.Preview": "Vorschau & Verlauf",
+  "Illustrations.RightTab.Placement": "Positionierung",
+  "Illustrations.Placement.DragHint": "Ziehen Sie Illustrationskarten nach oben oder unten, um ihre Position im Text zu ändern (Text schreibgeschützt).",
+  "Illustrations.Placement.UnplacedHeader": "Nicht platzierte Illustrationen (unten in den Text ziehen)",
+  "Illustrations.Placement.UnplacedDragHint": "Zwischen Absätze unten ziehen",
+  "Illustrations.Placement.EmptyBodyHint": "Das Manuskript ist leer. Ziehen Sie eine Illustration hierher, um sie oben einzufügen.",
+  "Status.IllPlacementMoved": "Position der Illustration „{0}“ aktualisiert."
 }

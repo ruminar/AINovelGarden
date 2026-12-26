@@ -1323,5 +1323,12 @@
   "Revision.PointerMode.ReturnButton": "返回一般編輯 (Esc)",
   "Revision.Status.ModeNormalEdit": "已返回一般編輯模式。",
   "Revision.Status.ModeContinuousLock": "已進入連續鎖定模式，點擊段落即可鎖定（按 Esc 結束）。",
-  "Revision.Status.ModeContinuousUnlock": "已進入連續解鎖模式，點擊段落即可解鎖（按 Esc 結束）。"
+  "Revision.Status.ModeContinuousUnlock": "已進入連續解鎖模式，點擊段落即可解鎖（按 Esc 結束）。",
+  "Illustrations.RightTab.Preview": "預覽與生成紀錄",
+  "Illustrations.RightTab.Placement": "調整插入位置",
+  "Illustrations.Placement.DragHint": "上下拖曳插畫卡片即可調整在本文中的插入位置（本文為唯讀）。",
+  "Illustrations.Placement.UnplacedHeader": "尚未配置的插畫（可拖曳至下方本文中放置）",
+  "Illustrations.Placement.UnplacedDragHint": "拖曳至下方任意段落之間",
+  "Illustrations.Placement.EmptyBodyHint": "本文尚為空白。將未配置的插畫拖到此處即可插入至開頭。",
+  "Status.IllPlacementMoved": "已更新插畫「{0}」的插入位置。"
 }

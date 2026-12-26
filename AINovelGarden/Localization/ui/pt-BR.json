@@ -1323,5 +1323,12 @@
   "Revision.PointerMode.ReturnButton": "Voltar à edição (Esc)",
   "Revision.Status.ModeNormalEdit": "Retornado ao modo de edição normal.",
   "Revision.Status.ModeContinuousLock": "Modo trava contínua ativo. Clique nos parágrafos para travá-los (Esc para sair).",
-  "Revision.Status.ModeContinuousUnlock": "Modo destrava contínua ativo. Clique nos parágrafos para destravá-los (Esc para sair)."
+  "Revision.Status.ModeContinuousUnlock": "Modo destrava contínua ativo. Clique nos parágrafos para destravá-los (Esc para sair).",
+  "Illustrations.RightTab.Preview": "Prévia e histórico",
+  "Illustrations.RightTab.Placement": "Posição",
+  "Illustrations.Placement.DragHint": "Arraste os cartões de ilustração para cima ou para baixo para mudar sua posição no texto (texto somente leitura).",
+  "Illustrations.Placement.UnplacedHeader": "Ilustrações não posicionadas (arraste para o texto abaixo)",
+  "Illustrations.Placement.UnplacedDragHint": "Arraste entre os parágrafos abaixo",
+  "Illustrations.Placement.EmptyBodyHint": "O manuscrito está vazio. Arraste uma ilustração aqui para inseri-la no início.",
+  "Status.IllPlacementMoved": "Posição da ilustração \"{0}\" atualizada."
 }

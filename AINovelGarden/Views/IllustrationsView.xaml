@@ -81,21 +81,20 @@
                         <TextBlock Text="{infra:Loc Illustrations.EmptyHint}" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
 
-                    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                  Visibility="{Binding HasSelectedIllustration, Converter={StaticResource BoolToVis}}">
-                        <infra:SplitPanelGrid DataContext="{Binding SelectedIllustration}"
-                                              PanelOnRight="True"
-                                              PanelWidth="{Binding DataContext.Settings.PanelWidths.IllustrationPreview, RelativeSource={RelativeSource AncestorType=UserControl}}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" MinWidth="220" />
-                                <ColumnDefinition Width="14" />
-                                <ColumnDefinition Width="350" MinWidth="210" />
-                            </Grid.ColumnDefinitions>
+                    <infra:SplitPanelGrid Visibility="{Binding HasSelectedIllustration, Converter={StaticResource BoolToVis}}"
+                                          PanelOnRight="True"
+                                          PanelWidth="{Binding Settings.PanelWidths.IllustrationPreview}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MinWidth="260" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="380" MinWidth="260" />
+                        </Grid.ColumnDefinitions>
 
-                            <GridSplitter Style="{StaticResource PanelSplitterStyle}" />
+                        <GridSplitter Style="{StaticResource PanelSplitterStyle}" />
 
-                            <!-- Prompt & Approval Controls -->
-                            <StackPanel Grid.Column="0">
+                        <!-- Middle: Prompt & Approval Controls (independently scrollable) -->
+                        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel DataContext="{Binding SelectedIllustration}" Margin="0,0,4,0">
                                 <DockPanel Margin="0,0,0,10">
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                         <Button Content="{infra:Loc Illustrations.InsertMarkerButton}" Style="{StaticResource SecondaryButtonStyle}"
@@ -104,7 +103,7 @@
                                         <Button Content="{infra:Loc Illustrations.DeleteButton}" Style="{StaticResource DangerButtonStyle}"
                                                 Command="{Binding DataContext.DeleteIllustrationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                                     </StackPanel>
-                                    <Border Background="{Binding Status, Converter={StaticResource IllStatusToBrush}}" CornerRadius="99" Padding="10,3" VerticalAlignment="Center">
+                                    <Border Background="{Binding Status, Converter={StaticResource IllStatusToBrush}}" CornerRadius="99" Padding="10,3" VerticalAlignment="Center" HorizontalAlignment="Left">
                                         <TextBlock Text="{Binding StatusDisplayName}" Foreground="#FFFFFF" FontSize="11.5" FontWeight="Bold" />
                                     </Border>
                                 </DockPanel>
@@ -216,58 +215,282 @@
                                     <TextBlock Text="{Binding LastError}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" />
                                 </Border>
                             </StackPanel>
+                        </ScrollViewer>
 
-                            <!-- Right: Image Preview & Version History -->
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="{infra:Loc Illustrations.PreviewHeader}" Style="{StaticResource SectionTitleStyle}" />
-                                <Border Background="{DynamicResource SurfaceMutedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Height="240" ClipToBounds="True" Margin="0,0,0,10">
-                                    <Grid>
-                                        <TextBlock Text="{infra:Loc Illustrations.NotGeneratedYet}" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="12"
-                                                   Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
-                                        <Image Source="{Binding SelectedImageAbsolutePath, Converter={StaticResource FilePathToImage}}" Stretch="Uniform" />
-                                    </Grid>
-                                </Border>
+                        <!-- Right Pane: Tabbed [Preview & History | Placement Editor] -->
+                        <DockPanel Grid.Column="2">
+                            <!-- 2-Tab Switcher -->
+                            <Border DockPanel.Dock="Top"
+                                    Background="{DynamicResource SubTabStripBgBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="7"
+                                    Padding="3"
+                                    Margin="0,0,0,10">
+                                <UniformGrid Columns="2">
+                                    <Button Style="{StaticResource SubTabButtonStyle}"
+                                            Tag="{Binding IsIllustrationRightPreviewActive, Mode=OneWay}"
+                                            Command="{Binding SwitchIllustrationRightTabCommand}"
+                                            CommandParameter="Preview"
+                                            Padding="8,5">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <TextBlock Text="🖼 " />
+                                            <TextBlock Text="{infra:Loc Illustrations.RightTab.Preview}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource SubTabButtonStyle}"
+                                            Tag="{Binding IsIllustrationRightPlacementActive, Mode=OneWay}"
+                                            Command="{Binding SwitchIllustrationRightTabCommand}"
+                                            CommandParameter="Placement"
+                                            Padding="8,5">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <TextBlock Text="📍 " />
+                                            <TextBlock Text="{infra:Loc Illustrations.RightTab.Placement}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Button>
+                                </UniformGrid>
+                            </Border>
 
-                                <WrapPanel Margin="0,0,0,12">
-                                    <Button Content="{infra:Loc Illustrations.CopyButton}" Style="{StaticResource SecondaryButtonStyle}"
-                                            Command="{Binding DataContext.CopyIllustrationImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}"
-                                            Margin="0,0,6,4" />
-                                    <Button Content="{infra:Loc Illustrations.OpenExternalButton}" Style="{StaticResource SecondaryButtonStyle}"
-                                            Command="{Binding DataContext.OpenIllustrationExternalCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            Margin="0,0,0,4" />
-                                </WrapPanel>
+                            <Grid>
+                                <!-- Right Tab 1: Image Preview & Version History -->
+                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              Visibility="{Binding IsIllustrationRightPreviewActive, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel DataContext="{Binding SelectedIllustration}" Margin="0,0,4,0">
+                                        <Border Background="{DynamicResource SurfaceMutedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Height="240" ClipToBounds="True" Margin="0,0,0,10">
+                                            <Grid>
+                                                <TextBlock Text="{infra:Loc Illustrations.NotGeneratedYet}" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="12"
+                                                           Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
+                                                <Image Source="{Binding SelectedImageAbsolutePath, Converter={StaticResource FilePathToImage}}" Stretch="Uniform" />
+                                            </Grid>
+                                        </Border>
 
-                                <TextBlock Text="{infra:Loc Illustrations.HistoryHeader}" Style="{StaticResource FieldLabelStyle}" />
-                                <ItemsControl ItemsSource="{Binding Versions}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Button Command="{Binding DataContext.SelectIllustrationVersionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        <WrapPanel Margin="0,0,0,12">
+                                            <Button Content="{infra:Loc Illustrations.CopyButton}" Style="{StaticResource SecondaryButtonStyle}"
+                                                    Command="{Binding DataContext.CopyIllustrationImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}"
-                                                    HorizontalContentAlignment="Stretch"
-                                                    Padding="6"
-                                                    Margin="0,0,0,6"
-                                                    Style="{StaticResource SecondaryButtonStyle}">
-                                                <DockPanel>
-                                                    <Image DockPanel.Dock="Left"
-                                                           Source="{Binding AbsoluteImagePath, Converter={StaticResource FilePathToImage}, ConverterParameter=100}"
-                                                           Width="54" Height="38" Stretch="UniformToFill" Margin="0,0,8,0" />
-                                                    <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="12" />
-                                                        <TextBlock Text="{Binding TimestampText}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                    </StackPanel>
-                                                </DockPanel>
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                                    Margin="0,0,6,4" />
+                                            <Button Content="{infra:Loc Illustrations.OpenExternalButton}" Style="{StaticResource SecondaryButtonStyle}"
+                                                    Command="{Binding DataContext.OpenIllustrationExternalCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    Margin="0,0,0,4" />
+                                        </WrapPanel>
 
-                                <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,8,0,0" TextWrapping="Wrap">
-                                    <Run Text="{infra:Loc Illustrations.MarkerPrefix}" /><Run Text="{Binding MarkerToken, Mode=OneWay}" />
-                                </TextBlock>
-                            </StackPanel>
-                        </infra:SplitPanelGrid>
-                    </ScrollViewer>
+                                        <TextBlock Text="{infra:Loc Illustrations.HistoryHeader}" Style="{StaticResource FieldLabelStyle}" />
+                                        <ItemsControl ItemsSource="{Binding Versions}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Command="{Binding DataContext.SelectIllustrationVersionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            HorizontalContentAlignment="Stretch"
+                                                            Padding="6"
+                                                            Margin="0,0,0,6"
+                                                            Style="{StaticResource SecondaryButtonStyle}">
+                                                        <DockPanel>
+                                                            <Image DockPanel.Dock="Left"
+                                                                   Source="{Binding AbsoluteImagePath, Converter={StaticResource FilePathToImage}, ConverterParameter=100}"
+                                                                   Width="54" Height="38" Stretch="UniformToFill" Margin="0,0,8,0" />
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="12" />
+                                                                <TextBlock Text="{Binding TimestampText}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,8,0,0" TextWrapping="Wrap">
+                                            <Run Text="{infra:Loc Illustrations.MarkerPrefix}" /><Run Text="{Binding MarkerToken, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </ScrollViewer>
+
+                                <!-- Right Tab 2: Visual Placement Drag & Drop Editor -->
+                                <DockPanel Visibility="{Binding IsIllustrationRightPlacementActive, Converter={StaticResource BoolToVis}}">
+                                    <!-- Drag Hint -->
+                                    <TextBlock DockPanel.Dock="Top"
+                                               Text="{infra:Loc Illustrations.Placement.DragHint}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="2,0,2,8" />
+
+                                    <!-- Unplaced Illustrations Tray -->
+                                    <Border DockPanel.Dock="Top"
+                                            Background="{DynamicResource WarningBgBrush}"
+                                            BorderBrush="{DynamicResource WarningBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="8"
+                                            Margin="0,0,0,8"
+                                            Visibility="{Binding HasUnplacedIllustrationSlots, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel>
+                                            <TextBlock Text="{infra:Loc Illustrations.Placement.UnplacedHeader}"
+                                                       FontSize="11.5" FontWeight="Bold"
+                                                       Foreground="{DynamicResource WarningTextBrush}"
+                                                       Margin="0,0,0,5" />
+                                            <ItemsControl ItemsSource="{Binding UnplacedIllustrationSlots}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{DynamicResource CardBgBrush}"
+                                                                BorderBrush="{DynamicResource BorderBrush}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="6"
+                                                                Padding="7,5"
+                                                                Margin="0,0,0,4"
+                                                                Cursor="SizeAll"
+                                                                PreviewMouseLeftButtonDown="UnplacedSlotCard_PreviewMouseLeftButtonDown"
+                                                                PreviewMouseMove="UnplacedSlotCard_PreviewMouseMove">
+                                                            <DockPanel>
+                                                                <TextBlock DockPanel.Dock="Left" Text="⋮⋮" FontSize="13" FontWeight="Bold"
+                                                                           Foreground="{DynamicResource TextMutedBrush}"
+                                                                           VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                                <Border DockPanel.Dock="Left" Width="40" Height="30" CornerRadius="4"
+                                                                        Background="{DynamicResource SurfaceMutedBrush}" ClipToBounds="True" Margin="0,0,8,0">
+                                                                    <Grid>
+                                                                        <TextBlock Text="🖼" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                   Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
+                                                                        <Image Source="{Binding SelectedImageAbsolutePath, Converter={StaticResource FilePathToImage}, ConverterParameter=100}" Stretch="UniformToFill" />
+                                                                    </Grid>
+                                                                </Border>
+                                                                <Border DockPanel.Dock="Right" Background="{Binding Status, Converter={StaticResource IllStatusToBrush}}"
+                                                                        CornerRadius="99" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                                    <TextBlock Text="{Binding StatusDisplayName}" Foreground="#FFFFFF" FontSize="9.5" FontWeight="SemiBold" />
+                                                                </Border>
+                                                                <StackPanel VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                                    <TextBlock Text="{infra:Loc Illustrations.Placement.UnplacedDragHint}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Full Manuscript + Placed Illustration Cards (Drop Target) -->
+                                    <Border Background="{DynamicResource EditorBgBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            AllowDrop="True"
+                                            DragOver="PlacementContainer_DragOver"
+                                            DragLeave="PlacementContainer_DragLeave"
+                                            Drop="PlacementContainer_Drop">
+                                        <ScrollViewer x:Name="PlacementScrollViewer"
+                                                      VerticalScrollBarVisibility="Auto"
+                                                      HorizontalScrollBarVisibility="Disabled"
+                                                      Padding="10,8"
+                                                      PreviewMouseWheel="PlacementScrollViewer_PreviewMouseWheel">
+                                            <StackPanel>
+                                                <TextBlock Text="{infra:Loc Illustrations.Placement.EmptyBodyHint}"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           TextAlignment="Center"
+                                                           TextWrapping="Wrap"
+                                                           Margin="12,24"
+                                                           Visibility="{Binding HasIllustrationPlacementItems, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
+
+                                                <ItemsControl x:Name="PlacementItemsControl"
+                                                              ItemsSource="{Binding IllustrationPlacementItems}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel AllowDrop="True"
+                                                                        DragOver="PlacementItem_DragOver"
+                                                                        Drop="PlacementItem_Drop">
+                                                                <!-- Top Insertion Drop Line -->
+                                                                <Border Height="3"
+                                                                        CornerRadius="2"
+                                                                        Background="{DynamicResource AccentBrush}"
+                                                                        Margin="0,2,0,3"
+                                                                        Visibility="{Binding IsDropBeforeTarget, Converter={StaticResource BoolToVis}}" />
+
+                                                                <!-- Prose Paragraph Item (Read-Only) -->
+                                                                <Border Visibility="{Binding IsIllustration, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}"
+                                                                        Background="Transparent"
+                                                                        Padding="4,4">
+                                                                    <TextBlock Text="{Binding DisplayText, Mode=OneWay}"
+                                                                               FontFamily="{Binding DataContext.BodyFontFamily, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
+                                                                               FontSize="{Binding DataContext.EditorFontSize, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
+                                                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                                                               LineHeight="24"
+                                                                               TextWrapping="Wrap" />
+                                                                </Border>
+
+                                                                <!-- Placed Illustration Card Item (Draggable) -->
+                                                                <Border Visibility="{Binding IsIllustration, Converter={StaticResource BoolToVis}}"
+                                                                        CornerRadius="8"
+                                                                        Padding="9,7"
+                                                                        Margin="0,5,0,5"
+                                                                        Cursor="SizeAll"
+                                                                        PreviewMouseLeftButtonDown="PlacedIllustrationCard_PreviewMouseLeftButtonDown"
+                                                                        PreviewMouseMove="PlacedIllustrationCard_PreviewMouseMove">
+                                                                    <Border.Style>
+                                                                        <Style TargetType="Border">
+                                                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+                                                                            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                                                                            <Setter Property="BorderThickness" Value="1.5" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsSelectedSlot, Mode=OneWay}" Value="True">
+                                                                                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                                                    <Setter Property="BorderThickness" Value="2" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Border.Style>
+                                                                    <DockPanel>
+                                                                        <TextBlock DockPanel.Dock="Left" Text="⋮⋮" FontSize="15" FontWeight="Bold"
+                                                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                                                   VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                                        <Border DockPanel.Dock="Left" Width="76" Height="54" CornerRadius="6"
+                                                                                Background="{DynamicResource SurfaceMutedBrush}" ClipToBounds="True" Margin="0,0,10,0">
+                                                                            <Grid>
+                                                                                <TextBlock Text="{infra:Loc Illustrations.NotGeneratedShort}" FontSize="10"
+                                                                                           Foreground="{DynamicResource TextMutedBrush}"
+                                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                           Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
+                                                                                <Image Source="{Binding SelectedImageAbsolutePath, Converter={StaticResource FilePathToImage}, ConverterParameter=180}"
+                                                                                       Stretch="UniformToFill" />
+                                                                            </Grid>
+                                                                        </Border>
+                                                                        <StackPanel VerticalAlignment="Center">
+                                                                            <DockPanel Margin="0,0,0,2">
+                                                                                <Border DockPanel.Dock="Right" Background="{Binding Status, Converter={StaticResource IllStatusToBrush}}"
+                                                                                        CornerRadius="99" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                                                    <TextBlock Text="{Binding StatusDisplayName, Mode=OneWay}" Foreground="#FFFFFF" FontSize="9.5" FontWeight="SemiBold" />
+                                                                                </Border>
+                                                                                <TextBlock Text="{Binding Title, Mode=OneWay}" FontSize="12.5" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                                                            </DockPanel>
+                                                                            <TextBlock Text="{Binding Caption, Mode=OneWay}"
+                                                                                       Visibility="{Binding HasCaption, Converter={StaticResource BoolToVis}}"
+                                                                                       FontSize="11"
+                                                                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                                       TextWrapping="Wrap"
+                                                                                       MaxHeight="36"
+                                                                                       TextTrimming="CharacterEllipsis" />
+                                                                        </StackPanel>
+                                                                    </DockPanel>
+                                                                </Border>
+
+                                                                <!-- Bottom Insertion Drop Line -->
+                                                                <Border Height="3"
+                                                                        CornerRadius="2"
+                                                                        Background="{DynamicResource AccentBrush}"
+                                                                        Margin="0,3,0,2"
+                                                                        Visibility="{Binding IsDropAfterTarget, Converter={StaticResource BoolToVis}}" />
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </ScrollViewer>
+                                    </Border>
+                                </DockPanel>
+                            </Grid>
+                        </DockPanel>
+                    </infra:SplitPanelGrid>
                 </Grid>
             </Border>
         </infra:SplitPanelGrid>

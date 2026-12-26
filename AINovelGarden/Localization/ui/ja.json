@@ -1323,5 +1323,12 @@
   "Revision.PointerMode.ReturnButton": "通常編集に戻る (Esc)",
   "Revision.Status.ModeNormalEdit": "通常編集モードへ戻りました。",
   "Revision.Status.ModeContinuousLock": "連続ロックモードを開始しました。本文の段落をクリックしてロックできます（Esc で終了）。",
-  "Revision.Status.ModeContinuousUnlock": "連続ロック解除モードを開始しました。本文の段落をクリックして解除できます（Esc で終了）。"
+  "Revision.Status.ModeContinuousUnlock": "連続ロック解除モードを開始しました。本文の段落をクリックして解除できます（Esc で終了）。",
+  "Illustrations.RightTab.Preview": "プレビュー・生成履歴",
+  "Illustrations.RightTab.Placement": "挿入位置変更",
+  "Illustrations.Placement.DragHint": "挿絵カードを上下へドラッグして、本文中の挿入位置を自由に変更できます（本文は読み取り専用）。",
+  "Illustrations.Placement.UnplacedHeader": "未配置の挿絵（下の本文へドラッグして配置できます）",
+  "Illustrations.Placement.UnplacedDragHint": "本文の好きな段落間へドラッグ",
+  "Illustrations.Placement.EmptyBodyHint": "本文がまだ空です。未配置の挿絵をここへドラッグすると先頭に配置されます。",
+  "Status.IllPlacementMoved": "挿絵「{0}」の挿入位置を更新しました。"
 }

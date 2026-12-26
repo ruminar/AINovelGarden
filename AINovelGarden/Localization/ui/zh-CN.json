@@ -1323,5 +1323,12 @@
   "Revision.PointerMode.ReturnButton": "返回常规编辑 (Esc)",
   "Revision.Status.ModeNormalEdit": "已返回常规编辑模式。",
   "Revision.Status.ModeContinuousLock": "已进入连续锁定模式，点击段落即可锁定（按 Esc 退出）。",
-  "Revision.Status.ModeContinuousUnlock": "已进入连续解锁模式，点击段落即可解锁（按 Esc 退出）。"
+  "Revision.Status.ModeContinuousUnlock": "已进入连续解锁模式，点击段落即可解锁（按 Esc 退出）。",
+  "Illustrations.RightTab.Preview": "预览与生成历史",
+  "Illustrations.RightTab.Placement": "调整插入位置",
+  "Illustrations.Placement.DragHint": "上下拖动插画卡片即可调整其在正文中的插入位置（正文为只读）。",
+  "Illustrations.Placement.UnplacedHeader": "未放置的插画（可拖动到下方正文中放置）",
+  "Illustrations.Placement.UnplacedDragHint": "拖动到下方任意段落之间",
+  "Illustrations.Placement.EmptyBodyHint": "正文尚为空。将未放置的插画拖到此处即可插入到开头。",
+  "Status.IllPlacementMoved": "已更新插画“{0}”的插入位置。"
 }

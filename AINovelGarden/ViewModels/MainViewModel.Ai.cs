@@ -47,6 +47,7 @@ public sealed partial class MainViewModel
                 if (IsIllustrationsActive)
                 {
                     RebuildSelectedSlotReferenceOptions();
+                    UpdateIllustrationPlacementSelectionHighlight();
                 }
             }
         }
@@ -975,6 +976,10 @@ public sealed partial class MainViewModel
 
             SelectedIllustration = CurrentIllustrations.FirstOrDefault();
             SaveCurrentEpisode(showStatus: false);
+            if (IsIllustrationRightPlacementActive)
+            {
+                RebuildIllustrationPlacementItems();
+            }
             ActiveTab = "Illustrations";
             StatusMessage = AppendAiGenerationWarning(LocalizationService.Instance.Format("Status.IllProposeDone", proposalRes.Proposals.Count));
         });
@@ -1002,6 +1007,10 @@ public sealed partial class MainViewModel
         CurrentIllustrations.Add(vm);
         SelectedIllustration = vm;
         SaveCurrentEpisode(showStatus: false);
+        if (IsIllustrationRightPlacementActive)
+        {
+            RebuildIllustrationPlacementItems();
+        }
         StatusMessage = loc.Format("Status.IllManualAdded", slot.Title);
     }
 
@@ -1014,6 +1023,10 @@ public sealed partial class MainViewModel
         EpisodeBodyText = NovelExportService.RemoveMarkerFromBody(EpisodeBodyText, target.Id);
         SelectedIllustration = CurrentIllustrations.FirstOrDefault();
         SaveCurrentEpisode(showStatus: false);
+        if (IsIllustrationRightPlacementActive)
+        {
+            RebuildIllustrationPlacementItems();
+        }
         StatusMessage = LocalizationService.Instance.Format("Status.IllDeleted", target.Title);
     }
 
@@ -1027,6 +1040,10 @@ public sealed partial class MainViewModel
             SelectedIllustration.IsCoverOrFrontispiece);
         SelectedIllustration.Model.IsMarkerInserted = true;
         SaveCurrentEpisode(showStatus: false);
+        if (IsIllustrationRightPlacementActive)
+        {
+            RebuildIllustrationPlacementItems();
+        }
         StatusMessage = LocalizationService.Instance.Format("Status.IllMarkerInserted", SelectedIllustration.MarkerToken);
     }
 
@@ -1063,6 +1080,10 @@ public sealed partial class MainViewModel
         }
         SelectedIllustration.RefreshVersions();
         SaveCurrentEpisode(showStatus: false);
+        if (IsIllustrationRightPlacementActive)
+        {
+            RebuildIllustrationPlacementItems();
+        }
         RelayCommand.RaiseCanExecuteChanged();
     }
 
@@ -1151,6 +1172,10 @@ public sealed partial class MainViewModel
             slotVm.Model.LastError = null;
             slotVm.RefreshVersions();
             SaveCurrentEpisode(showStatus: false);
+            if (IsIllustrationRightPlacementActive)
+            {
+                RebuildIllustrationPlacementItems();
+            }
             StatusMessage = result.Message ?? LocalizationService.Instance.Format("Status.IllGenerated", slotVm.Title);
             return true;
         }
@@ -1180,6 +1205,10 @@ public sealed partial class MainViewModel
         Repository.ImportLocalImageForSlot(ownerNovel, SelectedEpisode.Model, SelectedIllustration.Model, dlg.FileName);
         SelectedIllustration.RefreshVersions();
         SaveCurrentEpisode(showStatus: false);
+        if (IsIllustrationRightPlacementActive)
+        {
+            RebuildIllustrationPlacementItems();
+        }
         StatusMessage = loc.Format("Status.IllReplaced", SelectedIllustration.Title);
     }
 
@@ -1190,6 +1219,10 @@ public sealed partial class MainViewModel
         SelectedIllustration.Model.Status = IllustrationStatus.Generated;
         SelectedIllustration.RefreshVersions();
         SaveCurrentEpisode(showStatus: false);
+        if (IsIllustrationRightPlacementActive)
+        {
+            RebuildIllustrationPlacementItems();
+        }
         StatusMessage = LocalizationService.Instance.Format("Status.IllVersionSwitched", SelectedIllustration.Title, versionVm.VersionNumber);
     }
 

@@ -1323,5 +1323,12 @@
   "Revision.PointerMode.ReturnButton": "일반 편집으로 (Esc)",
   "Revision.Status.ModeNormalEdit": "일반 편집 모드로 돌아왔습니다.",
   "Revision.Status.ModeContinuousLock": "연속 잠금 모드가 활성화되었습니다. 문단을 클릭해 잠그세요 (Esc로 종료).",
-  "Revision.Status.ModeContinuousUnlock": "연속 잠금 해제 모드가 활성화되었습니다. 문단을 클릭해 해제하세요 (Esc로 종료)."
+  "Revision.Status.ModeContinuousUnlock": "연속 잠금 해제 모드가 활성화되었습니다. 문단을 클릭해 해제하세요 (Esc로 종료).",
+  "Illustrations.RightTab.Preview": "미리보기·이력",
+  "Illustrations.RightTab.Placement": "삽입 위치 변경",
+  "Illustrations.Placement.DragHint": "삽화 카드를 위아래로 드래그해 본문 내 삽입 위치를 자유롭게 이동할 수 있습니다 (본문은 읽기 전용).",
+  "Illustrations.Placement.UnplacedHeader": "미배치 삽화 (아래 본문으로 드래그하여 배치)",
+  "Illustrations.Placement.UnplacedDragHint": "아래 원하는 문단 사이로 드래그",
+  "Illustrations.Placement.EmptyBodyHint": "본문이 비어 있습니다. 미배치 삽화를 여기로 드래그하면 맨 앞에 배치됩니다.",
+  "Status.IllPlacementMoved": "삽화 \"{0}\"의 삽입 위치를 변경했습니다."
 }

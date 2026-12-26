@@ -1323,5 +1323,12 @@
   "Revision.PointerMode.ReturnButton": "Return to Edit (Esc)",
   "Revision.Status.ModeNormalEdit": "Returned to normal edit mode.",
   "Revision.Status.ModeContinuousLock": "Continuous Lock mode active. Click paragraphs to lock them (press Esc to exit).",
-  "Revision.Status.ModeContinuousUnlock": "Continuous Unlock mode active. Click paragraphs to unlock them (press Esc to exit)."
+  "Revision.Status.ModeContinuousUnlock": "Continuous Unlock mode active. Click paragraphs to unlock them (press Esc to exit).",
+  "Illustrations.RightTab.Preview": "Preview & History",
+  "Illustrations.RightTab.Placement": "Placement",
+  "Illustrations.Placement.DragHint": "Drag illustration cards up or down to move their position in the story (story prose is read-only).",
+  "Illustrations.Placement.UnplacedHeader": "Unplaced Illustrations (drag into the story below to place)",
+  "Illustrations.Placement.UnplacedDragHint": "Drag between paragraphs below",
+  "Illustrations.Placement.EmptyBodyHint": "The manuscript is empty. Drag an unplaced illustration here to insert it at the top.",
+  "Status.IllPlacementMoved": "Updated placement for illustration \"{0}\"."
 }

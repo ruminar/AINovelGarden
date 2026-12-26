@@ -197,6 +197,10 @@ public sealed partial class MainViewModel : ObservableObject
                 else if (value == "Illustrations")
                 {
                     RebuildSelectedSlotReferenceOptions();
+                    if (IsIllustrationRightPlacementActive)
+                    {
+                        RebuildIllustrationPlacementItems();
+                    }
                 }
                 else if (value == "Assets")
                 {
@@ -1067,6 +1071,7 @@ public sealed partial class MainViewModel : ObservableObject
         InitializeConsultationModeCommands();
         InitializePlotGrowthCommands();
         InitializeRevisionModeCommands();
+        InitializeIllustrationPlacementCommands();
 
         ThemeService.EffectiveThemeChanged += (_, isDark) =>
         {
@@ -1458,6 +1463,10 @@ public sealed partial class MainViewModel : ObservableObject
         if (IsPreviewActive)
         {
             RefreshPreview();
+        }
+        if (IsIllustrationsActive && IsIllustrationRightPlacementActive)
+        {
+            RebuildIllustrationPlacementItems();
         }
     }
 

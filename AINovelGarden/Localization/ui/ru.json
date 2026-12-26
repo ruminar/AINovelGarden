@@ -1323,5 +1323,12 @@
   "Revision.PointerMode.ReturnButton": "К правке (Esc)",
   "Revision.Status.ModeNormalEdit": "Возврат в обычный режим редактирования.",
   "Revision.Status.ModeContinuousLock": "Включён режим серийного закрепления. Нажимайте на абзацы (Esc — выход).",
-  "Revision.Status.ModeContinuousUnlock": "Включён режим серийного снятия. Нажимайте на абзацы (Esc — выход)."
+  "Revision.Status.ModeContinuousUnlock": "Включён режим серийного снятия. Нажимайте на абзацы (Esc — выход).",
+  "Illustrations.RightTab.Preview": "Предпросмотр и история",
+  "Illustrations.RightTab.Placement": "Расположение",
+  "Illustrations.Placement.DragHint": "Перетаскивайте карточки иллюстраций вверх или вниз, чтобы изменить их место в тексте (текст только для чтения).",
+  "Illustrations.Placement.UnplacedHeader": "Неразмещённые иллюстрации (перетащите в текст ниже)",
+  "Illustrations.Placement.UnplacedDragHint": "Перетащите между абзацами ниже",
+  "Illustrations.Placement.EmptyBodyHint": "Текст пока пуст. Перетащите иллюстрацию сюда, чтобы разместить её в начале.",
+  "Status.IllPlacementMoved": "Расположение иллюстрации «{0}» обновлено."
 }
