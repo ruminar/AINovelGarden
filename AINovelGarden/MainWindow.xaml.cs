@@ -120,6 +120,12 @@ public partial class MainWindow : Window, IManagedNovelWindow
             var dlg = new BatchIllustrationDispatchWindow(approvedSlots, defaultCount, isComfyConfigured) { Owner = this };
             return dlg.ShowDialog() == true ? dlg.Result : null;
         };
+        _viewModel.ShowBulkIllustrationProposalDialogHandler = (plan, defaultIncludeComfy, executor) =>
+        {
+            var dlg = new BulkIllustrationProposalWindow(plan, defaultIncludeComfy, executor) { Owner = this };
+            dlg.ShowDialog();
+            return dlg.ExecutionResult;
+        };
         _viewModel.BrowseDirectoryDialogHandler = (title, initialPath) =>
         {
             var dlg = new Microsoft.Win32.OpenFolderDialog
@@ -460,6 +466,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
             case ExplorerNodeKind.Chapter:
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStory")}", _viewModel.AddEpisodeToNodeCommand, node);
                 AddContextMenuItem($"📥 {loc.Get("Explorer.Context.ImportHere")}", _viewModel.ImportNovelFromContextNodeCommand, node);
+                AddContextMenuItem($"🎨 {loc.Get("Explorer.Context.BulkProposeIllustrations")}", _viewModel.BulkProposeIllustrationsForNodeCommand, node);
                 AddContextMenuItem($"✏ {loc.Get("Explorer.Context.RenameChapter")}...", _viewModel.RenameTreeNodeCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem($"🔢 {loc.Get("Explorer.Context.RenumberStories")}", _viewModel.RenumberEpisodesInChapterCommand, node);
@@ -482,6 +489,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStory")}", _viewModel.AddEpisodeToNodeCommand, node);
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddChapter")}", _viewModel.AddChapterToNovelNodeCommand, node);
                 AddContextMenuItem($"📥 {loc.Get("Explorer.Context.ImportHere")}", _viewModel.ImportNovelFromContextNodeCommand, node);
+                AddContextMenuItem($"🎨 {loc.Get("Explorer.Context.BulkProposeIllustrations")}", _viewModel.BulkProposeIllustrationsForNodeCommand, node);
                 AddContextMenuItem($"✏ {loc.Get("Explorer.Context.RenameNovel")}...", _viewModel.RenameTreeNodeCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem($"🔢 {loc.Get("Explorer.Context.RenumberChapters")}", _viewModel.RenumberChaptersCommand, node);

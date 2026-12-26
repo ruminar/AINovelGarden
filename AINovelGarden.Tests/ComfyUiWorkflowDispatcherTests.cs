@@ -463,6 +463,35 @@ print('PY_PROTOCOL_INTEROP_OK')
 
                 var illView = new IllustrationsView();
                 Assert.NotNull(illView);
+
+                // Verify BulkIllustrationProposalWindow binds counters & checkbox cleanly
+                var plan = new BulkIllustrationProposalPlan
+                {
+                    Novel = new NovelProject { Title = "杜子春" },
+                    ScopeDisplayLabel = "対象作品：杜子春",
+                    TotalEpisodesInScope = 6,
+                    EpisodesForNewProposal =
+                    [
+                        new NovelEpisode { EpisodeNumber = 2, Title = "二", BodyText = "本文" },
+                        new NovelEpisode { EpisodeNumber = 3, Title = "三", BodyText = "本文" }
+                    ],
+                    SkippedAlreadyHasIllustrationsCount = 1,
+                    SkippedEmptyBodyCount = 0,
+                    MissingComfyUiPromptSlots =
+                    [
+                        new BulkComfyUiMissingSlotTarget(
+                            new NovelEpisode { EpisodeNumber = 1, Title = "一", BodyText = "本文" },
+                            new IllustrationSlot { Title = "夕暮れ", Prompt = "p", ComfyUiPrompt = "" })
+                    ]
+                };
+                var bulkDlg = new BulkIllustrationProposalWindow(plan, defaultIncludeComfyUiPrompt: true,
+                    (_, _, _) => Task.FromResult(new BulkIllustrationProposalResult()));
+                Assert.True(bulkDlg.IncludeComfyUiCheckBox.IsChecked == true);
+                Assert.Equal(Visibility.Visible, bulkDlg.FillComfyRow.Visibility);
+                Assert.True(bulkDlg.ExecuteButton.IsEnabled);
+                bulkDlg.IncludeComfyUiCheckBox.IsChecked = false;
+                Assert.Equal(Visibility.Collapsed, bulkDlg.FillComfyRow.Visibility);
+                bulkDlg.Close();
             }
             catch (Exception ex)
             {
@@ -478,5 +507,125 @@ print('PY_PROTOCOL_INTEROP_OK')
         thread.Start();
         Assert.True(thread.Join(TimeSpan.FromSeconds(15)), "ComfyUI STA smoke test timed out.");
         Assert.Null(staException);
+    }
+
+    [Fact]
+    public async Task BulkIllustrationProposalService_SkipsExistingAndEmpty_BackfillsMissingComfy_AndSupportsChapterScope()
+    {
+        var ch1 = new NovelChapter { Order = 0, ChapterNumber = 1, Title = "第一章" };
+        var ch2 = new NovelChapter { Order = 1, ChapterNumber = 2, Title = "第二章" };
+        var novel = new NovelProject { Title = "杜子春", Chapters = [ch1, ch2] };
+
+        // ep1 (ch1): already has 2 slots — 1 with ComfyUiPrompt, 1 missing ComfyUiPrompt
+        var ep1 = new NovelEpisode { NovelId = novel.Id, ChapterId = ch1.Id, EpisodeNumber = 1, Title = "一", BodyText = "一話本文。" };
+        ep1.Illustrations.Add(new IllustrationSlot { Order = 0, Title = "既存Comfy済", Prompt = "p1", ComfyUiPrompt = "existing prompt" });
+        ep1.Illustrations.Add(new IllustrationSlot { Order = 1, Title = "既存Comfy未", Prompt = "p2", ComfyUiPrompt = "" });
+
+        // ep2 (ch1): no illustrations, has body -> eligible for new proposal
+        var ep2 = new NovelEpisode { NovelId = novel.Id, ChapterId = ch1.Id, EpisodeNumber = 2, Title = "二", BodyText = "二話本文。" };
+
+        // ep3 (ch1): no illustrations, empty body -> skipped
+        var ep3 = new NovelEpisode { NovelId = novel.Id, ChapterId = ch1.Id, EpisodeNumber = 3, Title = "三", BodyText = "" };
+
+        // ep4 (ch2): no illustrations, has body -> eligible for novel scope, excluded from ch1 scope
+        var ep4 = new NovelEpisode { NovelId = novel.Id, ChapterId = ch2.Id, EpisodeNumber = 4, Title = "四", BodyText = "四話本文。" };
+
+        var allEps = new List<NovelEpisode> { ep1, ep2, ep3, ep4 };
+        _repo.SaveNovel(novel, allEps);
+        foreach (var e in allEps) _repo.SaveEpisode(novel, e);
+
+        // 1. Chapter 1 plan excludes ep4
+        var ch1Plan = BulkIllustrationProposalService.BuildPlan(_repo, novel, allEps, ch1);
+        Assert.Single(ch1Plan.EpisodesForNewProposal);
+        Assert.Equal(ep2.Id, ch1Plan.EpisodesForNewProposal[0].Id);
+        Assert.Equal(1, ch1Plan.SkippedAlreadyHasIllustrationsCount);
+        Assert.Equal(1, ch1Plan.SkippedEmptyBodyCount);
+        Assert.Single(ch1Plan.MissingComfyUiPromptSlots);
+        Assert.Equal("既存Comfy未", ch1Plan.MissingComfyUiPromptSlots[0].Slot.Title);
+        Assert.Equal(1, ch1Plan.CountWorkItems(includeComfyUiPrompt: false));
+        Assert.Equal(2, ch1Plan.CountWorkItems(includeComfyUiPrompt: true));
+
+        // 2. Novel plan includes ep2 & ep4 for new proposals + 1 missing ComfyUI slot on ep1
+        var novelPlan = BulkIllustrationProposalService.BuildPlan(_repo, novel, allEps, targetChapter: null);
+        Assert.Equal(2, novelPlan.EpisodesForNewProposal.Count);
+        Assert.Equal(3, novelPlan.CountWorkItems(includeComfyUiPrompt: true));
+
+        // 3. Execute with includeComfyUiPrompt = true using a fake INovelAiService
+        var fakeAi = new FakeBulkProposalAiService();
+        var result = await BulkIllustrationProposalService.ExecuteAsync(
+            fakeAi,
+            _repo,
+            novelPlan,
+            [],
+            new AppSettings(),
+            includeComfyUiPrompt: true);
+
+        Assert.False(result.WasCanceled);
+        Assert.Equal(0, result.ErrorCount);
+        Assert.Equal(2, result.ProposedEpisodesCount);
+        Assert.Equal(2, result.CreatedSlotsCount);
+        Assert.Equal(1, result.FilledComfyUiPromptsCount);
+
+        // Verify ep1 existing ComfyUiPrompt untouched, missing slot backfilled, and no duplicate slots added
+        Assert.Equal(2, ep1.Illustrations.Count);
+        Assert.Equal("existing prompt", ep1.Illustrations[0].ComfyUiPrompt);
+        Assert.Equal("generated-comfy-for-既存Comfy未", ep1.Illustrations[1].ComfyUiPrompt);
+
+        // Verify ep2 and ep4 got new slots with ComfyUiPrompt populated and persisted
+        Assert.Single(ep2.Illustrations);
+        Assert.Equal("new-comfy-for-二", ep2.Illustrations[0].ComfyUiPrompt);
+        Assert.Single(ep4.Illustrations);
+        Assert.Equal("new-comfy-for-四", ep4.Illustrations[0].ComfyUiPrompt);
+        Assert.Empty(ep3.Illustrations);
+
+        // 4. Idempotency: rebuilding plan right after execution finds 0 work items!
+        var rerunPlan = BulkIllustrationProposalService.BuildPlan(_repo, novel, allEps, targetChapter: null);
+        Assert.Equal(0, rerunPlan.CountWorkItems(includeComfyUiPrompt: true));
+    }
+
+    private sealed class FakeBulkProposalAiService : INovelAiService
+    {
+        public Task<EpisodeDraftResult> DraftEpisodeAsync(EpisodeDraftRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<EpisodeContinueResult> ContinueEpisodeAsync(EpisodeContinueRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<EpisodeRevisionResult> ReviseEpisodeAsync(EpisodeRevisionRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ConsultationResult> ConsultStoryAsync(ConsultationRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<EpisodeAnalysisResult> AnalyzeEpisodeAndExtractSettingsAsync(NovelProject novel, NovelEpisode episode, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ConsistencyCheckResult> CheckConsistencyAsync(NovelProject novel, IReadOnlyList<NovelEpisode> targetEpisodes, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<RedundancyCheckResult> CheckRedundancyAsync(RedundancyCheckRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+
+        public Task<IllustrationProposalResult> ProposeIllustrationsAsync(
+            NovelProject novel,
+            NovelEpisode episode,
+            IReadOnlyList<ReferenceAsset> availableAssets,
+            AppSettings settings,
+            CancellationToken ct = default)
+        {
+            return Task.FromResult(new IllustrationProposalResult
+            {
+                Proposals =
+                [
+                    new IllustrationProposalItem
+                    {
+                        Title = $"{episode.Title}の挿絵",
+                        PlacementDescription = "冒頭",
+                        Purpose = "情景描写",
+                        Prompt = $"{episode.Title}の日本語作画指示",
+                        ComfyUiPrompt = settings.GenerateComfyUiPromptOnIllustrationProposal ? $"new-comfy-for-{episode.Title}" : string.Empty,
+                        Caption = "キャプション",
+                        AspectRatio = "3:4"
+                    }
+                ]
+            });
+        }
+
+        public Task<string> GenerateComfyUiPromptAsync(
+            NovelProject novel,
+            NovelEpisode episode,
+            IllustrationSlot slot,
+            AppSettings settings,
+            CancellationToken ct = default)
+        {
+            return Task.FromResult($"generated-comfy-for-{slot.Title}");
+        }
     }
 }

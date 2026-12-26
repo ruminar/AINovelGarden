@@ -40,6 +40,15 @@ public partial class MainViewModel
     /// </summary>
     public Func<string, string?, string?>? BrowseDirectoryDialogHandler { get; set; }
 
+    /// <summary>
+    /// Host window hook to display the Bulk Illustration Proposal confirmation &amp; live progress dialog.
+    /// </summary>
+    public Func<
+        BulkIllustrationProposalPlan,
+        bool,
+        Func<bool, IProgress<BulkIllustrationProposalProgress>, CancellationToken, Task<BulkIllustrationProposalResult>>,
+        BulkIllustrationProposalResult?>? ShowBulkIllustrationProposalDialogHandler { get; set; }
+
     public ICommand SwitchIllustrationPromptTabCommand { get; private set; } = null!;
     public ICommand GenerateComfyUiPromptCommand { get; private set; } = null!;
     public ICommand DispatchToComfyUiCommand { get; private set; } = null!;
@@ -47,6 +56,7 @@ public partial class MainViewModel
     public ICommand RefreshEpisodeImagesCommand { get; private set; } = null!;
     public ICommand BrowseComfyUiDispatcherDirCommand { get; private set; } = null!;
     public ICommand DiagnoseComfyUiSettingsCommand { get; private set; } = null!;
+    public ICommand BulkProposeIllustrationsForNodeCommand { get; private set; } = null!;
 
     public int ComfyUiSlotDispatchCount
     {
@@ -165,6 +175,132 @@ public partial class MainViewModel
 
         BrowseComfyUiDispatcherDirCommand = new RelayCommand(BrowseComfyUiDispatcherDirectory);
         DiagnoseComfyUiSettingsCommand = new RelayCommand(DiagnoseComfyUiSettings);
+        BulkProposeIllustrationsForNodeCommand = new RelayCommand(
+            p => RunBulkIllustrationProposalForNode(p as ExplorerTreeNodeViewModel),
+            p => CanBulkProposeIllustrationsForNode(p as ExplorerTreeNodeViewModel));
+    }
+
+    private bool CanBulkProposeIllustrationsForNode(ExplorerTreeNodeViewModel? node)
+    {
+        if (IsBusy || node is null) return false;
+        if (node.Kind is not (ExplorerNodeKind.Novel or ExplorerNodeKind.Chapter)) return false;
+        var novel = node.Novel;
+        return novel is not null && !IsNovelLockedByBatch(novel.Id);
+    }
+
+    private void RunBulkIllustrationProposalForNode(ExplorerTreeNodeViewModel? node)
+    {
+        if (node is null || ShowBulkIllustrationProposalDialogHandler is null) return;
+        var novel = node.Novel?.Model;
+        if (novel is null) return;
+
+        var loc = LocalizationService.Instance;
+        if (IsNovelLockedByBatch(novel.Id))
+        {
+            MessageBox.Show(
+                loc.Get("Batch.Status.TargetNovelLocked"),
+                loc.Get("Illustrations.BulkProposal.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        // Flush any unsaved edits on the active episode first so latest prose is included
+        SaveCurrentEpisode(showStatus: false);
+
+        if (!_episodesByNovelId.TryGetValue(novel.Id, out var episodes))
+        {
+            episodes = Repository.LoadEpisodesForNovel(novel, loadBodies: false);
+            _episodesByNovelId[novel.Id] = episodes;
+        }
+
+        var chapter = node.Kind == ExplorerNodeKind.Chapter ? node.Chapter?.Model : null;
+        var plan = BulkIllustrationProposalService.BuildPlan(Repository, novel, episodes, chapter);
+
+        var scopedAssets = ReferenceAssets
+            .Where(a => string.IsNullOrWhiteSpace(a.Model.NovelId) || string.Equals(a.Model.NovelId, novel.Id, StringComparison.Ordinal))
+            .Select(a => a.Model)
+            .ToList();
+
+        void NotifyEpisodeUpdatedOnUi(NovelEpisode updatedEp)
+        {
+            var dispatcher = Application.Current?.Dispatcher;
+            void Apply()
+            {
+                if (SelectedEpisode is not null && string.Equals(SelectedEpisode.Model.Id, updatedEp.Id, StringComparison.Ordinal))
+                {
+                    var prevSuppress = _suppressAutoSave;
+                    _suppressAutoSave = true;
+                    try
+                    {
+                        CurrentIllustrations.Clear();
+                        foreach (var slot in updatedEp.Illustrations.OrderBy(s => s.Order))
+                        {
+                            CurrentIllustrations.Add(CreateSlotViewModel(slot));
+                        }
+                        SelectedIllustration ??= CurrentIllustrations.FirstOrDefault();
+                        if (SelectedIllustration is null || !CurrentIllustrations.Contains(SelectedIllustration))
+                        {
+                            SelectedIllustration = CurrentIllustrations.FirstOrDefault();
+                        }
+
+                        OnPropertyChanged(nameof(EpisodeBodyText));
+                        if (IsIllustrationRightPlacementActive)
+                        {
+                            RebuildIllustrationPlacementItems();
+                        }
+                        if (IsPreviewActive)
+                        {
+                            RefreshPreview();
+                        }
+                    }
+                    finally
+                    {
+                        _suppressAutoSave = prevSuppress;
+                    }
+                }
+                NotifyTreeNodeUpdatedForEpisode(updatedEp);
+            }
+
+            if (dispatcher is null || dispatcher.CheckAccess())
+            {
+                Apply();
+            }
+            else
+            {
+                dispatcher.Invoke(Apply);
+            }
+        }
+
+        var result = ShowBulkIllustrationProposalDialogHandler(
+            plan,
+            Settings.GenerateComfyUiPromptOnIllustrationProposal,
+            (includeComfy, progress, ct) => BulkIllustrationProposalService.ExecuteAsync(
+                AiService,
+                Repository,
+                plan,
+                scopedAssets,
+                Settings,
+                includeComfy,
+                progress,
+                NotifyEpisodeUpdatedOnUi,
+                ct));
+
+        if (result is not null)
+        {
+            StatusMessage = result.WasCanceled
+                ? loc.Format(
+                    "Illustrations.BulkProposal.CanceledSummary",
+                    result.ProposedEpisodesCount,
+                    result.CreatedSlotsCount,
+                    result.FilledComfyUiPromptsCount)
+                : loc.Format(
+                    "Illustrations.BulkProposal.CompletedSummary",
+                    result.ProposedEpisodesCount,
+                    result.CreatedSlotsCount,
+                    result.FilledComfyUiPromptsCount,
+                    result.ErrorCount);
+        }
     }
 
     /// <summary>
