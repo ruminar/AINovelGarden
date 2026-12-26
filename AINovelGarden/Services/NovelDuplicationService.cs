@@ -603,6 +603,16 @@ public static partial class NovelDuplicationService
                 };
 
                 saveEpisode(newNovel, newEp);
+
+                // Clone Revision Mode sidecar state (revision-state.json) if present
+                var srcRevision = repository.LoadEpisodeRevisionState(sourceNovel, srcEp);
+                if (srcRevision is not null)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var clonedRevision = CloneEpisodeRevisionStateForDuplicate(srcRevision, newEpId, slotIdMap, now);
+                    repository.SaveEpisodeRevisionState(newNovel, newEp, clonedRevision);
+                }
+
                 newEpisodes.Add(newEp);
             }
 
@@ -1137,6 +1147,87 @@ public static partial class NovelDuplicationService
         }
 
         return map.TryGetValue(oldId, out var mapped) ? mapped : null;
+    }
+
+    private static EpisodeRevisionState CloneEpisodeRevisionStateForDuplicate(
+        EpisodeRevisionState source,
+        string newEpisodeId,
+        Dictionary<string, string> slotIdMap,
+        DateTimeOffset now)
+    {
+        source.EnsureNonNullMembers();
+        var proposalIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        var clonedProposals = new List<RevisionProposalRecord>(source.Proposals.Count);
+
+        foreach (var srcProp in source.Proposals)
+        {
+            var newPropId = $"rev-{GenerateUniqueId(8, srcProp.Id)}";
+            proposalIdMap[srcProp.Id] = newPropId;
+
+            var remappedAssembled = RemapIllustrationMarkers(srcProp.AssembledText, slotIdMap);
+            clonedProposals.Add(new RevisionProposalRecord
+            {
+                Id = newPropId,
+                CreatedAt = srcProp.CreatedAt,
+                Instruction = srcProp.Instruction,
+                PresetKey = srcProp.PresetKey,
+                ProviderSummary = srcProp.ProviderSummary,
+                Summary = srcProp.Summary,
+                SourceBodyHash = srcProp.SourceBodyHash,
+                SourceLocksHash = srcProp.SourceLocksHash,
+                SourceLockedParagraphs = srcProp.SourceLockedParagraphs.Select(a => new LockedParagraphAnchor
+                {
+                    LineIndex = a.LineIndex,
+                    Text = RemapIllustrationMarkers(a.Text, slotIdMap)
+                }).ToList(),
+                AnchorBlocks = srcProp.AnchorBlocks.Select(ab => new RevisionAnchorBlockSummary
+                {
+                    AnchorId = ab.AnchorId,
+                    Text = RemapIllustrationMarkers(ab.Text, slotIdMap),
+                    HasUserLockedLines = ab.HasUserLockedLines,
+                    IsScopeFrozen = ab.IsScopeFrozen
+                }).ToList(),
+                SlotChanges = srcProp.SlotChanges.Select(sc => new RevisionSlotChange
+                {
+                    SlotId = sc.SlotId,
+                    SlotIndex = sc.SlotIndex,
+                    OriginalText = RemapIllustrationMarkers(sc.OriginalText, slotIdMap),
+                    ProposedText = RemapIllustrationMarkers(sc.ProposedText, slotIdMap),
+                    Note = sc.Note,
+                    IsApplied = sc.IsApplied
+                }).ToList(),
+                AssembledText = remappedAssembled,
+                AssembledLockedLineIndices = [.. srcProp.AssembledLockedLineIndices],
+                IsFullyApplied = srcProp.IsFullyApplied,
+                SanitizedBoundaryCount = srcProp.SanitizedBoundaryCount,
+                IgnoredUnknownSlotCount = srcProp.IgnoredUnknownSlotCount
+            });
+        }
+
+        string? remappedSelectedProposal = null;
+        if (!string.IsNullOrWhiteSpace(source.SelectedProposalId) &&
+            proposalIdMap.TryGetValue(source.SelectedProposalId, out var mappedSelId))
+        {
+            remappedSelectedProposal = mappedSelId;
+        }
+
+        return new EpisodeRevisionState
+        {
+            SchemaVersion = source.SchemaVersion,
+            EpisodeId = newEpisodeId,
+            SyncedBodyHash = source.SyncedBodyHash,
+            LockedParagraphs = source.LockedParagraphs.Select(a => new LockedParagraphAnchor
+            {
+                LineIndex = a.LineIndex,
+                Text = RemapIllustrationMarkers(a.Text, slotIdMap)
+            }).ToList(),
+            LastInstruction = source.LastInstruction,
+            LastPresetKey = source.LastPresetKey,
+            TargetWordCountOverride = source.TargetWordCountOverride,
+            SelectedProposalId = remappedSelectedProposal,
+            Proposals = clonedProposals,
+            UpdatedAt = now
+        };
     }
 
     private static string GenerateUniqueId(int length, string? avoidId)

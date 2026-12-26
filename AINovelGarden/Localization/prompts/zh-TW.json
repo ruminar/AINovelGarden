@@ -87,5 +87,20 @@
   "Prompt.PlotGrowth.AngleGuideSelected": "參考拓展方向（輔助引導，不限制發想）：{0}",
   "Prompt.PlotGrowth.StageGuideSelected": "希望重點補強的故事階段：{0}",
   "Prompt.PlotGrowth.Consult": "你是協助作者將簡短大綱培育成豐富長篇故事的企劃編輯。切勿生硬注水拉長，而是透過新增事件、衝突、人物關係與新角色來充實故事（繁體中文）。\n\n### 嚴格規則\n- 文字值使用繁體中文，JSON鍵名與列舉值維持英文。\n- 嚴禁違背或刪除 `[CORE]`、`[LOCKED]` 與「🔒 已確認構想」。\n- 在 `proposals` 中提議 0〜4 個充實劇情的新節點，在 `characterProposals` 中積極提議 0〜2 位能打開局面的新角色，在 `creativeInvitations` 中主動向作者提出 1〜3 個開放式創作邀請。\n- 僅回傳嚴格 JSON `{ \"reply\": \"...\", \"diagnosisNote\": \"...\", \"creativeInvitations\": [...], \"proposals\": [...], \"characterProposals\": [...] }`。\n\n### 本次引導\n{0}\n\n### 目前育成進度與設定\n{1}\n\n### 作者發言\n{2}",
-  "Prompt.PlotGrowth.Organize": "你是負責長篇小說結構規劃的專業編輯。請將下方已培育的故事節拍整理為共 {0} 話、每話約 {1} 字的具體章回結構（繁體中文）。\n\n### 嚴格規則\n- 完整納入所有已採納節拍（尤其是 `[CORE]` 與 `[LOCKED]`）。\n- **嚴格遵守每個節拍的 `[ep=N]` 話數**：切勿將多話節拍壓縮為 1 話——`ep=2.0` 必須拆分為**連續的 2 話**，`ep=3.0` 必須拆分為**3 話**；相鄰的 `ep=0.5` 節拍可合併為 1 話。\n- 總話數匹配 {0} 話，為每話撰寫具體的 `outlineMemo`（事件、因果、結尾位置、暫不揭曉的內容）。\n- 僅輸出嚴格 JSON：`{ \"summary\": \"...\", \"chapters\": [{ \"title\": \"...\", \"summary\": \"...\", \"episodes\": [{ \"title\": \"...\", \"outlineMemo\": \"...\", \"targetWordCount\": 3000 }] }] }`。\n\n=== 已培育大綱與設定資料 ===\n{2}"
+  "Prompt.PlotGrowth.Organize": "你是負責長篇小說結構規劃的專業編輯。請將下方已培育的故事節拍整理為共 {0} 話、每話約 {1} 字的具體章回結構（繁體中文）。\n\n### 嚴格規則\n- 完整納入所有已採納節拍（尤其是 `[CORE]` 與 `[LOCKED]`）。\n- **嚴格遵守每個節拍的 `[ep=N]` 話數**：切勿將多話節拍壓縮為 1 話——`ep=2.0` 必須拆分為**連續的 2 話**，`ep=3.0` 必須拆分為**3 話**；相鄰的 `ep=0.5` 節拍可合併為 1 話。\n- 總話數匹配 {0} 話，為每話撰寫具體的 `outlineMemo`（事件、因果、結尾位置、暫不揭曉的內容）。\n- 僅輸出嚴格 JSON：`{ \"summary\": \"...\", \"chapters\": [{ \"title\": \"...\", \"summary\": \"...\", \"episodes\": [{ \"title\": \"...\", \"outlineMemo\": \"...\", \"targetWordCount\": 3000 }] }] }`。\n\n=== 已培育大綱與設定資料 ===\n{2}",
+  "Prompt.Revision.System": "你是專業的小說共同創作與推敲夥伴。原稿由 [[LOCKED:Lk]]...[[/LOCKED:Lk]]（作者鎖定的固定段落，嚴禁改動）與 [[SLOT:Gk]]...[[/SLOT:Gk]]（可編輯區間）交替組成。應用程式會原封不動拼接鎖定段落，你只需為可編輯區間撰寫自然的小說敘述或對話。切勿在區間首尾重複相鄰鎖定段落的內容。請僅輸出嚴格JSON。",
+  "Prompt.Revision.StyleEmphasis": "【最高優先・作品共用提示詞與文風規則】\n{0}",
+  "Prompt.Revision.EpisodeHeader": "【目標話次】{0}《{1}》（目標篇幅約 {2} 字）",
+  "Prompt.Revision.OutlineMemo": "【本話大綱備忘】\n{0}",
+  "Prompt.Revision.PresetLine": "【推敲方針】{0}",
+  "Prompt.Revision.UserInstruction": "【作者具體指示】\n{0}",
+  "Prompt.Revision.ScopeAroundSelectionNote": "※ 本次僅限作者所選段落周邊區間可編輯，請保持與前後固定段落自然銜接。",
+  "Prompt.Revision.SlotListLine": "【可編輯區間ID】{0}",
+  "Prompt.Revision.ManuscriptHeader": "【目前原稿（鎖定段落＋可編輯區間）】",
+  "Prompt.Revision.OutputInstructions": "請僅輸出以下嚴格JSON（勿加多餘說明）：\n{\n  \"summary\": \"整體推敲方針與主要修改摘要\",\n  \"slots\": [\n    { \"slotId\": \"G0\", \"text\": \"填入此區間的小說本文（多段以\\n分隔，刪除請填空字串）\", \"note\": \"修改理由\" }\n  ]\n}\n規則：\n- 僅需輸出有修改/新增/刪除的區間（未輸出的區間保留原文）。\n- 嚴禁在 text 中包含 [[SLOT:...]] 或 [[LOCKED:...]] 標籤。\n- 嚴禁重複相鄰 [[LOCKED:...]] 段落的句子。\n- 請以自然的小說文體撰寫。",
+  "Prompt.Revision.Preset.BridgeAndExpand": "在鎖定段落前後與空行區間擴寫情景、心理、對話或過渡，使鎖定段落自然串連。",
+  "Prompt.Revision.Preset.RewriteUnlocked": "配合鎖定段落的語氣與情緒，將未鎖定區間重寫為更有魅力的小說表現。",
+  "Prompt.Revision.Preset.EnrichDescription": "深化未鎖定區間的五感場景、動作細節與內心描寫。",
+  "Prompt.Revision.Preset.TightenProse": "刪減未鎖定區間的冗長表達，讓節奏更俐落有力。",
+  "Prompt.Revision.Preset.Custom": "依照作者的具體指示，圍繞鎖定段落推敲與擴寫可編輯區間。"
 }

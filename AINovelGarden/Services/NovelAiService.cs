@@ -32,6 +32,8 @@ public interface INovelAiService
         => throw new NotSupportedException("Plot growth consultation is not implemented by this AI service.");
     Task<PlotOrganizeStructureResult> OrganizePlotIntoChaptersAsync(PlotOrganizeStructureRequest request, AppSettings settings, CancellationToken ct = default)
         => throw new NotSupportedException("Plot chapter organization is not implemented by this AI service.");
+    Task<RevisionAiResponse> GenerateRevisionSlotsAsync(RevisionModeRequest request, AppSettings settings, CancellationToken ct = default)
+        => throw new NotSupportedException("Revision mode slot generation is not implemented by this AI service.");
 }
 
 public interface IAiGenerationStatusReporter
@@ -103,6 +105,28 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
     "changeNotes": { "type": "string" }
   },
   "required": ["title", "revisedText", "changeNotes"]
+}
+""";
+
+    private const string RevisionSlotsJsonSchema = """
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string" },
+    "slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slotId": { "type": "string" },
+          "text": { "type": "string" },
+          "note": { "type": "string" }
+        },
+        "required": ["slotId", "text"]
+      }
+    }
+  },
+  "required": ["summary", "slots"]
 }
 """;
 
@@ -607,6 +631,107 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         var prompt = BuildPlotOrganizeStructurePrompt(request);
         var raw = await InvokeTextAiAsync(prompt, PlotOrganizeStructureJsonSchema, settings, ct);
         return ParsePlotOrganizeStructureResult(raw, request.TargetWordsPerEpisode);
+    }
+
+    public async Task<RevisionAiResponse> GenerateRevisionSlotsAsync(
+        RevisionModeRequest request,
+        AppSettings settings,
+        CancellationToken ct = default)
+    {
+        var (systemPrompt, userPrompt) = RevisionContextBuilder.BuildRevisionPrompts(
+            request.Novel,
+            request.Episode,
+            request.PreviousEpisodes,
+            request.Partition,
+            request.Preset,
+            request.UserInstruction,
+            request.TargetWordCount);
+
+        var combinedPrompt = string.IsNullOrWhiteSpace(systemPrompt)
+            ? userPrompt
+            : $"{systemPrompt}\n\n{userPrompt}";
+
+        var raw = await InvokeTextAiAsync(combinedPrompt, RevisionSlotsJsonSchema, settings, ct);
+        return ParseRevisionSlotsResponse(raw);
+    }
+
+    public static RevisionAiResponse ParseRevisionSlotsResponse(string raw)
+    {
+        var json = ExtractJsonBlock(raw);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            var root = doc.RootElement;
+            var summary = TryGetStringProperty(root, "summary")?.Trim() ?? string.Empty;
+
+            if (!TryGetPropertyIgnoreCase(root, "slots", out var slotsEl) || slotsEl.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            var slots = new List<RevisionAiSlotOutput>();
+            foreach (var item in slotsEl.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) continue;
+
+                var slotId = TryGetStringProperty(item, "slotId")?.Trim() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(slotId)) continue;
+
+                var text = string.Empty;
+                if (TryGetPropertyIgnoreCase(item, "text", out var textEl))
+                {
+                    if (textEl.ValueKind == JsonValueKind.String)
+                    {
+                        text = textEl.GetString() ?? string.Empty;
+                    }
+                    else if (textEl.ValueKind == JsonValueKind.Array)
+                    {
+                        text = string.Join("\n", textEl.EnumerateArray()
+                            .Where(e => e.ValueKind == JsonValueKind.String)
+                            .Select(e => e.GetString() ?? string.Empty));
+                    }
+                }
+                else if (TryGetPropertyIgnoreCase(item, "paragraphs", out var paraEl) && paraEl.ValueKind == JsonValueKind.Array)
+                {
+                    text = string.Join("\n", paraEl.EnumerateArray()
+                        .Where(e => e.ValueKind == JsonValueKind.String)
+                        .Select(e => e.GetString() ?? string.Empty));
+                }
+
+                var note = TryGetStringProperty(item, "note")?.Trim() ?? string.Empty;
+                slots.Add(new RevisionAiSlotOutput
+                {
+                    SlotId = slotId,
+                    Text = text,
+                    Note = note
+                });
+            }
+
+            return new RevisionAiResponse
+            {
+                Summary = summary,
+                Slots = slots,
+                RawResponse = raw
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
     }
 
     private async Task<string> InvokeTextAiAsync(string prompt, string jsonSchema, AppSettings settings, CancellationToken ct)

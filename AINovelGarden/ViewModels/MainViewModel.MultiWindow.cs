@@ -53,6 +53,7 @@ public sealed partial class MainViewModel
                 string.Equals(SelectedEpisode.Model.NovelId, novelId, StringComparison.Ordinal))
             {
                 SaveCurrentEpisode(showStatus: false);
+                SaveRevisionStateIfDirty();
             }
 
             if (SelectedNovel is not null &&
@@ -218,6 +219,7 @@ public sealed partial class MainViewModel
                 if (SelectedEpisode is not null)
                 {
                     SaveCurrentEpisode(showStatus: false);
+                    SaveRevisionStateIfDirty();
                 }
 
                 if (SelectedNovel is not null)
