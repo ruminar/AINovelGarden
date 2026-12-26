@@ -730,6 +730,70 @@ public sealed class WorkspaceRepository
         }
     }
 
+    public EpisodeRevisionState? LoadEpisodeRevisionState(NovelProject? novel, NovelEpisode episode)
+    {
+        if (string.IsNullOrWhiteSpace(episode.FolderName) ||
+            (novel is not null && string.IsNullOrWhiteSpace(novel.FolderName)))
+        {
+            return null;
+        }
+
+        var filePath = _paths.GetEpisodeRevisionStateFilePath(novel?.FolderName, episode.FolderName);
+        if (!File.Exists(filePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var json = File.ReadAllText(filePath, Encoding.UTF8);
+            var state = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.EpisodeRevisionState);
+            if (state is not null)
+            {
+                state.EpisodeId = episode.Id;
+                state.EnsureNonNullMembers();
+            }
+            return state;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public void SaveEpisodeRevisionState(NovelProject? novel, NovelEpisode episode, EpisodeRevisionState state)
+    {
+        _paths.EnsureDirectories();
+        if (string.IsNullOrWhiteSpace(episode.FolderName) ||
+            (novel is not null && string.IsNullOrWhiteSpace(novel.FolderName)))
+        {
+            SaveEpisode(novel, episode);
+        }
+
+        state.EpisodeId = episode.Id;
+        state.EnsureNonNullMembers();
+        state.UpdatedAt = DateTimeOffset.Now;
+
+        var filePath = _paths.GetEpisodeRevisionStateFilePath(novel?.FolderName, episode.FolderName);
+        var json = JsonSerializer.Serialize(state, AppJsonContext.Pretty.EpisodeRevisionState);
+        WriteTextAtomic(filePath, json);
+    }
+
+    public void DeleteEpisodeRevisionState(NovelProject? novel, NovelEpisode episode)
+    {
+        if (string.IsNullOrWhiteSpace(episode.FolderName) ||
+            (novel is not null && string.IsNullOrWhiteSpace(novel.FolderName)))
+        {
+            return;
+        }
+
+        var filePath = _paths.GetEpisodeRevisionStateFilePath(novel?.FolderName, episode.FolderName);
+        if (File.Exists(filePath))
+        {
+            File.Delete(filePath);
+        }
+    }
+
     private static void WriteTextAtomic(string targetPath, string content)
     {
         var dir = Path.GetDirectoryName(targetPath);

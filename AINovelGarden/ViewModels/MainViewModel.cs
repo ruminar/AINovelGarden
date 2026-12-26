@@ -72,7 +72,7 @@ public sealed partial class MainViewModel : ObservableObject
     public Func<Task>? CheckForUpdatesHandlerAsync { get; set; }
 
     public static bool IsNovelScopeTab(string? tab) => tab is "Consultation" or "Bible";
-    public static bool IsEpisodeScopeTab(string? tab) => tab is "Writing" or "Illustrations" or "Preview";
+    public static bool IsEpisodeScopeTab(string? tab) => tab is "Writing" or "Revision" or "Illustrations" or "Preview";
 
     private static string NormalizeNovelScopeTab(string? tab) =>
         IsNovelScopeTab(tab) ? tab! : "Consultation";
@@ -130,11 +130,17 @@ public sealed partial class MainViewModel : ObservableObject
                 SaveConsultationSessionIfDirty();
                 SavePlotGrowthSessionIfDirty();
             }
+            else if (_activeTab == "Revision" && value != "Revision")
+            {
+                RevisionPointerMode = RevisionPointerMode.NormalEdit;
+                SaveRevisionStateIfDirty();
+            }
 
             if (SetProperty(ref _activeTab, value))
             {
                 OnPropertyChanged(nameof(IsConsultationActive));
                 OnPropertyChanged(nameof(IsWritingActive));
+                OnPropertyChanged(nameof(IsRevisionActive));
                 OnPropertyChanged(nameof(IsBibleActive));
                 OnPropertyChanged(nameof(IsIllustrationsActive));
                 OnPropertyChanged(nameof(IsPreviewActive));
@@ -180,6 +186,10 @@ public sealed partial class MainViewModel : ObservableObject
                         EnsureConsultationMessagesLoaded();
                     }
                 }
+                else if (value == "Revision")
+                {
+                    EnsureRevisionModeLoaded();
+                }
                 else if (value == "Bible")
                 {
                     EnsureBibleCollectionsLoaded();
@@ -187,6 +197,10 @@ public sealed partial class MainViewModel : ObservableObject
                 else if (value == "Illustrations")
                 {
                     RebuildSelectedSlotReferenceOptions();
+                    if (IsIllustrationRightPlacementActive)
+                    {
+                        RebuildIllustrationPlacementItems();
+                    }
                 }
                 else if (value == "Assets")
                 {
@@ -202,6 +216,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool IsConsultationActive => ActiveTab == "Consultation";
     public bool IsWritingActive => ActiveTab == "Writing";
+    public bool IsRevisionActive => ActiveTab == "Revision";
     public bool IsBibleActive => ActiveTab == "Bible";
     public bool IsIllustrationsActive => ActiveTab == "Illustrations";
     public bool IsPreviewActive => ActiveTab == "Preview";
@@ -470,6 +485,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (_selectedEpisode is not null && !_suppressAutoSave)
             {
                 SaveCurrentEpisodeIfDirty();
+                SaveRevisionStateIfDirty();
             }
 
             if (SetProperty(ref _selectedEpisode, value))
@@ -477,6 +493,10 @@ public sealed partial class MainViewModel : ObservableObject
                 _isCurrentEpisodeDirty = false;
                 ClearRedundancyCheckState();
                 LoadSelectedEpisodeIntoEditor();
+                if (IsRevisionActive)
+                {
+                    EnsureRevisionModeLoaded(forceReload: true);
+                }
                 RecordLastWorkedEpisode(value?.Model);
                 UpdateEditingCurrentTreeNode();
                 OnPropertyChanged(nameof(HasSelectedEpisode));
@@ -1050,6 +1070,8 @@ public sealed partial class MainViewModel : ObservableObject
         InitializeBatchCommands();
         InitializeConsultationModeCommands();
         InitializePlotGrowthCommands();
+        InitializeRevisionModeCommands();
+        InitializeIllustrationPlacementCommands();
 
         ThemeService.EffectiveThemeChanged += (_, isDark) =>
         {
@@ -1442,6 +1464,10 @@ public sealed partial class MainViewModel : ObservableObject
         {
             RefreshPreview();
         }
+        if (IsIllustrationsActive && IsIllustrationRightPlacementActive)
+        {
+            RebuildIllustrationPlacementItems();
+        }
     }
 
     private IllustrationSlotViewModel CreateSlotViewModel(IllustrationSlot slot)
@@ -1588,6 +1614,7 @@ public sealed partial class MainViewModel : ObservableObject
         var ownerNovel = GetRealOwnerNovel(SelectedEpisode.Model);
         if (ownerNovel is not null && IsNovelLockedByBatch(ownerNovel.Id)) return;
         Repository.SaveEpisode(ownerNovel, SelectedEpisode.Model);
+        SaveRevisionStateIfDirty();
         _isCurrentEpisodeDirty = false;
         SelectedEpisode.NotifyChanged();
         NotifyTreeNodeUpdatedForEpisode(SelectedEpisode.Model);

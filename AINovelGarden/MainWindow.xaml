@@ -88,6 +88,12 @@
                             <TextBlock Text="{infra:Loc Main.Nav.Writing}" />
                         </StackPanel>
                     </Button>
+                    <Button Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsRevisionActive}" Command="{Binding NavigateCommand}" CommandParameter="Revision" Margin="0,0,2,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="✨ " />
+                            <TextBlock Text="{infra:Loc Main.Nav.Revision}" />
+                        </StackPanel>
+                    </Button>
                     <Button Style="{StaticResource NavTabButtonStyle}" Tag="{Binding IsIllustrationsActive}" Command="{Binding NavigateCommand}" CommandParameter="Illustrations" Margin="0,0,2,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="🎨 " />
@@ -231,6 +237,7 @@
             <Grid Grid.Column="2">
                 <ContentControl x:Name="ConsultationHost" Visibility="{Binding IsConsultationActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
                 <views:WritingStudioView Visibility="{Binding IsWritingActive, Converter={StaticResource BoolToVis}}" />
+                <ContentControl x:Name="RevisionHost" Visibility="{Binding IsRevisionActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
                 <ContentControl x:Name="BibleHost" Visibility="{Binding IsBibleActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
                 <ContentControl x:Name="IllustrationsHost" Visibility="{Binding IsIllustrationsActive, Converter={StaticResource BoolToVis}}" Focusable="False" />
                 <ContentControl x:Name="PreviewHost" Visibility="{Binding IsPreviewActive, Converter={StaticResource BoolToVis}}" Focusable="False" />

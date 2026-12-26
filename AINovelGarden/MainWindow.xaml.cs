@@ -205,6 +205,9 @@ public partial class MainWindow : Window, IManagedNovelWindow
             case "Consultation":
                 ConsultationHost.Content ??= new ConsultationModeView();
                 break;
+            case "Revision":
+                RevisionHost.Content ??= new RevisionModeView();
+                break;
             case "Bible":
                 BibleHost.Content ??= new StoryBibleView();
                 break;

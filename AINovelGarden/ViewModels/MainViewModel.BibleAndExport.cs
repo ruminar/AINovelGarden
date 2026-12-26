@@ -814,6 +814,7 @@ public sealed partial class MainViewModel
         LoreCategoryOptions[6].DisplayName = loc.Get("Enum.LoreCategory.Other");
         RefreshConsultationModeLocalization();
         RefreshPlotGrowthLocalization();
+        RefreshRevisionLocalization();
 
         ForeshadowingStatusOptions[0].DisplayName = loc.Get("Enum.Foreshadowing.Unresolved");
         ForeshadowingStatusOptions[1].DisplayName = loc.Get("Enum.Foreshadowing.Hinted");

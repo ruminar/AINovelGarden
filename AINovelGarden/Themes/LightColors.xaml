@@ -38,6 +38,11 @@
     <Color x:Key="WarningBorderColor">#F59E0B</Color>
     <Color x:Key="WarningTextColor">#92400E</Color>
 
+    <Color x:Key="RevisionLockedBgColor">#24D97706</Color>
+    <Color x:Key="RevisionLockedAccentColor">#D97706</Color>
+    <Color x:Key="RevisionProposedBgColor">#182D6A5B</Color>
+    <Color x:Key="RevisionProposedBorderColor">#8BBFB0</Color>
+
     <Color x:Key="OverlayBgColor">#881E242B</Color>
 
     <SolidColorBrush x:Key="CanvasBgBrush" Color="{StaticResource CanvasBgColor}" />
@@ -76,6 +81,11 @@
     <SolidColorBrush x:Key="WarningBgBrush" Color="{StaticResource WarningBgColor}" />
     <SolidColorBrush x:Key="WarningBorderBrush" Color="{StaticResource WarningBorderColor}" />
     <SolidColorBrush x:Key="WarningTextBrush" Color="{StaticResource WarningTextColor}" />
+
+    <SolidColorBrush x:Key="RevisionLockedBgBrush" Color="{StaticResource RevisionLockedBgColor}" />
+    <SolidColorBrush x:Key="RevisionLockedAccentBrush" Color="{StaticResource RevisionLockedAccentColor}" />
+    <SolidColorBrush x:Key="RevisionProposedBgBrush" Color="{StaticResource RevisionProposedBgColor}" />
+    <SolidColorBrush x:Key="RevisionProposedBorderBrush" Color="{StaticResource RevisionProposedBorderColor}" />
 
     <SolidColorBrush x:Key="OverlayBgBrush" Color="{StaticResource OverlayBgColor}" />
 </ResourceDictionary>

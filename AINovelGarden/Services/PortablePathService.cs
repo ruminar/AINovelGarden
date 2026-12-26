@@ -138,6 +138,9 @@ public sealed partial class PortablePathService
     public string GetEpisodeImagesDirectory(string? novelFolderName, string episodeFolderName) =>
         Path.Combine(GetEpisodeDirectory(novelFolderName, episodeFolderName), "images");
 
+    public string GetEpisodeRevisionStateFilePath(string? novelFolderName, string episodeFolderName) =>
+        Path.Combine(GetEpisodeDirectory(novelFolderName, episodeFolderName), "revision-state.json");
+
     public string ResolveDataRelativePath(string relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath))
