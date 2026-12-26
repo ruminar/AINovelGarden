@@ -1072,6 +1072,7 @@ public sealed partial class MainViewModel : ObservableObject
         InitializePlotGrowthCommands();
         InitializeRevisionModeCommands();
         InitializeIllustrationPlacementCommands();
+        InitializeNovelImportCommands();
 
         ThemeService.EffectiveThemeChanged += (_, isDark) =>
         {

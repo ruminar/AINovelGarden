@@ -1,0 +1,409 @@
+<Window x:Class="AINovelGarden.Views.NovelImportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:infra="clr-namespace:AINovelGarden.Infrastructure"
+        Title="{infra:Loc Import.Window.Title}"
+        Width="1060"
+        Height="740"
+        MinWidth="820"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource CanvasBgBrush}">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Row 0: Source Drop Zone, URL Input & Import Destination -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="12,10" Margin="0,0,0,8">
+            <StackPanel>
+                <!-- Prominent Clickable Drag & Drop Zone (Files / Multi-File / Browser URL) -->
+                <Grid Margin="0,0,0,8">
+                    <Border x:Name="SourceDropZone"
+                            AllowDrop="True"
+                            Focusable="True"
+                            Cursor="Hand"
+                            MinHeight="68"
+                            CornerRadius="9"
+                            Padding="14,10"
+                            Background="{DynamicResource SurfaceSubtleBrush}"
+                            MouseEnter="SourceDropZone_MouseEnter"
+                            MouseLeave="SourceDropZone_MouseLeave"
+                            MouseLeftButtonUp="SourceDropZone_MouseLeftButtonUp"
+                            KeyDown="SourceDropZone_KeyDown"
+                            DragEnter="SourceDropZone_DragEnter"
+                            DragOver="SourceDropZone_DragOver"
+                            DragLeave="SourceDropZone_DragLeave"
+                            Drop="SourceDropZone_Drop">
+                        <DockPanel VerticalAlignment="Center">
+                            <Border DockPanel.Dock="Right"
+                                    x:Name="DropZoneBrowsePill"
+                                    Background="{DynamicResource CardBgBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="10,5"
+                                    Margin="12,0,0,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="{infra:Loc Import.Button.ChooseFiles}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </Border>
+
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="38"
+                                        Height="38"
+                                        CornerRadius="8"
+                                        Background="{DynamicResource AccentSoftBrush}"
+                                        Margin="0,0,12,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock x:Name="DropZoneIconText"
+                                               Text="📥"
+                                               FontSize="18"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="DropZoneHeadlineText"
+                                               Text="{infra:Loc Import.DropZone.Headline}"
+                                               FontSize="13"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="SourceFilesSummaryText"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   MaxWidth="560" />
+                                        <Border x:Name="DetectedInfoBadge"
+                                                Visibility="Collapsed"
+                                                Background="{DynamicResource AccentSoftBrush}"
+                                                BorderBrush="{DynamicResource AccentBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="5"
+                                                Padding="7,1"
+                                                Margin="10,0,0,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock x:Name="DetectedInfoText"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AccentBrush}" />
+                                        </Border>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Rectangle x:Name="SourceDropZoneOutline"
+                               RadiusX="9"
+                               RadiusY="9"
+                               Stroke="{DynamicResource TreeSelectedBorderBrush}"
+                               StrokeThickness="1.8"
+                               StrokeDashArray="5 3"
+                               IsHitTestVisible="False" />
+                </Grid>
+
+                <!-- Static URL row -->
+                <DockPanel Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right"
+                            x:Name="FetchUrlButton"
+                            Content="{infra:Loc Import.Button.FetchUrl}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Padding="10,4"
+                            FontSize="12"
+                            Margin="8,0,0,0"
+                            Click="FetchUrlButton_Click" />
+                    <TextBlock DockPanel.Dock="Left"
+                               Text="{infra:Loc Import.Label.SourceUrl}"
+                               Style="{StaticResource FieldLabelStyle}"
+                               Margin="0,0,8,0"
+                               VerticalAlignment="Center" />
+                    <TextBox x:Name="SourceUrlTextBox"
+                             Padding="7,4"
+                             FontSize="12"
+                             ToolTip="{infra:Loc Import.Tooltip.SourceUrl}"
+                             KeyDown="SourceUrlTextBox_KeyDown" />
+                </DockPanel>
+
+                <!-- Destination + Title/Author row -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="180" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0"
+                               Text="{infra:Loc Import.Label.Destination}"
+                               Style="{StaticResource FieldLabelStyle}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+
+                    <ComboBox Grid.Column="1"
+                              x:Name="DestinationKindComboBox"
+                              DisplayMemberPath="DisplayName"
+                              SelectedValuePath="Kind"
+                              SelectionChanged="DestinationKindComboBox_SelectionChanged" />
+
+                    <!-- Dynamic Destination Controls -->
+                    <Grid Grid.Column="3">
+                        <!-- Mode A: New Novel (Title + Author) -->
+                        <Grid x:Name="NewNovelFieldsPanel">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{infra:Loc Import.Label.NovelTitle}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox Grid.Column="1" x:Name="NovelTitleTextBox" Padding="7,4" />
+                            <TextBlock Grid.Column="3" Text="{infra:Loc Import.Label.Author}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox Grid.Column="4" x:Name="NovelAuthorTextBox" Padding="7,4" />
+                        </Grid>
+
+                        <!-- Mode B: Existing Novel / Chapter / Uncategorized -->
+                        <Grid x:Name="ExistingNovelFieldsPanel" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{infra:Loc Import.Label.TargetNovel}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <ComboBox Grid.Column="1" x:Name="TargetNovelComboBox" DisplayMemberPath="DisplayTitle" SelectionChanged="TargetNovelComboBox_SelectionChanged" />
+                            <TextBlock Grid.Column="3" x:Name="TargetChapterLabel" Text="{infra:Loc Import.Label.TargetChapter}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <ComboBox Grid.Column="4" x:Name="TargetChapterComboBox" DisplayMemberPath="DisplayTitle" SelectionChanged="TargetChapterComboBox_SelectionChanged" />
+                        </Grid>
+
+                        <!-- Mode C: Standalone Episodes Notice -->
+                        <TextBlock x:Name="StandaloneHintText"
+                                   Visibility="Collapsed"
+                                   Text="{infra:Loc Import.Hint.StandaloneDestination}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Row 1: Encoding / Format / Splitting / Revision Lock Options -->
+        <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="12,9" Margin="0,0,0,8">
+            <StackPanel>
+                <WrapPanel VerticalAlignment="Center" Margin="0,0,0,6">
+                    <TextBlock Text="{infra:Loc Import.Label.Encoding}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <ComboBox x:Name="EncodingComboBox" DisplayMemberPath="DisplayName" SelectedValuePath="Value" Width="155" Margin="0,0,14,4" SelectionChanged="ParseOptionChanged" />
+
+                    <TextBlock Text="{infra:Loc Import.Label.Format}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <ComboBox x:Name="FormatComboBox" DisplayMemberPath="DisplayName" SelectedValuePath="Value" Width="145" Margin="0,0,14,4" SelectionChanged="ParseOptionChanged" />
+
+                    <StackPanel x:Name="SingleFileSplitPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,4">
+                        <TextBlock Text="{infra:Loc Import.Label.SplitMode}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <ComboBox x:Name="SplitModeComboBox" DisplayMemberPath="DisplayName" SelectedValuePath="Value" Width="195" Margin="0,0,10,0" SelectionChanged="ParseOptionChanged" />
+
+                        <StackPanel x:Name="CustomDelimiterPanel" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBox x:Name="CustomDelimiterTextBox" Width="135" Padding="6,3" Margin="0,0,6,0" ToolTip="{infra:Loc Import.Tooltip.CustomDelimiter}" />
+                            <CheckBox x:Name="UseRegexCheckBox" Content="{infra:Loc Import.Check.UseRegex}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Button Content="{infra:Loc Import.Button.Reparse}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11.5" Click="ReparseButton_Click" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border x:Name="MultiFileBadge"
+                            Visibility="Collapsed"
+                            Background="{DynamicResource SurfaceSubtleBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Padding="8,3"
+                            Margin="0,0,0,4">
+                        <TextBlock Text="{infra:Loc Import.Hint.MultiFileMode}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </Border>
+                </WrapPanel>
+
+                <WrapPanel VerticalAlignment="Center">
+                    <CheckBox x:Name="StripAozoraHeaderFooterCheckBox"
+                              Content="{infra:Loc Import.Check.StripAozoraHeaderFooter}"
+                              IsChecked="True"
+                              Margin="0,0,16,2"
+                              Checked="ParseOptionChanged"
+                              Unchecked="ParseOptionChanged" />
+                    <CheckBox x:Name="CleanAozoraNotesCheckBox"
+                              Content="{infra:Loc Import.Check.CleanAozoraNotes}"
+                              IsChecked="True"
+                              Margin="0,0,16,2"
+                              Checked="ParseOptionChanged"
+                              Unchecked="ParseOptionChanged" />
+                    <CheckBox x:Name="InitialLockAllParagraphsCheckBox"
+                              Content="{infra:Loc Import.Check.InitialLockAllParagraphs}"
+                              IsChecked="True"
+                              FontWeight="SemiBold"
+                              Margin="0,0,0,2"
+                              ToolTip="{infra:Loc Import.Tooltip.InitialLockAllParagraphs}" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Row 2: Center Resizable Preview Split (Left: Episode List | Right: Line-by-Line Preview & Manual Split) -->
+        <Grid Grid.Row="2" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="430" MinWidth="300" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" MinWidth="320" />
+            </Grid.ColumnDefinitions>
+
+            <GridSplitter Style="{StaticResource PanelSplitterStyle}" />
+
+            <!-- Left: Detected Chapters & Episodes List -->
+            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="10">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <DockPanel Margin="0,0,0,5">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="{infra:Loc Import.Button.SelectAll}" Style="{StaticResource SecondaryButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Click="SelectAllButton_Click" />
+                                <Button Content="{infra:Loc Import.Button.DeselectAll}" Style="{StaticResource SecondaryButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Click="DeselectAllButton_Click" />
+                                <Button x:Name="MergeWithPrevButton" Content="{infra:Loc Import.Button.MergeWithPrevious}" Style="{StaticResource SecondaryButtonStyle}" Padding="7,2" FontSize="11" Click="MergeWithPreviousButton_Click" ToolTip="{infra:Loc Import.Tooltip.MergeWithPrevious}" />
+                            </StackPanel>
+                            <TextBlock Text="{infra:Loc Import.Section.DetectedEpisodes}" Style="{StaticResource SectionTitleStyle}" FontSize="13" Margin="0" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock x:Name="ImportSummaryStatsText" FontSize="11.5" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
+                    </StackPanel>
+
+                    <ListBox x:Name="EpisodesListBox"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             HorizontalContentAlignment="Stretch"
+                             SelectionChanged="EpisodesListBox_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="7" Padding="8,6" Margin="0,0,0,5" Background="{DynamicResource CardBgBrush}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox Grid.Column="0"
+                                                  IsChecked="{Binding IsIncluded, Mode=TwoWay}"
+                                                  VerticalAlignment="Top"
+                                                  Margin="0,4,8,0"
+                                                  Checked="EpisodeIncludeCheckChanged"
+                                                  Unchecked="EpisodeIncludeCheckChanged" />
+                                        <StackPanel Grid.Column="1">
+                                            <Grid Margin="0,0,0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="6" />
+                                                    <ColumnDefinition Width="1.4*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding IndexBadge}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <TextBox Grid.Column="1" Text="{Binding ChapterTitle, UpdateSourceTrigger=PropertyChanged}" Padding="5,2" FontSize="11.5" ToolTip="{infra:Loc Import.Tooltip.ChapterTitleField}" />
+                                                <TextBox Grid.Column="3" Text="{Binding EpisodeTitle, UpdateSourceTrigger=PropertyChanged}" Padding="5,2" FontSize="11.5" FontWeight="SemiBold" ToolTip="{infra:Loc Import.Tooltip.EpisodeTitleField}" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding MetaSummary}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- Right: Selected Episode Preview + Manual Split at Clicked Line -->
+            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="10">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <DockPanel Margin="0,0,0,4">
+                            <Button DockPanel.Dock="Right"
+                                    x:Name="SplitAtSelectedLineButton"
+                                    Content="{infra:Loc Import.Button.SplitAtLine}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Padding="9,3"
+                                    FontSize="11.5"
+                                    IsEnabled="False"
+                                    Click="SplitAtSelectedLineButton_Click"
+                                    ToolTip="{infra:Loc Import.Tooltip.SplitAtLine}" />
+                            <TextBlock x:Name="PreviewEpisodeHeaderText"
+                                       Style="{StaticResource SectionTitleStyle}"
+                                       FontSize="13"
+                                       Margin="0"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock Text="{infra:Loc Import.Hint.ManualSplit}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <Border Background="{DynamicResource EditorBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                        <ListBox x:Name="PreviewLinesListBox"
+                                 BorderThickness="0"
+                                 Background="Transparent"
+                                 HorizontalContentAlignment="Stretch"
+                                 SelectionChanged="PreviewLinesListBox_SelectionChanged"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="2,1">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="36" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding LineNumberDisplay}"
+                                                   FontSize="10.5"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   HorizontalAlignment="Right"
+                                                   Margin="0,2,8,0" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Text}"
+                                                   FontFamily="{Binding BodyFontFamily}"
+                                                   FontSize="13"
+                                                   TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- Row 3: Footer (Safety Notice + Warnings + Action Buttons) -->
+        <DockPanel Grid.Row="3">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                <Button Content="{infra:Loc Common.Cancel}"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Padding="14,6"
+                        Margin="0,0,8,0"
+                        IsCancel="True" />
+                <Button x:Name="ExecuteImportButton"
+                        Content="{infra:Loc Import.Button.ExecuteImport}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Padding="18,6"
+                        FontWeight="Bold"
+                        Click="ExecuteImportButton_Click" />
+            </StackPanel>
+
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="WarningBannerText"
+                           Visibility="Collapsed"
+                           FontSize="11.5"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource WarningTextBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,2" />
+                <TextBlock Text="{infra:Loc Import.Footer.ReadOnlyGuarantee}"
+                           FontSize="11.5"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

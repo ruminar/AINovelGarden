@@ -145,8 +145,8 @@ public sealed class AutoUpdateTests : IDisposable
             [UpdatePackage.SignatureName] = sigBytes
         };
 
-        Assert.Equal("0.1.7", UpdatePackage.CurrentVersion(typeof(UpdatePackage).Assembly));
-        Assert.Equal("0.1.7", UpdatePackage.CurrentVersion(typeof(InstallationUpdater).Assembly));
+        Assert.Equal("0.1.8", UpdatePackage.CurrentVersion(typeof(UpdatePackage).Assembly));
+        Assert.Equal("0.1.8", UpdatePackage.CurrentVersion(typeof(InstallationUpdater).Assembly));
 
         using (var same = new GitHubUpdates(profile, new MockGitHubHandler(profile, assets, version)))
         {
