@@ -1500,6 +1500,11 @@
   "Illustrations.BulkProposal.LogNewDone": "{0}: {1} Illustration(en) vorgeschlagen",
   "Illustrations.BulkProposal.LogFillComfyDone": "{0}: ComfyUI-Prompt für „{1}“ ergänzt",
   "Illustrations.BulkProposal.LogError": "{0}: Fehler ({1})",
-  "Illustrations.BulkProposal.CompletedSummary": "Fertig: {0} Episode(n) ({1} Slots) / ComfyUI ergänzt: {2} / Fehler: {3}",
-  "Illustrations.BulkProposal.CanceledSummary": "Abgebrochen (gespeichert): {0} Episode(n) ({1} Slots) / ComfyUI ergänzt: {2}"
+  "Illustrations.BulkProposal.CompletedSummary": "Fertig: {0} Episode(n) ({1} Slots) / ComfyUI: {2} / Freigegeben: {3} / Fehler: {4}",
+  "Illustrations.BulkProposal.CanceledSummary": "Abgebrochen (gespeichert): {0} Episode(n) ({1} Slots) / ComfyUI: {2} / Freigegeben: {3}",
+  "Illustrations.BulkProposal.AutoApproveLabel": "Sammelfreigabe (offene Slots)",
+  "Illustrations.BulkProposal.AutoApproveCheck": "Nach Vorschlag gesammelt freigeben (bereit zur Bildgenerierung)",
+  "Illustrations.BulkProposal.AutoApproveHint": "Gibt alle neu vorgeschlagenen sowie bestehenden unbestätigten Slots im Bereich frei.",
+  "Illustrations.BulkProposal.AutoApproveNewOnly": "Nur neue Vorschläge",
+  "Illustrations.BulkProposal.LogApprovedDone": "{0}: {1} Slot(s) freigegeben"
 }

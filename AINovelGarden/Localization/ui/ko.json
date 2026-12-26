@@ -1500,6 +1500,11 @@
   "Illustrations.BulkProposal.LogNewDone": "{0}: 삽화 {1}건 제안 완료",
   "Illustrations.BulkProposal.LogFillComfyDone": "{0}: \"{1}\" ComfyUI 프롬프트 보완 완료",
   "Illustrations.BulkProposal.LogError": "{0}: 실패 ({1})",
-  "Illustrations.BulkProposal.CompletedSummary": "완료: 신규 제안 {0}화(총 {1}슬롯) / ComfyUI 보완 {2}슬롯 / 오류 {3}건",
-  "Illustrations.BulkProposal.CanceledSummary": "중지됨(완료분 저장됨): 신규 제안 {0}화(총 {1}슬롯) / ComfyUI 보완 {2}슬롯"
+  "Illustrations.BulkProposal.CompletedSummary": "완료: 신규 제안 {0}화(총 {1}슬롯) / ComfyUI 보완 {2} / 승인 {3} / 오류 {4}",
+  "Illustrations.BulkProposal.CanceledSummary": "중지됨(저장됨): 신규 제안 {0}화(총 {1}슬롯) / ComfyUI 보완 {2} / 승인 {3}",
+  "Illustrations.BulkProposal.AutoApproveLabel": "일괄 승인 (기존 미승인 슬롯)",
+  "Illustrations.BulkProposal.AutoApproveCheck": "제안 후 일괄 승인 (바로 이미지 생성 가능)",
+  "Illustrations.BulkProposal.AutoApproveHint": "신규 제안 슬롯과 범위 내 기존 미승인 슬롯을 모두 승인 상태로 전환합니다.",
+  "Illustrations.BulkProposal.AutoApproveNewOnly": "신규 제안분만 승인",
+  "Illustrations.BulkProposal.LogApprovedDone": "{0}: {1}슬롯 승인 완료"
 }

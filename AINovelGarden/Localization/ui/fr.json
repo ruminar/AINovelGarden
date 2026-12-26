@@ -1500,6 +1500,11 @@
   "Illustrations.BulkProposal.LogNewDone": "{0} : {1} illustration(s) proposée(s)",
   "Illustrations.BulkProposal.LogFillComfyDone": "{0} : prompt ComfyUI complété pour « {1} »",
   "Illustrations.BulkProposal.LogError": "{0} : échec ({1})",
-  "Illustrations.BulkProposal.CompletedSummary": "Terminé : {0} épisode(s) ({1} slots) / ComfyUI complétés : {2} / erreurs : {3}",
-  "Illustrations.BulkProposal.CanceledSummary": "Arrêté (sauvegardé) : {0} épisode(s) ({1} slots) / ComfyUI complétés : {2}"
+  "Illustrations.BulkProposal.CompletedSummary": "Terminé : {0} épisode(s) ({1} slots) / ComfyUI : {2} / approuvés : {3} / erreurs : {4}",
+  "Illustrations.BulkProposal.CanceledSummary": "Arrêté (sauvegardé) : {0} épisode(s) ({1} slots) / ComfyUI : {2} / approuvés : {3}",
+  "Illustrations.BulkProposal.AutoApproveLabel": "Approbation en lot (existants)",
+  "Illustrations.BulkProposal.AutoApproveCheck": "Approuver en lot après proposition (prêt pour la génération)",
+  "Illustrations.BulkProposal.AutoApproveHint": "Approuve toutes les nouvelles propositions ainsi que les slots existants non approuvés.",
+  "Illustrations.BulkProposal.AutoApproveNewOnly": "Nouvelles propositions uniquement",
+  "Illustrations.BulkProposal.LogApprovedDone": "{0} : {1} slot(s) approuvé(s)"
 }

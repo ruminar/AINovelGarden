@@ -67,6 +67,23 @@
                                VerticalAlignment="Center" />
                 </Grid>
 
+                <Grid x:Name="AutoApproveRow" Visibility="Collapsed" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0"
+                               Text="{infra:Loc Illustrations.BulkProposal.AutoApproveLabel}"
+                               FontSize="13"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1"
+                               x:Name="AutoApproveCountText"
+                               FontSize="13"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource AccentBrush}"
+                               VerticalAlignment="Center" />
+                </Grid>
+
                 <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -91,9 +108,21 @@
                                   Content="{infra:Loc Illustrations.BulkProposal.IncludeComfyCheck}"
                                   FontSize="13"
                                   FontWeight="SemiBold"
-                                  Checked="IncludeComfyUiCheckBox_Changed"
-                                  Unchecked="IncludeComfyUiCheckBox_Changed" />
+                                  Checked="OptionCheckBox_Changed"
+                                  Unchecked="OptionCheckBox_Changed" />
                         <TextBlock Text="{infra:Loc Illustrations.BulkProposal.IncludeComfyHint}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Margin="24,4,0,10"
+                                   TextWrapping="Wrap" />
+
+                        <CheckBox x:Name="AutoApproveCheckBox"
+                                  Content="{infra:Loc Illustrations.BulkProposal.AutoApproveCheck}"
+                                  FontSize="13"
+                                  FontWeight="SemiBold"
+                                  Checked="OptionCheckBox_Changed"
+                                  Unchecked="OptionCheckBox_Changed" />
+                        <TextBlock Text="{infra:Loc Illustrations.BulkProposal.AutoApproveHint}"
                                    FontSize="11.5"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    Margin="24,4,0,0"

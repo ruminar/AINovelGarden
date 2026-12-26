@@ -8,7 +8,7 @@ namespace AINovelGarden.Views;
 public partial class BulkIllustrationProposalWindow : Window
 {
     private readonly BulkIllustrationProposalPlan _plan;
-    private readonly Func<bool, IProgress<BulkIllustrationProposalProgress>, CancellationToken, Task<BulkIllustrationProposalResult>>? _executor;
+    private readonly Func<bool, bool, IProgress<BulkIllustrationProposalProgress>, CancellationToken, Task<BulkIllustrationProposalResult>>? _executor;
     private readonly ObservableCollection<string> _logs = [];
     private CancellationTokenSource? _cts;
     private bool _isRunning;
@@ -20,7 +20,7 @@ public partial class BulkIllustrationProposalWindow : Window
     public BulkIllustrationProposalWindow(
         BulkIllustrationProposalPlan plan,
         bool defaultIncludeComfyUiPrompt,
-        Func<bool, IProgress<BulkIllustrationProposalProgress>, CancellationToken, Task<BulkIllustrationProposalResult>>? executor = null)
+        Func<bool, bool, IProgress<BulkIllustrationProposalProgress>, CancellationToken, Task<BulkIllustrationProposalResult>>? executor = null)
     {
         InitializeComponent();
         SourceInitialized += (_, _) => ThemeService.ApplyWindowChrome(this);
@@ -41,6 +41,7 @@ public partial class BulkIllustrationProposalWindow : Window
     {
         var loc = LocalizationService.Instance;
         var includeComfy = IncludeComfyUiCheckBox.IsChecked == true;
+        var autoApprove = AutoApproveCheckBox.IsChecked == true;
 
         NewProposalCountText.Text = loc.Format("Illustrations.BulkProposal.EpisodeCountUnit", _plan.EpisodesForNewProposal.Count);
 
@@ -51,6 +52,15 @@ public partial class BulkIllustrationProposalWindow : Window
             ? loc.Format("Illustrations.BulkProposal.SlotAndEpisodeCountUnit", missingSlotCount, missingEpCount)
             : loc.Format("Illustrations.BulkProposal.SlotCountUnit", 0);
 
+        var unapprovedSlotCount = _plan.UnapprovedExistingSlots.Count;
+        var unapprovedEpCount = _plan.UnapprovedExistingSlots.Select(x => x.Episode.Id).Distinct(StringComparer.Ordinal).Count();
+        AutoApproveRow.Visibility = autoApprove ? Visibility.Visible : Visibility.Collapsed;
+        AutoApproveCountText.Text = unapprovedSlotCount > 0
+            ? loc.Format("Illustrations.BulkProposal.SlotAndEpisodeCountUnit", unapprovedSlotCount, unapprovedEpCount)
+            : _plan.EpisodesForNewProposal.Count > 0
+                ? loc.Get("Illustrations.BulkProposal.AutoApproveNewOnly")
+                : loc.Format("Illustrations.BulkProposal.SlotCountUnit", 0);
+
         SkippedCountText.Text = _plan.SkippedEmptyBodyCount > 0
             ? loc.Format(
                 "Illustrations.BulkProposal.SkippedWithEmptyUnit",
@@ -59,7 +69,7 @@ public partial class BulkIllustrationProposalWindow : Window
                 _plan.SkippedEmptyBodyCount)
             : loc.Format("Illustrations.BulkProposal.EpisodeCountUnit", _plan.TotalSkippedForNewProposal);
 
-        var workCount = _plan.CountWorkItems(includeComfy);
+        var workCount = _plan.CountWorkItems(includeComfy, autoApprove);
         NoWorkNoticeText.Visibility = workCount == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (!_isRunning && !_isCompleted)
         {
@@ -67,7 +77,7 @@ public partial class BulkIllustrationProposalWindow : Window
         }
     }
 
-    private void IncludeComfyUiCheckBox_Changed(object sender, RoutedEventArgs e)
+    private void OptionCheckBox_Changed(object sender, RoutedEventArgs e)
     {
         if (!_isInitialized) return;
         RefreshPlanCounters();
@@ -86,12 +96,14 @@ public partial class BulkIllustrationProposalWindow : Window
 
         var loc = LocalizationService.Instance;
         var includeComfy = IncludeComfyUiCheckBox.IsChecked == true;
-        var totalWork = _plan.CountWorkItems(includeComfy);
+        var autoApprove = AutoApproveCheckBox.IsChecked == true;
+        var totalWork = _plan.CountWorkItems(includeComfy, autoApprove);
         if (totalWork <= 0) return;
 
         _isRunning = true;
         _cts = new CancellationTokenSource();
         IncludeComfyUiCheckBox.IsEnabled = false;
+        AutoApproveCheckBox.IsEnabled = false;
         ExecuteButton.IsEnabled = false;
         CancelButton.Content = loc.Get("Illustrations.BulkProposal.AbortButton");
         ProgressPanel.Visibility = Visibility.Visible;
@@ -117,7 +129,7 @@ public partial class BulkIllustrationProposalWindow : Window
 
         try
         {
-            var result = await _executor(includeComfy, progress, _cts.Token);
+            var result = await _executor(includeComfy, autoApprove, progress, _cts.Token);
             ExecutionResult = result;
             _isCompleted = true;
 
@@ -127,12 +139,14 @@ public partial class BulkIllustrationProposalWindow : Window
                     "Illustrations.BulkProposal.CanceledSummary",
                     result.ProposedEpisodesCount,
                     result.CreatedSlotsCount,
-                    result.FilledComfyUiPromptsCount)
+                    result.FilledComfyUiPromptsCount,
+                    result.ApprovedSlotsCount)
                 : loc.Format(
                     "Illustrations.BulkProposal.CompletedSummary",
                     result.ProposedEpisodesCount,
                     result.CreatedSlotsCount,
                     result.FilledComfyUiPromptsCount,
+                    result.ApprovedSlotsCount,
                     result.ErrorCount);
 
             CancelButton.Visibility = Visibility.Collapsed;

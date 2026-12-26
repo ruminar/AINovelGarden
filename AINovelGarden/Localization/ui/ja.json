@@ -1500,6 +1500,11 @@
   "Illustrations.BulkProposal.LogNewDone": "{0}：{1}件の挿絵を提案しました",
   "Illustrations.BulkProposal.LogFillComfyDone": "{0}：「{1}」のComfyUIプロンプトを補完しました",
   "Illustrations.BulkProposal.LogError": "{0}：失敗 ({1})",
-  "Illustrations.BulkProposal.CompletedSummary": "完了：新規提案 {0}話（計 {1}枠） / ComfyUI補完 {2}枠 / エラー {3}件",
-  "Illustrations.BulkProposal.CanceledSummary": "中止しました（完了分は保存済み）：新規提案 {0}話（計 {1}枠） / ComfyUI補完 {2}枠"
+  "Illustrations.BulkProposal.CompletedSummary": "完了：新規提案 {0}話（計 {1}枠） / ComfyUI補完 {2}枠 / 承認 {3}枠 / エラー {4}件",
+  "Illustrations.BulkProposal.CanceledSummary": "中止しました（完了分は保存済み）：新規提案 {0}話（計 {1}枠） / ComfyUI補完 {2}枠 / 承認 {3}枠",
+  "Illustrations.BulkProposal.AutoApproveLabel": "一括承認（既存の未承認枠）",
+  "Illustrations.BulkProposal.AutoApproveCheck": "提案後に一括承認する（すぐ画像生成へ進める）",
+  "Illustrations.BulkProposal.AutoApproveHint": "新規提案した枠および既存の未承認枠をまとめて承認済みにします。",
+  "Illustrations.BulkProposal.AutoApproveNewOnly": "新規提案分のみ承認",
+  "Illustrations.BulkProposal.LogApprovedDone": "{0}：{1}枠を承認しました"
 }

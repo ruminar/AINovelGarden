@@ -1500,6 +1500,11 @@
   "Illustrations.BulkProposal.LogNewDone": "{0}: предложено иллюстраций — {1}",
   "Illustrations.BulkProposal.LogFillComfyDone": "{0}: заполнен промпт ComfyUI для «{1}»",
   "Illustrations.BulkProposal.LogError": "{0}: ошибка ({1})",
-  "Illustrations.BulkProposal.CompletedSummary": "Готово: предложено {0} эп. ({1} слотов) / ComfyUI заполнено: {2} / ошибок: {3}",
-  "Illustrations.BulkProposal.CanceledSummary": "Остановлено (сохранено): предложено {0} эп. ({1} слотов) / ComfyUI заполнено: {2}"
+  "Illustrations.BulkProposal.CompletedSummary": "Готово: {0} эп. ({1} слотов) / ComfyUI: {2} / утверждено: {3} / ошибок: {4}",
+  "Illustrations.BulkProposal.CanceledSummary": "Остановлено (сохранено): {0} эп. ({1} слотов) / ComfyUI: {2} / утверждено: {3}",
+  "Illustrations.BulkProposal.AutoApproveLabel": "Пакетное утверждение (существующие)",
+  "Illustrations.BulkProposal.AutoApproveCheck": "Утвердить пакетно после предложения (готово к генерации)",
+  "Illustrations.BulkProposal.AutoApproveHint": "Утверждает все новые предложения и существующие неутверждённые слоты в области.",
+  "Illustrations.BulkProposal.AutoApproveNewOnly": "Только новые предложения",
+  "Illustrations.BulkProposal.LogApprovedDone": "{0}: утверждено слотов — {1}"
 }

@@ -1500,6 +1500,11 @@
   "Illustrations.BulkProposal.LogNewDone": "{0}: {1} ilustración(es) propuesta(s)",
   "Illustrations.BulkProposal.LogFillComfyDone": "{0}: prompt ComfyUI completado para \"{1}\"",
   "Illustrations.BulkProposal.LogError": "{0}: error ({1})",
-  "Illustrations.BulkProposal.CompletedSummary": "Listo: {0} historia(s) ({1} ranuras) / ComfyUI completados: {2} / errores: {3}",
-  "Illustrations.BulkProposal.CanceledSummary": "Detenido (guardado): {0} historia(s) ({1} ranuras) / ComfyUI completados: {2}"
+  "Illustrations.BulkProposal.CompletedSummary": "Listo: {0} historia(s) ({1} ranuras) / ComfyUI: {2} / aprobadas: {3} / errores: {4}",
+  "Illustrations.BulkProposal.CanceledSummary": "Detenido (guardado): {0} historia(s) ({1} ranuras) / ComfyUI: {2} / aprobadas: {3}",
+  "Illustrations.BulkProposal.AutoApproveLabel": "Aprobación en lote (existentes)",
+  "Illustrations.BulkProposal.AutoApproveCheck": "Aprobar en lote tras proponer (listo para generar imágenes)",
+  "Illustrations.BulkProposal.AutoApproveHint": "Aprueba tanto las nuevas propuestas como las ranuras existentes sin aprobar.",
+  "Illustrations.BulkProposal.AutoApproveNewOnly": "Solo nuevas propuestas",
+  "Illustrations.BulkProposal.LogApprovedDone": "{0}: {1} ranura(s) aprobada(s)"
 }

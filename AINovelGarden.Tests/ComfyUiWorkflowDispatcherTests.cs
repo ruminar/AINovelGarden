@@ -485,12 +485,16 @@ print('PY_PROTOCOL_INTEROP_OK')
                     ]
                 };
                 var bulkDlg = new BulkIllustrationProposalWindow(plan, defaultIncludeComfyUiPrompt: true,
-                    (_, _, _) => Task.FromResult(new BulkIllustrationProposalResult()));
+                    (_, _, _, _) => Task.FromResult(new BulkIllustrationProposalResult()));
                 Assert.True(bulkDlg.IncludeComfyUiCheckBox.IsChecked == true);
+                Assert.False(bulkDlg.AutoApproveCheckBox.IsChecked == true);
                 Assert.Equal(Visibility.Visible, bulkDlg.FillComfyRow.Visibility);
+                Assert.Equal(Visibility.Collapsed, bulkDlg.AutoApproveRow.Visibility);
                 Assert.True(bulkDlg.ExecuteButton.IsEnabled);
                 bulkDlg.IncludeComfyUiCheckBox.IsChecked = false;
                 Assert.Equal(Visibility.Collapsed, bulkDlg.FillComfyRow.Visibility);
+                bulkDlg.AutoApproveCheckBox.IsChecked = true;
+                Assert.Equal(Visibility.Visible, bulkDlg.AutoApproveRow.Visibility);
                 bulkDlg.Close();
             }
             catch (Exception ex)
@@ -550,7 +554,7 @@ print('PY_PROTOCOL_INTEROP_OK')
         Assert.Equal(2, novelPlan.EpisodesForNewProposal.Count);
         Assert.Equal(3, novelPlan.CountWorkItems(includeComfyUiPrompt: true));
 
-        // 3. Execute with includeComfyUiPrompt = true using a fake INovelAiService
+        // 3. Execute with includeComfyUiPrompt = true AND autoApprove = true using a fake INovelAiService
         var fakeAi = new FakeBulkProposalAiService();
         var result = await BulkIllustrationProposalService.ExecuteAsync(
             fakeAi,
@@ -558,29 +562,34 @@ print('PY_PROTOCOL_INTEROP_OK')
             novelPlan,
             [],
             new AppSettings(),
-            includeComfyUiPrompt: true);
+            includeComfyUiPrompt: true,
+            autoApprove: true);
 
         Assert.False(result.WasCanceled);
         Assert.Equal(0, result.ErrorCount);
         Assert.Equal(2, result.ProposedEpisodesCount);
         Assert.Equal(2, result.CreatedSlotsCount);
         Assert.Equal(1, result.FilledComfyUiPromptsCount);
+        Assert.Equal(4, result.ApprovedSlotsCount); // 2 existing unapproved on ep1 + 2 newly proposed on ep2 & ep4
 
-        // Verify ep1 existing ComfyUiPrompt untouched, missing slot backfilled, and no duplicate slots added
+        // Verify ep1 existing ComfyUiPrompt untouched, missing slot backfilled, and both slots now Approved
         Assert.Equal(2, ep1.Illustrations.Count);
         Assert.Equal("existing prompt", ep1.Illustrations[0].ComfyUiPrompt);
         Assert.Equal("generated-comfy-for-既存Comfy未", ep1.Illustrations[1].ComfyUiPrompt);
+        Assert.All(ep1.Illustrations, s => Assert.True(s.IsApproved));
 
-        // Verify ep2 and ep4 got new slots with ComfyUiPrompt populated and persisted
+        // Verify ep2 and ep4 got new slots with ComfyUiPrompt populated, Approved, and persisted
         Assert.Single(ep2.Illustrations);
         Assert.Equal("new-comfy-for-二", ep2.Illustrations[0].ComfyUiPrompt);
+        Assert.True(ep2.Illustrations[0].IsApproved);
         Assert.Single(ep4.Illustrations);
         Assert.Equal("new-comfy-for-四", ep4.Illustrations[0].ComfyUiPrompt);
+        Assert.True(ep4.Illustrations[0].IsApproved);
         Assert.Empty(ep3.Illustrations);
 
-        // 4. Idempotency: rebuilding plan right after execution finds 0 work items!
+        // 4. Idempotency: rebuilding plan right after execution finds 0 work items even with autoApprove = true!
         var rerunPlan = BulkIllustrationProposalService.BuildPlan(_repo, novel, allEps, targetChapter: null);
-        Assert.Equal(0, rerunPlan.CountWorkItems(includeComfyUiPrompt: true));
+        Assert.Equal(0, rerunPlan.CountWorkItems(includeComfyUiPrompt: true, autoApprove: true));
     }
 
     private sealed class FakeBulkProposalAiService : INovelAiService

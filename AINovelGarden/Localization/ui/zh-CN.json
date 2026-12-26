@@ -1500,6 +1500,11 @@
   "Illustrations.BulkProposal.LogNewDone": "{0}：已提案 {1} 项插画",
   "Illustrations.BulkProposal.LogFillComfyDone": "{0}：已补全“{1}”的 ComfyUI 提示词",
   "Illustrations.BulkProposal.LogError": "{0}：失败 ({1})",
-  "Illustrations.BulkProposal.CompletedSummary": "完成：新增提案 {0} 话（共 {1} 项）/ ComfyUI 补全 {2} 项 / 错误 {3} 项",
-  "Illustrations.BulkProposal.CanceledSummary": "已中止（已完成部分已保存）：新增提案 {0} 话（共 {1} 项）/ ComfyUI 补全 {2} 项"
+  "Illustrations.BulkProposal.CompletedSummary": "完成：新增提案 {0} 话（共 {1} 项）/ ComfyUI 补全 {2} / 批准 {3} / 错误 {4}",
+  "Illustrations.BulkProposal.CanceledSummary": "已中止（已完成已保存）：新增提案 {0} 话（共 {1} 项）/ ComfyUI 补全 {2} / 批准 {3}",
+  "Illustrations.BulkProposal.AutoApproveLabel": "批量批准（现有未批准项）",
+  "Illustrations.BulkProposal.AutoApproveCheck": "提案后批量批准（可直接进入图像生成）",
+  "Illustrations.BulkProposal.AutoApproveHint": "将新增提案槽位及范围内已有的未批准槽位一并设为已批准。",
+  "Illustrations.BulkProposal.AutoApproveNewOnly": "仅批准新增提案",
+  "Illustrations.BulkProposal.LogApprovedDone": "{0}：已批准 {1} 项"
 }

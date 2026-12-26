@@ -14,11 +14,23 @@ public sealed class BulkIllustrationProposalPlan
     public int SkippedAlreadyHasIllustrationsCount { get; init; }
     public int SkippedEmptyBodyCount { get; init; }
     public List<BulkComfyUiMissingSlotTarget> MissingComfyUiPromptSlots { get; init; } = [];
+    public List<BulkComfyUiMissingSlotTarget> UnapprovedExistingSlots { get; init; } = [];
 
     public int TotalSkippedForNewProposal => SkippedAlreadyHasIllustrationsCount + SkippedEmptyBodyCount;
 
-    public int CountWorkItems(bool includeComfyUiPrompt) =>
-        EpisodesForNewProposal.Count + (includeComfyUiPrompt ? MissingComfyUiPromptSlots.Count : 0);
+    public int CountWorkItems(bool includeComfyUiPrompt, bool autoApprove = false)
+    {
+        var baseSteps = EpisodesForNewProposal.Count + (includeComfyUiPrompt ? MissingComfyUiPromptSlots.Count : 0);
+        if (autoApprove && UnapprovedExistingSlots.Count > 0)
+        {
+            var unapprovedEpCount = UnapprovedExistingSlots
+                .Select(x => x.Episode.Id)
+                .Distinct(StringComparer.Ordinal)
+                .Count();
+            baseSteps += unapprovedEpCount;
+        }
+        return baseSteps;
+    }
 }
 
 public sealed class BulkIllustrationProposalProgress
@@ -34,6 +46,7 @@ public sealed class BulkIllustrationProposalResult
     public int ProposedEpisodesCount { get; init; }
     public int CreatedSlotsCount { get; init; }
     public int FilledComfyUiPromptsCount { get; init; }
+    public int ApprovedSlotsCount { get; init; }
     public int ErrorCount { get; init; }
     public bool WasCanceled { get; init; }
     public List<string> Errors { get; init; } = [];
@@ -66,6 +79,7 @@ public static class BulkIllustrationProposalService
         var scopedList = scoped.ToList();
         var forNewProposal = new List<NovelEpisode>();
         var missingComfySlots = new List<BulkComfyUiMissingSlotTarget>();
+        var unapprovedExistingSlots = new List<BulkComfyUiMissingSlotTarget>();
         var skippedHasIll = 0;
         var skippedEmpty = 0;
 
@@ -81,6 +95,11 @@ public static class BulkIllustrationProposalService
                     if (string.IsNullOrWhiteSpace(slot.ComfyUiPrompt))
                     {
                         missingComfySlots.Add(new BulkComfyUiMissingSlotTarget(ep, slot));
+                    }
+                    if (!slot.IsApproved &&
+                        (!string.IsNullOrWhiteSpace(slot.Prompt) || !string.IsNullOrWhiteSpace(slot.ComfyUiPrompt)))
+                    {
+                        unapprovedExistingSlots.Add(new BulkComfyUiMissingSlotTarget(ep, slot));
                     }
                 }
             }
@@ -107,7 +126,8 @@ public static class BulkIllustrationProposalService
             EpisodesForNewProposal = forNewProposal,
             SkippedAlreadyHasIllustrationsCount = skippedHasIll,
             SkippedEmptyBodyCount = skippedEmpty,
-            MissingComfyUiPromptSlots = missingComfySlots
+            MissingComfyUiPromptSlots = missingComfySlots,
+            UnapprovedExistingSlots = unapprovedExistingSlots
         };
     }
 
@@ -118,16 +138,18 @@ public static class BulkIllustrationProposalService
         IReadOnlyList<ReferenceAsset> availableAssets,
         AppSettings settings,
         bool includeComfyUiPrompt,
+        bool autoApprove = false,
         IProgress<BulkIllustrationProposalProgress>? progress = null,
         Action<NovelEpisode>? onEpisodeUpdated = null,
         CancellationToken ct = default)
     {
         var loc = LocalizationService.Instance;
-        var totalSteps = plan.CountWorkItems(includeComfyUiPrompt);
+        var totalSteps = plan.CountWorkItems(includeComfyUiPrompt, autoApprove);
         var completedSteps = 0;
         var proposedEpisodes = 0;
         var createdSlots = 0;
         var filledComfy = 0;
+        var approvedSlots = 0;
         var errors = new List<string>();
         var wasCanceled = false;
 
@@ -194,6 +216,9 @@ public static class BulkIllustrationProposalService
                 var nextOrder = ep.Illustrations.Count;
                 foreach (var item in proposalRes.Proposals)
                 {
+                    var canApproveNew = autoApprove &&
+                                        (!string.IsNullOrWhiteSpace(item.Prompt) ||
+                                         (includeComfyUiPrompt && !string.IsNullOrWhiteSpace(item.ComfyUiPrompt)));
                     var slot = new IllustrationSlot
                     {
                         Order = nextOrder++,
@@ -207,8 +232,13 @@ public static class BulkIllustrationProposalService
                         Caption = item.Caption ?? string.Empty,
                         AspectRatio = string.IsNullOrWhiteSpace(item.AspectRatio) ? "16:9" : item.AspectRatio,
                         IsCoverOrFrontispiece = item.IsCoverOrFrontispiece,
-                        Status = IllustrationStatus.Proposed
+                        Status = canApproveNew ? IllustrationStatus.Approved : IllustrationStatus.Proposed,
+                        ApprovedAt = canApproveNew ? DateTimeOffset.Now : null
                     };
+                    if (canApproveNew)
+                    {
+                        approvedSlots++;
+                    }
 
                     foreach (var name in item.SuggestedReferenceAssetNames ?? [])
                     {
@@ -351,11 +381,65 @@ public static class BulkIllustrationProposalService
             }
         }
 
+        // Phase 3: Auto-approve existing unapproved slots in scope when requested
+        if (!wasCanceled && autoApprove && plan.UnapprovedExistingSlots.Count > 0)
+        {
+            foreach (var group in plan.UnapprovedExistingSlots.GroupBy(x => x.Episode.Id, StringComparer.Ordinal))
+            {
+                if (ct.IsCancellationRequested)
+                {
+                    wasCanceled = true;
+                    break;
+                }
+
+                var ep = group.First().Episode;
+                var approvedInEp = 0;
+                foreach (var target in group)
+                {
+                    var slot = target.Slot;
+                    if (slot.IsApproved) continue;
+                    if (string.IsNullOrWhiteSpace(slot.Prompt) && string.IsNullOrWhiteSpace(slot.ComfyUiPrompt)) continue;
+
+                    slot.Status = slot.HasImage ? IllustrationStatus.Generated : IllustrationStatus.Approved;
+                    slot.ApprovedAt = DateTimeOffset.Now;
+                    slot.LastError = null;
+                    if (!slot.IsMarkerInserted)
+                    {
+                        ep.BodyText = NovelExportService.InsertMarkerInBody(
+                            ep.BodyText,
+                            slot.Id,
+                            slot.PendingInsertAfterLine,
+                            slot.IsCoverOrFrontispiece);
+                        slot.IsMarkerInserted = true;
+                    }
+                    approvedInEp++;
+                    approvedSlots++;
+                }
+
+                if (approvedInEp > 0)
+                {
+                    repository.SaveEpisode(plan.Novel, ep);
+                    onEpisodeUpdated?.Invoke(ep);
+                }
+
+                completedSteps++;
+                var logText = loc.Format("Illustrations.BulkProposal.LogApprovedDone", ep.DisplayTitle, approvedInEp);
+                progress?.Report(new BulkIllustrationProposalProgress
+                {
+                    CompletedSteps = completedSteps,
+                    TotalSteps = totalSteps,
+                    CurrentStatusText = logText,
+                    LogEntry = $"✅ {logText}"
+                });
+            }
+        }
+
         return new BulkIllustrationProposalResult
         {
             ProposedEpisodesCount = proposedEpisodes,
             CreatedSlotsCount = createdSlots,
             FilledComfyUiPromptsCount = filledComfy,
+            ApprovedSlotsCount = approvedSlots,
             ErrorCount = errors.Count,
             WasCanceled = wasCanceled,
             Errors = errors

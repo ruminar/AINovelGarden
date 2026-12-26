@@ -46,7 +46,7 @@ public partial class MainViewModel
     public Func<
         BulkIllustrationProposalPlan,
         bool,
-        Func<bool, IProgress<BulkIllustrationProposalProgress>, CancellationToken, Task<BulkIllustrationProposalResult>>,
+        Func<bool, bool, IProgress<BulkIllustrationProposalProgress>, CancellationToken, Task<BulkIllustrationProposalResult>>,
         BulkIllustrationProposalResult?>? ShowBulkIllustrationProposalDialogHandler { get; set; }
 
     public ICommand SwitchIllustrationPromptTabCommand { get; private set; } = null!;
@@ -275,13 +275,14 @@ public partial class MainViewModel
         var result = ShowBulkIllustrationProposalDialogHandler(
             plan,
             Settings.GenerateComfyUiPromptOnIllustrationProposal,
-            (includeComfy, progress, ct) => BulkIllustrationProposalService.ExecuteAsync(
+            (includeComfy, autoApprove, progress, ct) => BulkIllustrationProposalService.ExecuteAsync(
                 AiService,
                 Repository,
                 plan,
                 scopedAssets,
                 Settings,
                 includeComfy,
+                autoApprove,
                 progress,
                 NotifyEpisodeUpdatedOnUi,
                 ct));
@@ -293,12 +294,14 @@ public partial class MainViewModel
                     "Illustrations.BulkProposal.CanceledSummary",
                     result.ProposedEpisodesCount,
                     result.CreatedSlotsCount,
-                    result.FilledComfyUiPromptsCount)
+                    result.FilledComfyUiPromptsCount,
+                    result.ApprovedSlotsCount)
                 : loc.Format(
                     "Illustrations.BulkProposal.CompletedSummary",
                     result.ProposedEpisodesCount,
                     result.CreatedSlotsCount,
                     result.FilledComfyUiPromptsCount,
+                    result.ApprovedSlotsCount,
                     result.ErrorCount);
         }
     }

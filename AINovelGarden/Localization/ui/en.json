@@ -1500,6 +1500,11 @@
   "Illustrations.BulkProposal.LogNewDone": "{0}: proposed {1} illustration(s)",
   "Illustrations.BulkProposal.LogFillComfyDone": "{0}: filled ComfyUI prompt for \"{1}\"",
   "Illustrations.BulkProposal.LogError": "{0}: failed ({1})",
-  "Illustrations.BulkProposal.CompletedSummary": "Done: proposed {0} story(s) ({1} slots) / ComfyUI filled {2} slot(s) / {3} error(s)",
-  "Illustrations.BulkProposal.CanceledSummary": "Stopped (completed work saved): proposed {0} story(s) ({1} slots) / ComfyUI filled {2} slot(s)"
+  "Illustrations.BulkProposal.CompletedSummary": "Done: proposed {0} story(s) ({1} slots) / ComfyUI filled {2} / approved {3} / {4} error(s)",
+  "Illustrations.BulkProposal.CanceledSummary": "Stopped (saved): proposed {0} story(s) ({1} slots) / ComfyUI filled {2} / approved {3}",
+  "Illustrations.BulkProposal.AutoApproveLabel": "Bulk approve (existing unapproved)",
+  "Illustrations.BulkProposal.AutoApproveCheck": "Auto-approve after proposing (ready for image generation)",
+  "Illustrations.BulkProposal.AutoApproveHint": "Approves all newly proposed slots as well as existing unapproved slots in scope.",
+  "Illustrations.BulkProposal.AutoApproveNewOnly": "New proposals only",
+  "Illustrations.BulkProposal.LogApprovedDone": "{0}: approved {1} slot(s)"
 }

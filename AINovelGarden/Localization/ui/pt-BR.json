@@ -1500,6 +1500,11 @@
   "Illustrations.BulkProposal.LogNewDone": "{0}: {1} ilustração(ões) proposta(s)",
   "Illustrations.BulkProposal.LogFillComfyDone": "{0}: prompt ComfyUI preenchido para \"{1}\"",
   "Illustrations.BulkProposal.LogError": "{0}: falha ({1})",
-  "Illustrations.BulkProposal.CompletedSummary": "Concluído: {0} história(s) ({1} slots) / ComfyUI preenchidos: {2} / erros: {3}",
-  "Illustrations.BulkProposal.CanceledSummary": "Interrompido (salvo): {0} história(s) ({1} slots) / ComfyUI preenchidos: {2}"
+  "Illustrations.BulkProposal.CompletedSummary": "Concluído: {0} história(s) ({1} slots) / ComfyUI: {2} / aprovados: {3} / erros: {4}",
+  "Illustrations.BulkProposal.CanceledSummary": "Interrompido (salvo): {0} história(s) ({1} slots) / ComfyUI: {2} / aprovados: {3}",
+  "Illustrations.BulkProposal.AutoApproveLabel": "Aprovação em lote (existentes)",
+  "Illustrations.BulkProposal.AutoApproveCheck": "Aprovar em lote após propor (pronto para gerar imagens)",
+  "Illustrations.BulkProposal.AutoApproveHint": "Aprova todos os novos slots propostos e também os slots existentes ainda não aprovados.",
+  "Illustrations.BulkProposal.AutoApproveNewOnly": "Apenas novas propostas",
+  "Illustrations.BulkProposal.LogApprovedDone": "{0}: {1} slot(s) aprovado(s)"
 }
