@@ -32,6 +32,13 @@ public enum RevisionTargetScope
     AroundSelection
 }
 
+public enum RevisionPointerMode
+{
+    NormalEdit,
+    ContinuousLock,
+    ContinuousUnlock
+}
+
 public sealed class RevisionSlotChange
 {
     public string SlotId { get; set; } = string.Empty;

@@ -1311,5 +1311,17 @@
   "Revision.Status.AppliedSlot": "已将区间 {0} 应用到原稿（应用部分为未锁定）。",
   "Revision.Status.StaleProposalBlocked": "原稿在生成后已发生变更，已阻止应用，请重新生成。",
   "Revision.Status.NoChangesToApply": "没有可应用的未应用变更。",
-  "Revision.Status.ProposalDeleted": "已删除所选AI推敲方案。"
+  "Revision.Status.ProposalDeleted": "已删除所选AI推敲方案。",
+  "Revision.PointerMode.Normal": "常规编辑",
+  "Revision.PointerMode.NormalTip": "返回常规文本编辑模式（也可按 Esc 返回）",
+  "Revision.PointerMode.ContinuousLock": "连续锁定",
+  "Revision.PointerMode.ContinuousLockTip": "点击或拖动正文段落即可连续锁定（再次点击或按 Esc 退出）",
+  "Revision.PointerMode.ContinuousUnlock": "连续解锁",
+  "Revision.PointerMode.ContinuousUnlockTip": "点击或拖动正文段落即可连续解锁（再次点击或按 Esc 退出）",
+  "Revision.PointerMode.LockBanner": "🔒 连续锁定模式 — 点击或拖动段落即可连续锁定（按 Esc 返回常规编辑）",
+  "Revision.PointerMode.UnlockBanner": "🔓 连续解锁模式 — 点击或拖动段落即可连续解锁（按 Esc 返回常规编辑）",
+  "Revision.PointerMode.ReturnButton": "返回常规编辑 (Esc)",
+  "Revision.Status.ModeNormalEdit": "已返回常规编辑模式。",
+  "Revision.Status.ModeContinuousLock": "已进入连续锁定模式，点击段落即可锁定（按 Esc 退出）。",
+  "Revision.Status.ModeContinuousUnlock": "已进入连续解锁模式，点击段落即可解锁（按 Esc 退出）。"
 }

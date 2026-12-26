@@ -1311,5 +1311,17 @@
   "Revision.Status.AppliedSlot": "Applied slot {0} to the manuscript (applied text is unlocked).",
   "Revision.Status.StaleProposalBlocked": "Blocked apply because the manuscript changed after generation. Please regenerate.",
   "Revision.Status.NoChangesToApply": "No unapplied changes remain in this proposal.",
-  "Revision.Status.ProposalDeleted": "Deleted the selected AI revision proposal."
+  "Revision.Status.ProposalDeleted": "Deleted the selected AI revision proposal.",
+  "Revision.PointerMode.Normal": "Edit",
+  "Revision.PointerMode.NormalTip": "Return to normal text editing mode (or press Esc)",
+  "Revision.PointerMode.ContinuousLock": "Multi-Lock",
+  "Revision.PointerMode.ContinuousLockTip": "Click or drag across paragraphs to lock them continuously (click again or press Esc to exit)",
+  "Revision.PointerMode.ContinuousUnlock": "Multi-Unlock",
+  "Revision.PointerMode.ContinuousUnlockTip": "Click or drag across paragraphs to unlock them continuously (click again or press Esc to exit)",
+  "Revision.PointerMode.LockBanner": "🔒 Continuous Lock Mode — Click or drag across paragraphs to lock them (press Esc to return to normal editing)",
+  "Revision.PointerMode.UnlockBanner": "🔓 Continuous Unlock Mode — Click or drag across paragraphs to unlock them (press Esc to return to normal editing)",
+  "Revision.PointerMode.ReturnButton": "Return to Edit (Esc)",
+  "Revision.Status.ModeNormalEdit": "Returned to normal edit mode.",
+  "Revision.Status.ModeContinuousLock": "Continuous Lock mode active. Click paragraphs to lock them (press Esc to exit).",
+  "Revision.Status.ModeContinuousUnlock": "Continuous Unlock mode active. Click paragraphs to unlock them (press Esc to exit)."
 }

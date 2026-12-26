@@ -132,6 +132,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
             else if (_activeTab == "Revision" && value != "Revision")
             {
+                RevisionPointerMode = RevisionPointerMode.NormalEdit;
                 SaveRevisionStateIfDirty();
             }
 

@@ -484,6 +484,81 @@ public sealed class RevisionModeTests : IDisposable
     }
 
     [Fact]
+    public void ContinuousLockAndUnlockModes_PersistAcrossClicks_RespectUndoRedo_AndReturnToNormalEdit()
+    {
+        var vm = new MainViewModel(_paths);
+        try
+        {
+            vm.ActiveTab = "Revision";
+            vm.OnRevisionEditorUserTextChanged("一段落目\n「台詞二段落目」\n\n三段落目\n四段落目", caretLine: 0);
+            vm.ApplyLockAllOperation(isLocked: false); // start all unlocked
+
+            // Enter Continuous Lock mode
+            vm.SetRevisionPointerModeCommand.Execute("ContinuousLock");
+            Assert.Equal(RevisionPointerMode.ContinuousLock, vm.RevisionPointerMode);
+            Assert.True(vm.IsRevisionContinuousLockMode);
+            Assert.True(vm.IsRevisionLeftEditorReadOnly);
+
+            // Click multiple paragraphs sequentially — mode must stay active after each click
+            Assert.True(vm.ApplyRevisionPointerActionToLine(0, pushUndoCheckpoint: true));
+            Assert.Equal(RevisionPointerMode.ContinuousLock, vm.RevisionPointerMode);
+            Assert.True(vm.CurrentRevisionParagraphs[0].IsLocked);
+
+            Assert.True(vm.ApplyRevisionPointerActionToLine(1, pushUndoCheckpoint: true));
+            Assert.Equal(RevisionPointerMode.ContinuousLock, vm.RevisionPointerMode);
+            Assert.True(vm.CurrentRevisionParagraphs[1].IsLocked);
+
+            // Clicking empty line (2) or already-locked line (1) is a safe no-op (does not push junk Undo)
+            Assert.False(vm.ApplyRevisionPointerActionToLine(2, pushUndoCheckpoint: true));
+            Assert.False(vm.ApplyRevisionPointerActionToLine(1, pushUndoCheckpoint: true));
+
+            // Undo reverses line 1 lock while staying in ContinuousLock mode
+            vm.ExecuteRevisionUndo();
+            Assert.True(vm.CurrentRevisionParagraphs[0].IsLocked);
+            Assert.False(vm.CurrentRevisionParagraphs[1].IsLocked);
+            Assert.Equal(RevisionPointerMode.ContinuousLock, vm.RevisionPointerMode);
+
+            // Redo restores line 1 lock cleanly
+            vm.ExecuteRevisionRedo();
+            Assert.True(vm.CurrentRevisionParagraphs[1].IsLocked);
+
+            // Drag-paint batching: lock line 3 (push undo) then line 4 (same drag, no extra undo) -> single Undo reverts both!
+            Assert.True(vm.ApplyRevisionPointerActionToLine(3, pushUndoCheckpoint: true));
+            Assert.True(vm.ApplyRevisionPointerActionToLine(4, pushUndoCheckpoint: false));
+            Assert.True(vm.CurrentRevisionParagraphs[3].IsLocked);
+            Assert.True(vm.CurrentRevisionParagraphs[4].IsLocked);
+            vm.ExecuteRevisionUndo();
+            Assert.False(vm.CurrentRevisionParagraphs[3].IsLocked);
+            Assert.False(vm.CurrentRevisionParagraphs[4].IsLocked);
+
+            // Switch to Continuous Unlock mode and unlock line 0 & line 1 sequentially
+            vm.SetRevisionPointerModeCommand.Execute("ContinuousUnlock");
+            Assert.True(vm.IsRevisionContinuousUnlockMode);
+            Assert.True(vm.ApplyRevisionPointerActionToLine(0, pushUndoCheckpoint: true));
+            Assert.True(vm.ApplyRevisionPointerActionToLine(1, pushUndoCheckpoint: true));
+            Assert.False(vm.CurrentRevisionParagraphs[0].IsLocked);
+            Assert.False(vm.CurrentRevisionParagraphs[1].IsLocked);
+            Assert.True(vm.IsRevisionContinuousUnlockMode);
+
+            // Clicking active mode button again toggles back to NormalEdit
+            vm.SetRevisionPointerModeCommand.Execute("ContinuousUnlock");
+            Assert.Equal(RevisionPointerMode.NormalEdit, vm.RevisionPointerMode);
+            Assert.True(vm.IsRevisionNormalEditMode);
+            Assert.False(vm.IsRevisionLeftEditorReadOnly);
+
+            // Leaving Revision tab also safely resets to NormalEdit
+            vm.SetRevisionPointerModeCommand.Execute("ContinuousLock");
+            Assert.True(vm.IsRevisionContinuousLockMode);
+            vm.ActiveTab = "Writing";
+            Assert.Equal(RevisionPointerMode.NormalEdit, vm.RevisionPointerMode);
+        }
+        finally
+        {
+            vm.ReleaseEventSubscriptions();
+        }
+    }
+
+    [Fact]
     public void RevisionModeView_StaBindingAndFlowDocumentExtraction_SmokeTest()
     {
         Exception? staException = null;

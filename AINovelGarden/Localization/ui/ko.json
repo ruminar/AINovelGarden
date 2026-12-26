@@ -1311,5 +1311,17 @@
   "Revision.Status.AppliedSlot": "구간 {0}을(를) 원고에 반영했습니다 (반영 구간 미잠금).",
   "Revision.Status.StaleProposalBlocked": "생성 후 원고가 변경되어 반영을 중단했습니다. 다시 생성해 주세요.",
   "Revision.Status.NoChangesToApply": "반영할 미적용 변경 사항이 없습니다.",
-  "Revision.Status.ProposalDeleted": "선택한 AI 퇴고안을 삭제했습니다."
+  "Revision.Status.ProposalDeleted": "선택한 AI 퇴고안을 삭제했습니다.",
+  "Revision.PointerMode.Normal": "일반 편집",
+  "Revision.PointerMode.NormalTip": "일반 텍스트 편집 모드로 돌아갑니다 (Esc로도 복귀 가능)",
+  "Revision.PointerMode.ContinuousLock": "연속 잠금",
+  "Revision.PointerMode.ContinuousLockTip": "본문 문단을 클릭하거나 드래그해 연속으로 잠급니다 (다시 클릭하거나 Esc로 종료)",
+  "Revision.PointerMode.ContinuousUnlock": "연속 해제",
+  "Revision.PointerMode.ContinuousUnlockTip": "본문 문단을 클릭하거나 드래그해 연속으로 잠금 해제합니다 (다시 클릭하거나 Esc로 종료)",
+  "Revision.PointerMode.LockBanner": "🔒 연속 잠금 모드 — 본문 문단을 클릭하거나 드래그하여 연속 잠금할 수 있습니다 (Esc로 일반 편집 복귀)",
+  "Revision.PointerMode.UnlockBanner": "🔓 연속 잠금 해제 모드 — 본문 문단을 클릭하거나 드래그하여 연속 해제할 수 있습니다 (Esc로 일반 편집 복귀)",
+  "Revision.PointerMode.ReturnButton": "일반 편집으로 (Esc)",
+  "Revision.Status.ModeNormalEdit": "일반 편집 모드로 돌아왔습니다.",
+  "Revision.Status.ModeContinuousLock": "연속 잠금 모드가 활성화되었습니다. 문단을 클릭해 잠그세요 (Esc로 종료).",
+  "Revision.Status.ModeContinuousUnlock": "연속 잠금 해제 모드가 활성화되었습니다. 문단을 클릭해 해제하세요 (Esc로 종료)."
 }

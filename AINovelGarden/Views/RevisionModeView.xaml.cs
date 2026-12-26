@@ -20,6 +20,9 @@ public partial class RevisionModeView : UserControl
     private bool _isEditorImeComposing;
     private bool _pendingEditorSyncAfterIme;
     private bool _isInstructionImeComposing;
+    private bool _isPaintDragging;
+    private bool _paintDragUndoPushed;
+    private int _lastPaintedLineIndex = -1;
 
     public RevisionModeView()
     {
@@ -431,6 +434,13 @@ public partial class RevisionModeView : UserControl
 
         var mods = Keyboard.Modifiers;
 
+        if (e.Key == Key.Escape && _boundViewModel.IsRevisionPointerPaintMode)
+        {
+            _boundViewModel.ExitRevisionPointerModeCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.L && mods == ModifierKeys.Control)
         {
             UpdateSelectionRangeToViewModel();
@@ -486,11 +496,139 @@ public partial class RevisionModeView : UserControl
         }
 
         // Convert Shift+Enter to normal Paragraph break so 1 Paragraph == 1 logical line
-        if (e.Key is Key.Enter or Key.Return && mods == ModifierKeys.Shift)
+        if (e.Key is Key.Enter or Key.Return && mods == ModifierKeys.Shift && !_boundViewModel.IsRevisionLeftEditorReadOnly)
         {
             EditingCommands.EnterParagraphBreak.Execute(null, LeftManuscriptRichTextBox);
             e.Handled = true;
         }
+    }
+
+    private void RevisionModeView_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && _boundViewModel?.IsRevisionPointerPaintMode == true)
+        {
+            _boundViewModel.ExitRevisionPointerModeCommand.Execute(null);
+            LeftManuscriptRichTextBox.Focus();
+            e.Handled = true;
+        }
+    }
+
+    private void LeftManuscriptRichTextBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_boundViewModel is null || !_boundViewModel.IsRevisionPointerPaintMode)
+        {
+            return;
+        }
+
+        if (IsInsideScrollBar(e.OriginalSource as DependencyObject))
+        {
+            return;
+        }
+
+        var pos = e.GetPosition(LeftManuscriptRichTextBox);
+        var lineIdx = ResolveParagraphIndexAtPoint(pos);
+        if (lineIdx >= 0)
+        {
+            var changed = _boundViewModel.ApplyRevisionPointerActionToLine(lineIdx, pushUndoCheckpoint: true);
+            _isPaintDragging = true;
+            _paintDragUndoPushed = changed;
+            _lastPaintedLineIndex = lineIdx;
+        }
+        else
+        {
+            _isPaintDragging = false;
+            _paintDragUndoPushed = false;
+            _lastPaintedLineIndex = -1;
+        }
+
+        LeftManuscriptRichTextBox.Focus();
+        e.Handled = true;
+    }
+
+    private void LeftManuscriptRichTextBox_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_isPaintDragging || _boundViewModel is null || !_boundViewModel.IsRevisionPointerPaintMode)
+        {
+            return;
+        }
+
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            ResetPaintDragState();
+            return;
+        }
+
+        var pos = e.GetPosition(LeftManuscriptRichTextBox);
+        var lineIdx = ResolveParagraphIndexAtPoint(pos);
+        if (lineIdx >= 0 && lineIdx != _lastPaintedLineIndex)
+        {
+            var changed = _boundViewModel.ApplyRevisionPointerActionToLine(lineIdx, pushUndoCheckpoint: !_paintDragUndoPushed);
+            if (changed)
+            {
+                _paintDragUndoPushed = true;
+            }
+            _lastPaintedLineIndex = lineIdx;
+        }
+    }
+
+    private void LeftManuscriptRichTextBox_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        ResetPaintDragState();
+    }
+
+    private void LeftManuscriptRichTextBox_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        ResetPaintDragState();
+    }
+
+    private void ResetPaintDragState()
+    {
+        _isPaintDragging = false;
+        _paintDragUndoPushed = false;
+        _lastPaintedLineIndex = -1;
+    }
+
+    private int ResolveParagraphIndexAtPoint(Point point)
+    {
+        var pointer = LeftManuscriptRichTextBox.GetPositionFromPoint(point, snapToText: true);
+        var para = pointer?.Paragraph;
+        if (para is null) return -1;
+
+        var blocks = LeftManuscriptRichTextBox.Document.Blocks.OfType<Paragraph>().ToList();
+        var idx = blocks.IndexOf(para);
+        if (idx < 0) return -1;
+
+        // Guard against clicking empty whitespace far below the last paragraph
+        var startRect = para.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+        var endRect = para.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+        if (!startRect.IsEmpty && !endRect.IsEmpty)
+        {
+            var top = Math.Min(startRect.Top, endRect.Top) - 6;
+            var bottom = Math.Max(startRect.Bottom, endRect.Bottom) + 6;
+            if (point.Y < top || point.Y > bottom)
+            {
+                return -1;
+            }
+        }
+
+        return idx;
+    }
+
+    private static bool IsInsideScrollBar(DependencyObject? source)
+    {
+        var current = source;
+        while (current is not null)
+        {
+            if (current is ScrollBar)
+            {
+                return true;
+            }
+
+            current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+        return false;
     }
 
     private void LeftManuscriptRichTextBox_PreviewMouseWheel(object sender, MouseWheelEventArgs e)

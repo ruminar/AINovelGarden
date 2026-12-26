@@ -1311,5 +1311,17 @@
   "Revision.Status.AppliedSlot": "Sección {0} aplicada al manuscrito (texto aplicado desbloqueado).",
   "Revision.Status.StaleProposalBlocked": "Aplicación bloqueada porque el manuscrito cambió tras la generación. Vuelve a generar.",
   "Revision.Status.NoChangesToApply": "No quedan cambios pendientes por aplicar.",
-  "Revision.Status.ProposalDeleted": "Propuesta IA eliminada del historial."
+  "Revision.Status.ProposalDeleted": "Propuesta IA eliminada del historial.",
+  "Revision.PointerMode.Normal": "Edición",
+  "Revision.PointerMode.NormalTip": "Volver al modo de edición normal (o pulsa Esc)",
+  "Revision.PointerMode.ContinuousLock": "Bloqueo continuo",
+  "Revision.PointerMode.ContinuousLockTip": "Haz clic o arrastra sobre párrafos para bloquearlos uno tras otro (vuelve a pulsar o Esc para salir)",
+  "Revision.PointerMode.ContinuousUnlock": "Desbloq. continuo",
+  "Revision.PointerMode.ContinuousUnlockTip": "Haz clic o arrastra sobre párrafos para desbloquearlos uno tras otro (vuelve a pulsar o Esc para salir)",
+  "Revision.PointerMode.LockBanner": "🔒 Modo bloqueo continuo — Haz clic o arrastra sobre párrafos para bloquearlos (Esc para volver a editar)",
+  "Revision.PointerMode.UnlockBanner": "🔓 Modo desbloqueo continuo — Haz clic o arrastra sobre párrafos para desbloquearlos (Esc para volver a editar)",
+  "Revision.PointerMode.ReturnButton": "Volver a edición (Esc)",
+  "Revision.Status.ModeNormalEdit": "De vuelta al modo de edición normal.",
+  "Revision.Status.ModeContinuousLock": "Modo bloqueo continuo activo. Haz clic en párrafos para bloquearlos (Esc para salir).",
+  "Revision.Status.ModeContinuousUnlock": "Modo desbloqueo continuo activo. Haz clic en párrafos para desbloquearlos (Esc para salir)."
 }

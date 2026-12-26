@@ -1311,5 +1311,17 @@
   "Revision.Status.AppliedSlot": "Section {0} appliquée au manuscrit (texte appliqué déverrouillé).",
   "Revision.Status.StaleProposalBlocked": "Application bloquée : le manuscrit a été modifié après la génération. Veuillez régénérer.",
   "Revision.Status.NoChangesToApply": "Aucune modification restante à appliquer.",
-  "Revision.Status.ProposalDeleted": "Proposition IA supprimée de l'historique."
+  "Revision.Status.ProposalDeleted": "Proposition IA supprimée de l'historique.",
+  "Revision.PointerMode.Normal": "Édition",
+  "Revision.PointerMode.NormalTip": "Revenir au mode d'édition normal (ou appuyer sur Échap)",
+  "Revision.PointerMode.ContinuousLock": "Verrou continu",
+  "Revision.PointerMode.ContinuousLockTip": "Cliquez ou glissez sur les paragraphes pour les verrouiller à la suite (recliquer ou Échap pour quitter)",
+  "Revision.PointerMode.ContinuousUnlock": "Déverrou continu",
+  "Revision.PointerMode.ContinuousUnlockTip": "Cliquez ou glissez sur les paragraphes pour les déverrouiller à la suite (recliquer ou Échap pour quitter)",
+  "Revision.PointerMode.LockBanner": "🔒 Mode verrouillage continu — Cliquez ou glissez sur les paragraphes pour les verrouiller (Échap pour revenir)",
+  "Revision.PointerMode.UnlockBanner": "🔓 Mode déverrouillage continu — Cliquez ou glissez sur les paragraphes pour les déverrouiller (Échap pour revenir)",
+  "Revision.PointerMode.ReturnButton": "Revenir à l'édition (Échap)",
+  "Revision.Status.ModeNormalEdit": "Retour au mode d'édition normal.",
+  "Revision.Status.ModeContinuousLock": "Mode verrouillage continu actif. Cliquez sur les paragraphes pour les verrouiller (Échap pour quitter).",
+  "Revision.Status.ModeContinuousUnlock": "Mode déverrouillage continu actif. Cliquez sur les paragraphes pour les déverrouiller (Échap pour quitter)."
 }

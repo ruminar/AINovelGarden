@@ -1311,5 +1311,17 @@
   "Revision.Status.AppliedSlot": "Abschnitt {0} übernommen (übernommener Text entsperrt).",
   "Revision.Status.StaleProposalBlocked": "Übernahme blockiert, da das Manuskript geändert wurde. Bitte neu generieren.",
   "Revision.Status.NoChangesToApply": "Keine ausstehenden Änderungen vorhanden.",
-  "Revision.Status.ProposalDeleted": "Ausgewählten KI-Vorschlag gelöscht."
+  "Revision.Status.ProposalDeleted": "Ausgewählten KI-Vorschlag gelöscht.",
+  "Revision.PointerMode.Normal": "Bearbeiten",
+  "Revision.PointerMode.NormalTip": "Zur normalen Textbearbeitung zurückkehren (oder Esc drücken)",
+  "Revision.PointerMode.ContinuousLock": "Dauersperre",
+  "Revision.PointerMode.ContinuousLockTip": "Absätze durch Klicken oder Ziehen fortlaufend sperren (erneut klicken oder Esc zum Beenden)",
+  "Revision.PointerMode.ContinuousUnlock": "Dauerentsperren",
+  "Revision.PointerMode.ContinuousUnlockTip": "Absätze durch Klicken oder Ziehen fortlaufend entsperren (erneut klicken oder Esc zum Beenden)",
+  "Revision.PointerMode.LockBanner": "🔒 Dauersperr-Modus — Absätze anklicken oder überstreichen zum Sperren (Esc für normale Bearbeitung)",
+  "Revision.PointerMode.UnlockBanner": "🔓 Dauerentsperr-Modus — Absätze anklicken oder überstreichen zum Entsperren (Esc für normale Bearbeitung)",
+  "Revision.PointerMode.ReturnButton": "Zur Bearbeitung (Esc)",
+  "Revision.Status.ModeNormalEdit": "Zurück im normalen Bearbeitungsmodus.",
+  "Revision.Status.ModeContinuousLock": "Dauersperr-Modus aktiv. Absätze anklicken zum Sperren (Esc zum Beenden).",
+  "Revision.Status.ModeContinuousUnlock": "Dauerentsperr-Modus aktiv. Absätze anklicken zum Entsperren (Esc zum Beenden)."
 }

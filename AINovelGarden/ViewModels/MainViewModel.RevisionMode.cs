@@ -77,6 +77,38 @@ public sealed partial class MainViewModel
         }
     }
 
+    private RevisionPointerMode _revisionPointerMode = RevisionPointerMode.NormalEdit;
+    public RevisionPointerMode RevisionPointerMode
+    {
+        get => _revisionPointerMode;
+        set
+        {
+            if (SetProperty(ref _revisionPointerMode, value))
+            {
+                OnPropertyChanged(nameof(IsRevisionNormalEditMode));
+                OnPropertyChanged(nameof(IsRevisionContinuousLockMode));
+                OnPropertyChanged(nameof(IsRevisionContinuousUnlockMode));
+                OnPropertyChanged(nameof(IsRevisionPointerPaintMode));
+                OnPropertyChanged(nameof(IsRevisionLeftEditorReadOnly));
+                OnPropertyChanged(nameof(RevisionPointerModeBannerText));
+                RelayCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool IsRevisionNormalEditMode => RevisionPointerMode == RevisionPointerMode.NormalEdit;
+    public bool IsRevisionContinuousLockMode => RevisionPointerMode == RevisionPointerMode.ContinuousLock;
+    public bool IsRevisionContinuousUnlockMode => RevisionPointerMode == RevisionPointerMode.ContinuousUnlock;
+    public bool IsRevisionPointerPaintMode => RevisionPointerMode != RevisionPointerMode.NormalEdit;
+    public bool IsRevisionLeftEditorReadOnly => IsSelectedNovelLockedByBatch || IsRevisionPointerPaintMode;
+
+    public string RevisionPointerModeBannerText => RevisionPointerMode switch
+    {
+        RevisionPointerMode.ContinuousLock => LocalizationService.Instance.Get("Revision.PointerMode.LockBanner"),
+        RevisionPointerMode.ContinuousUnlock => LocalizationService.Instance.Get("Revision.PointerMode.UnlockBanner"),
+        _ => string.Empty
+    };
+
     public bool IsRevisionScopeWholeEpisode
     {
         get => RevisionTargetScope == RevisionTargetScope.WholeEpisode;
@@ -295,6 +327,8 @@ public sealed partial class MainViewModel
     public ICommand LockSelectedParagraphsCommand { get; private set; } = null!;
     public ICommand UnlockSelectedParagraphsCommand { get; private set; } = null!;
     public ICommand ToggleSelectedParagraphsLockCommand { get; private set; } = null!;
+    public ICommand SetRevisionPointerModeCommand { get; private set; } = null!;
+    public ICommand ExitRevisionPointerModeCommand { get; private set; } = null!;
     public ICommand InsertRevisionGapCommand { get; private set; } = null!;
     public ICommand LockAllParagraphsCommand { get; private set; } = null!;
     public ICommand UnlockAllParagraphsCommand { get; private set; } = null!;
@@ -336,6 +370,52 @@ public sealed partial class MainViewModel
         ToggleSelectedParagraphsLockCommand = new RelayCommand(
             ToggleSelectedParagraphsLock,
             () => SelectedEpisode is not null && !IsBusy && !IsSelectedNovelLockedByBatch);
+
+        SetRevisionPointerModeCommand = new RelayCommand(
+            p =>
+            {
+                RevisionPointerMode target;
+                if (p is RevisionPointerMode m)
+                {
+                    target = m;
+                }
+                else if (p is string s && Enum.TryParse<RevisionPointerMode>(s, ignoreCase: true, out var parsed))
+                {
+                    target = parsed;
+                }
+                else
+                {
+                    return;
+                }
+
+                // Clicking the already-active continuous mode toggles cleanly back to NormalEdit
+                if (target != RevisionPointerMode.NormalEdit && RevisionPointerMode == target)
+                {
+                    RevisionPointerMode = RevisionPointerMode.NormalEdit;
+                    StatusMessage = LocalizationService.Instance.Get("Revision.Status.ModeNormalEdit");
+                    return;
+                }
+
+                RevisionPointerMode = target;
+                StatusMessage = target switch
+                {
+                    RevisionPointerMode.ContinuousLock => LocalizationService.Instance.Get("Revision.Status.ModeContinuousLock"),
+                    RevisionPointerMode.ContinuousUnlock => LocalizationService.Instance.Get("Revision.Status.ModeContinuousUnlock"),
+                    _ => LocalizationService.Instance.Get("Revision.Status.ModeNormalEdit")
+                };
+            },
+            _ => SelectedEpisode is not null && !IsBusy && !IsSelectedNovelLockedByBatch);
+
+        ExitRevisionPointerModeCommand = new RelayCommand(
+            () =>
+            {
+                if (RevisionPointerMode != RevisionPointerMode.NormalEdit)
+                {
+                    RevisionPointerMode = RevisionPointerMode.NormalEdit;
+                    StatusMessage = LocalizationService.Instance.Get("Revision.Status.ModeNormalEdit");
+                }
+            },
+            () => IsRevisionPointerPaintMode);
 
         InsertRevisionGapCommand = new RelayCommand(
             InsertRevisionEmptyGap,
@@ -434,6 +514,7 @@ public sealed partial class MainViewModel
 
         _revisionDocument.ReplaceAll(realign.Document.Paragraphs);
         _revisionHistory.Clear();
+        RevisionPointerMode = RevisionPointerMode.NormalEdit;
         _loadedRevisionEpisodeId = episode.Id;
 
         if (loadedState is null)
@@ -591,6 +672,45 @@ public sealed partial class MainViewModel
         SaveRevisionStateIfDirty();
         RevisionDocumentViewSyncRequested?.Invoke(this, false);
         NotifyRevisionAllProperties();
+    }
+
+    /// <summary>
+    /// Applies the active continuous lock / unlock pointer mode to a single clicked or swept paragraph.
+    /// Keeps the active pointer mode unchanged so the user can process multiple paragraphs in sequence.
+    /// Returns true only when the paragraph's lock state actually changed (no-op on empty or already-matching lines).
+    /// </summary>
+    public bool ApplyRevisionPointerActionToLine(int lineIndex, bool pushUndoCheckpoint = true)
+    {
+        if (SelectedEpisode is null || IsBusy || IsSelectedNovelLockedByBatch || !IsRevisionPointerPaintMode)
+        {
+            return false;
+        }
+
+        if (lineIndex < 0 || lineIndex >= _revisionDocument.LineCount)
+        {
+            return false;
+        }
+
+        var targetLock = RevisionPointerMode == RevisionPointerMode.ContinuousLock;
+        var before = pushUndoCheckpoint ? _revisionDocument.CloneParagraphs() : null;
+        if (!_revisionDocument.SetLockForRange(lineIndex, lineIndex, targetLock))
+        {
+            UpdateRevisionSelectionLineRange(lineIndex, lineIndex);
+            return false;
+        }
+
+        if (before is not null)
+        {
+            _revisionHistory.PushUndoCheckpoint(before, lineIndex, coalesceEligible: false);
+        }
+
+        _revisionSelectionStartLine = lineIndex;
+        _revisionSelectionEndLine = lineIndex;
+        _isRevisionStateDirty = true;
+        SaveRevisionStateIfDirty();
+        RevisionDocumentViewSyncRequested?.Invoke(this, false);
+        NotifyRevisionAllProperties();
+        return true;
     }
 
     public void ApplyLockAllOperation(bool isLocked)
@@ -1026,6 +1146,8 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(IsRevisionPresetTightenActive));
         OnPropertyChanged(nameof(CanRevisionUndo));
         OnPropertyChanged(nameof(CanRevisionRedo));
+        OnPropertyChanged(nameof(IsRevisionLeftEditorReadOnly));
+        OnPropertyChanged(nameof(RevisionPointerModeBannerText));
         NotifyRevisionProposalProperties();
         RelayCommand.RaiseCanExecuteChanged();
     }

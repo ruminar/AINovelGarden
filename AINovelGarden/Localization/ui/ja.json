@@ -1311,5 +1311,17 @@
   "Revision.Status.AppliedSlot": "区間 {0} を左原稿へ反映しました（反映部は未ロック）。",
   "Revision.Status.StaleProposalBlocked": "生成後に左原稿が変更されているため反映を停止しました。最新の原稿で再生成してください。",
   "Revision.Status.NoChangesToApply": "反映対象の未適用変更がありません。",
-  "Revision.Status.ProposalDeleted": "選択中のAI推敲案を履歴から削除しました。"
+  "Revision.Status.ProposalDeleted": "選択中のAI推敲案を履歴から削除しました。",
+  "Revision.PointerMode.Normal": "通常編集",
+  "Revision.PointerMode.NormalTip": "通常のテキスト編集モードに戻ります（Esc でも復帰できます）",
+  "Revision.PointerMode.ContinuousLock": "連続ロック",
+  "Revision.PointerMode.ContinuousLockTip": "本文中の段落をクリック（またはドラッグ）するだけで次々にロックします（もう一度押すか Esc で終了）",
+  "Revision.PointerMode.ContinuousUnlock": "連続解除",
+  "Revision.PointerMode.ContinuousUnlockTip": "本文中の段落をクリック（またはドラッグ）するだけで次々にロック解除します（もう一度押すか Esc で終了）",
+  "Revision.PointerMode.LockBanner": "🔒 連続ロック中 — 本文の段落をクリック（またはドラッグ）して連続ロックできます（Esc で通常編集へ復帰）",
+  "Revision.PointerMode.UnlockBanner": "🔓 連続ロック解除中 — 本文の段落をクリック（またはドラッグ）して連続解除できます（Esc で通常編集へ復帰）",
+  "Revision.PointerMode.ReturnButton": "通常編集に戻る (Esc)",
+  "Revision.Status.ModeNormalEdit": "通常編集モードへ戻りました。",
+  "Revision.Status.ModeContinuousLock": "連続ロックモードを開始しました。本文の段落をクリックしてロックできます（Esc で終了）。",
+  "Revision.Status.ModeContinuousUnlock": "連続ロック解除モードを開始しました。本文の段落をクリックして解除できます（Esc で終了）。"
 }

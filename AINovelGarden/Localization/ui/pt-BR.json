@@ -1311,5 +1311,17 @@
   "Revision.Status.AppliedSlot": "Trecho {0} aplicado ao manuscrito (texto aplicado destravado).",
   "Revision.Status.StaleProposalBlocked": "Aplicação bloqueada pois o manuscrito mudou após a geração. Gere novamente.",
   "Revision.Status.NoChangesToApply": "Não há alterações pendentes para aplicar.",
-  "Revision.Status.ProposalDeleted": "Proposta IA removida do histórico."
+  "Revision.Status.ProposalDeleted": "Proposta IA removida do histórico.",
+  "Revision.PointerMode.Normal": "Edição",
+  "Revision.PointerMode.NormalTip": "Voltar ao modo de edição normal (ou pressione Esc)",
+  "Revision.PointerMode.ContinuousLock": "Trava contínua",
+  "Revision.PointerMode.ContinuousLockTip": "Clique ou arraste sobre parágrafos para travá-los em sequência (clique novamente ou Esc para sair)",
+  "Revision.PointerMode.ContinuousUnlock": "Destrava contínua",
+  "Revision.PointerMode.ContinuousUnlockTip": "Clique ou arraste sobre parágrafos para destravá-los em sequência (clique novamente ou Esc para sair)",
+  "Revision.PointerMode.LockBanner": "🔒 Modo trava contínua — Clique ou arraste sobre parágrafos para travá-los (Esc para voltar à edição)",
+  "Revision.PointerMode.UnlockBanner": "🔓 Modo destrava contínua — Clique ou arraste sobre parágrafos para destravá-los (Esc para voltar à edição)",
+  "Revision.PointerMode.ReturnButton": "Voltar à edição (Esc)",
+  "Revision.Status.ModeNormalEdit": "Retornado ao modo de edição normal.",
+  "Revision.Status.ModeContinuousLock": "Modo trava contínua ativo. Clique nos parágrafos para travá-los (Esc para sair).",
+  "Revision.Status.ModeContinuousUnlock": "Modo destrava contínua ativo. Clique nos parágrafos para destravá-los (Esc para sair)."
 }

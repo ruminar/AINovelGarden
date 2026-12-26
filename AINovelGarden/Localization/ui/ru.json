@@ -1311,5 +1311,17 @@
   "Revision.Status.AppliedSlot": "Участок {0} применён к рукописи (текст незакреплён).",
   "Revision.Status.StaleProposalBlocked": "Применение заблокировано: рукопись изменилась после генерации. Создайте новый вариант.",
   "Revision.Status.NoChangesToApply": "Нет неприменённых изменений.",
-  "Revision.Status.ProposalDeleted": "Выбранный вариант ИИ удалён из истории."
+  "Revision.Status.ProposalDeleted": "Выбранный вариант ИИ удалён из истории.",
+  "Revision.PointerMode.Normal": "Правка",
+  "Revision.PointerMode.NormalTip": "Вернуться в обычный режим редактирования (или нажмите Esc)",
+  "Revision.PointerMode.ContinuousLock": "Серия закреплений",
+  "Revision.PointerMode.ContinuousLockTip": "Нажимайте или проводите по абзацам, чтобы закреплять их подряд (повторное нажатие или Esc — выход)",
+  "Revision.PointerMode.ContinuousUnlock": "Серия снятий",
+  "Revision.PointerMode.ContinuousUnlockTip": "Нажимайте или проводите по абзацам, чтобы снимать закрепление подряд (повторное нажатие или Esc — выход)",
+  "Revision.PointerMode.LockBanner": "🔒 Режим серийного закрепления — кликайте или проводите по абзацам для закрепления (Esc — вернуться к правке)",
+  "Revision.PointerMode.UnlockBanner": "🔓 Режим серийного снятия — кликайте или проводите по абзацам для снятия (Esc — вернуться к правке)",
+  "Revision.PointerMode.ReturnButton": "К правке (Esc)",
+  "Revision.Status.ModeNormalEdit": "Возврат в обычный режим редактирования.",
+  "Revision.Status.ModeContinuousLock": "Включён режим серийного закрепления. Нажимайте на абзацы (Esc — выход).",
+  "Revision.Status.ModeContinuousUnlock": "Включён режим серийного снятия. Нажимайте на абзацы (Esc — выход)."
 }
