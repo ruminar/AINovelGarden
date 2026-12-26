@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -631,6 +632,116 @@ public sealed class NovelImportTests : IDisposable
         var plainTextObj = new DataObject();
         plainTextObj.SetData(DataFormats.UnicodeText, "ただのテキストです");
         Assert.False(NovelImportWindow.TryExtractDroppedSource(plainTextObj, out _, out _));
+    }
+
+    [Fact]
+    public async Task ZipImport_SupportsLocalAozoraZipMultiEntryZipUrlZipAndRejectsEmptyZip()
+    {
+        // 1. Single-entry Aozora Bunko Shift_JIS ZIP (like 43015_ruby_17393.zip)
+        const string aozoraTxt =
+"""
+杜子春
+芥川龍之介
+
+-------------------------------------------------------
+【テキスト中に現れる記号について】
+《》：ルビ
+-------------------------------------------------------
+
+［＃５字下げ］一［＃「一」は中見出し］
+
+　或《ある》春の日暮です。
+　唐《とう》の都洛陽《らくよう》の西の門の下に、若者がありました。
+
+［＃５字下げ］二［＃「二」は中見出し］
+
+　翌朝、杜子春《とししゅん》は目を覚ましました。
+
+底本：「蜘蛛の糸・杜子春」新潮文庫、新潮社
+""";
+        var aozoraZipPath = Path.Combine(_sourceDir, "43015_ruby_17393.zip");
+        using (var zip = ZipFile.Open(aozoraZipPath, ZipArchiveMode.Create))
+        {
+            var entry = zip.CreateEntry("toshishun.txt");
+            using var stream = entry.Open();
+            var sjis = Encoding.GetEncoding(932).GetBytes(aozoraTxt);
+            stream.Write(sjis, 0, sjis.Length);
+        }
+
+        var zipBytesBefore = File.ReadAllBytes(aozoraZipPath);
+        var singlePreview = NovelImportService.BuildPreview([aozoraZipPath], new NovelImportOptions());
+
+        Assert.False(singlePreview.IsMultiFileMode);
+        Assert.Equal("Shift_JIS (CP932)", singlePreview.DetectedEncodingName);
+        Assert.Equal(ImportSourceFormat.AozoraBunko, singlePreview.DetectedFormat);
+        Assert.Equal("杜子春", singlePreview.ExtractedTitle);
+        Assert.Equal("芥川龍之介", singlePreview.ExtractedAuthor);
+        Assert.Equal(2, singlePreview.Episodes.Count);
+        Assert.Equal("一", singlePreview.Episodes[0].EpisodeTitle);
+        Assert.Contains("或《ある》春の日暮です。", singlePreview.Episodes[0].BodyText);
+        Assert.DoesNotContain("底本", singlePreview.Episodes[1].BodyText);
+        // Source ZIP must remain completely untouched
+        Assert.Equal(zipBytesBefore, File.ReadAllBytes(aozoraZipPath));
+
+        // 2. Direct ZIP URL fetch via FetchUrlStaticAsync + ParseBytes
+        using var stubClient = new HttpClient(new StubHttpMessageHandler(_ =>
+        {
+            var resp = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(zipBytesBefore)
+            };
+            resp.Content.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
+            return resp;
+        }));
+        var fetchedZip = await NovelHtmlImportParser.FetchUrlStaticAsync(
+            "https://www.aozora.gr.jp/cards/000879/files/43015_ruby_17393.zip",
+            httpClientOverride: stubClient);
+        var urlZipPreview = NovelImportService.ParseBytes(
+            fetchedZip.RawBytes,
+            fetchedZip.SuggestedFileName,
+            new NovelImportOptions(),
+            fetchedZip.HttpCharset,
+            fetchedZip.FinalUrl);
+        Assert.Equal("杜子春", urlZipPreview.ExtractedTitle);
+        Assert.Equal("芥川龍之介", urlZipPreview.ExtractedAuthor);
+        Assert.Equal(2, urlZipPreview.Episodes.Count);
+
+        // 3. Multi-entry ZIP (natural order + ignores non-text & __MACOSX metadata)
+        var multiZipPath = Path.Combine(_sourceDir, "長編アーカイブ.zip");
+        using (var zip = ZipFile.Open(multiZipPath, ZipArchiveMode.Create))
+        {
+            void AddText(string name, string content)
+            {
+                var e = zip.CreateEntry(name);
+                using var s = e.Open();
+                var b = Encoding.UTF8.GetBytes(content);
+                s.Write(b, 0, b.Length);
+            }
+            AddText("ep10.txt", "十話目の本文。");
+            AddText("ep2.txt", "二話目の本文。");
+            AddText("ep1.txt", "一話目の本文。");
+            AddText("__MACOSX/._ep1.txt", "macOS junk");
+            AddText("cover.png", "not-text");
+        }
+
+        var multiPreview = NovelImportService.BuildPreview([multiZipPath], new NovelImportOptions());
+        Assert.True(multiPreview.IsMultiFileMode);
+        Assert.Equal("長編アーカイブ", multiPreview.ExtractedTitle);
+        Assert.Equal(3, multiPreview.Episodes.Count);
+        Assert.Equal("ep1.txt", multiPreview.Episodes[0].SourceFileName);
+        Assert.Equal("ep2.txt", multiPreview.Episodes[1].SourceFileName);
+        Assert.Equal("ep10.txt", multiPreview.Episodes[2].SourceFileName);
+
+        // 4. ZIP with no supported files throws localized error
+        var emptyZipPath = Path.Combine(_sourceDir, "images_only.zip");
+        using (var zip = ZipFile.Open(emptyZipPath, ZipArchiveMode.Create))
+        {
+            var e = zip.CreateEntry("photo.jpg");
+            using var s = e.Open();
+            s.Write([1, 2, 3], 0, 3);
+        }
+        Assert.Throws<InvalidOperationException>(() =>
+            NovelImportService.BuildPreview([emptyZipPath], new NovelImportOptions()));
     }
 
     private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler

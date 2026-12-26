@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using AINovelGarden.Models;
@@ -295,9 +296,196 @@ public static partial class NovelImportService
         return ImportSourceFormat.PlainText;
     }
 
+    private const int MaxZipEntriesToScan = 200;
+    private const long MaxZipSingleEntryBytes = 20L * 1024 * 1024;
+    private const long MaxZipTotalUncompressedBytes = 50L * 1024 * 1024;
+
+    private static readonly HashSet<string> SupportedZipEntryExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".txt", ".md", ".markdown", ".html", ".htm", ".xhtml"
+    };
+
+    private sealed record InMemoryImportEntry(string FileName, byte[] RawBytes, string? HttpCharsetHint = null);
+
+    public static bool IsZipArchiveBytes(byte[]? bytes) =>
+        bytes is not null &&
+        bytes.Length >= 4 &&
+        bytes[0] == 0x50 &&
+        bytes[1] == 0x4B &&
+        (bytes[2] == 0x03 || bytes[2] == 0x05 || bytes[2] == 0x07) &&
+        (bytes[3] == 0x04 || bytes[3] == 0x06 || bytes[3] == 0x08);
+
+    public static bool IsZipFilePath(string? path) =>
+        !string.IsNullOrWhiteSpace(path) &&
+        Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase);
+
+    private static byte[] ReadAllBytesReadOnly(string filePath)
+    {
+        using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var bytes = new byte[fs.Length];
+        var offset = 0;
+        while (offset < bytes.Length)
+        {
+            var read = fs.Read(bytes, offset, bytes.Length - offset);
+            if (read == 0) break;
+            offset += read;
+        }
+        return bytes;
+    }
+
+    private static List<InMemoryImportEntry> ExtractSupportedEntriesFromZipBytes(byte[] zipBytes)
+    {
+        EnsureCodePagesRegistered();
+        var loc = LocalizationService.Instance;
+
+        using var ms = new MemoryStream(zipBytes, writable: false);
+        // CP932 fallback is used by ZipArchive ONLY when the ZIP entry lacks the UTF-8 filename flag (common in Aozora/Windows ZIPs)
+        using var archive = new ZipArchive(ms, ZipArchiveMode.Read, leaveOpen: false, entryNameEncoding: Encoding.GetEncoding(932));
+
+        var entries = new List<InMemoryImportEntry>();
+        long totalReadBytes = 0;
+        var scannedCount = 0;
+
+        foreach (var entry in archive.Entries)
+        {
+            if (++scannedCount > MaxZipEntriesToScan)
+            {
+                break;
+            }
+
+            // Skip directory entries and macOS resource fork metadata
+            if (string.IsNullOrEmpty(entry.Name)) continue;
+            var fullNameNormalized = entry.FullName.Replace('\\', '/');
+            if (fullNameNormalized.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase) ||
+                fullNameNormalized.Contains("/__MACOSX/", StringComparison.OrdinalIgnoreCase) ||
+                entry.Name.StartsWith("._", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var ext = Path.GetExtension(entry.Name);
+            if (!SupportedZipEntryExtensions.Contains(ext))
+            {
+                continue;
+            }
+
+            if (entry.Length > MaxZipSingleEntryBytes)
+            {
+                throw new InvalidOperationException(loc.Get("Import.Error.ZipTooLarge"));
+            }
+
+            using var entryStream = entry.Open();
+            using var entryBuffer = new MemoryStream();
+            var chunk = new byte[16384];
+            int read;
+            long entryReadBytes = 0;
+            while ((read = entryStream.Read(chunk, 0, chunk.Length)) > 0)
+            {
+                entryReadBytes += read;
+                totalReadBytes += read;
+                if (entryReadBytes > MaxZipSingleEntryBytes || totalReadBytes > MaxZipTotalUncompressedBytes)
+                {
+                    throw new InvalidOperationException(loc.Get("Import.Error.ZipTooLarge"));
+                }
+                entryBuffer.Write(chunk, 0, read);
+            }
+
+            entries.Add(new InMemoryImportEntry(entry.Name, entryBuffer.ToArray()));
+        }
+
+        if (entries.Count == 0)
+        {
+            throw new InvalidOperationException(loc.Get("Import.Error.ZipNoSupportedFiles"));
+        }
+
+        return entries
+            .OrderBy(e => e.FileName, NaturalStringComparer.Instance)
+            .ToList();
+    }
+
+    private static NovelImportPreview BuildPreviewFromInMemoryEntries(
+        IReadOnlyList<InMemoryImportEntry> entries,
+        string containerFallbackTitle,
+        NovelImportOptions options,
+        string? sourceUrl = null)
+    {
+        var loc = LocalizationService.Instance;
+        if (entries.Count == 0)
+        {
+            return new NovelImportPreview { SourceUrl = sourceUrl };
+        }
+
+        if (entries.Count == 1)
+        {
+            var only = entries[0];
+            var (rawText, encName) = DecodeBytes(only.RawBytes, options.EncodingOption, only.HttpCharsetHint);
+            var single = ParseSingleText(rawText, only.FileName, encName, options);
+            single.SourceUrl = sourceUrl;
+            single.IsMultiSource = false;
+            return single;
+        }
+
+        var encodings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var formats = new List<ImportSourceFormat>();
+        var drafts = new List<ImportedEpisodeDraft>();
+        var warnings = new List<string>();
+        var extractedAuthor = string.Empty;
+
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var entry = entries[i];
+            var (rawText, encName) = DecodeBytes(entry.RawBytes, options.EncodingOption, entry.HttpCharsetHint);
+            encodings.Add(encName);
+
+            var fileOptions = new NovelImportOptions
+            {
+                EncodingOption = options.EncodingOption,
+                FormatOption = options.FormatOption,
+                SplitMode = ImportSplitMode.SingleEpisodeNoSplit,
+                StripAozoraHeaderAndFooter = options.StripAozoraHeaderAndFooter,
+                CleanAozoraLayoutNotes = options.CleanAozoraLayoutNotes,
+                InitialLockAllParagraphs = options.InitialLockAllParagraphs
+            };
+
+            var single = ParseSingleText(rawText, entry.FileName, encName, fileOptions);
+            formats.Add(single.DetectedFormat);
+
+            if (string.IsNullOrWhiteSpace(extractedAuthor) && !string.IsNullOrWhiteSpace(single.ExtractedAuthor))
+            {
+                extractedAuthor = single.ExtractedAuthor;
+            }
+
+            var epTitle = !string.IsNullOrWhiteSpace(single.ExtractedTitle)
+                ? single.ExtractedTitle
+                : Path.GetFileNameWithoutExtension(entry.FileName);
+            var body = single.Episodes.Count > 0 ? single.Episodes[0].BodyText : string.Empty;
+            drafts.Add(CreateDraft(
+                chapterTitle: string.Empty,
+                episodeTitle: string.IsNullOrWhiteSpace(epTitle) ? loc.Format("Common.EpisodeNumberLabel", i + 1) : epTitle,
+                bodyText: body,
+                sourceFileName: entry.FileName));
+        }
+
+        var novelTitle = string.IsNullOrWhiteSpace(containerFallbackTitle)
+            ? Path.GetFileNameWithoutExtension(entries[0].FileName)
+            : containerFallbackTitle;
+
+        return new NovelImportPreview
+        {
+            SourceUrl = sourceUrl,
+            IsMultiSource = true,
+            DetectedEncodingName = encodings.Count == 1 ? encodings.First() : string.Join(" / ", encodings),
+            DetectedFormat = formats.GroupBy(f => f).OrderByDescending(g => g.Count()).First().Key,
+            ExtractedTitle = novelTitle,
+            ExtractedAuthor = extractedAuthor,
+            Episodes = drafts,
+            Warnings = warnings
+        };
+    }
+
     /// <summary>
-    /// Decodes and parses raw bytes (e.g., fetched statically from an HTTP/HTTPS URL or read from disk)
-    /// using the exact same decoding, format detection, and episode splitting pipeline as local files.
+    /// Decodes and parses raw bytes (e.g., fetched statically from an HTTP/HTTPS URL or read from disk),
+    /// transparently unwrapping ZIP archives in memory (such as Aozora Bunko ruby ZIP packages).
     /// </summary>
     public static NovelImportPreview ParseBytes(
         byte[] rawBytes,
@@ -306,6 +494,13 @@ public static partial class NovelImportService
         string? httpCharsetHint = null,
         string? sourceUrl = null)
     {
+        if (IsZipFilePath(fileName) || IsZipArchiveBytes(rawBytes))
+        {
+            var zipEntries = ExtractSupportedEntriesFromZipBytes(rawBytes);
+            var fallbackTitle = Path.GetFileNameWithoutExtension(fileName);
+            return BuildPreviewFromInMemoryEntries(zipEntries, fallbackTitle, options, sourceUrl);
+        }
+
         var (rawText, encName) = DecodeBytes(rawBytes, options.EncodingOption, httpCharsetHint);
         var preview = ParseSingleText(rawText, fileName, encName, options);
         preview.SourceUrl = sourceUrl;
@@ -331,10 +526,44 @@ public static partial class NovelImportService
             return new NovelImportPreview();
         }
 
+        if (sortedPaths.Any(IsZipFilePath))
+        {
+            var expandedEntries = new List<InMemoryImportEntry>();
+            foreach (var path in sortedPaths)
+            {
+                var bytes = ReadAllBytesReadOnly(path);
+                if (IsZipFilePath(path) || IsZipArchiveBytes(bytes))
+                {
+                    expandedEntries.AddRange(ExtractSupportedEntriesFromZipBytes(bytes));
+                }
+                else
+                {
+                    expandedEntries.Add(new InMemoryImportEntry(Path.GetFileName(path), bytes));
+                }
+            }
+
+            var containerTitle = sortedPaths.Count == 1
+                ? Path.GetFileNameWithoutExtension(sortedPaths[0])
+                : (Path.GetFileName(Path.GetDirectoryName(sortedPaths[0]) ?? string.Empty) ?? string.Empty);
+
+            var zipPreview = BuildPreviewFromInMemoryEntries(expandedEntries, containerTitle, options);
+            zipPreview.SourceFilePaths.AddRange(sortedPaths);
+            return zipPreview;
+        }
+
         if (sortedPaths.Count == 1)
         {
             var path = sortedPaths[0];
-            var (rawText, encName) = ReadFileReadOnly(path, options.EncodingOption);
+            var bytes = ReadAllBytesReadOnly(path);
+            if (IsZipArchiveBytes(bytes))
+            {
+                var zipEntries = ExtractSupportedEntriesFromZipBytes(bytes);
+                var zipPreview = BuildPreviewFromInMemoryEntries(zipEntries, Path.GetFileNameWithoutExtension(path), options);
+                zipPreview.SourceFilePaths.Add(path);
+                return zipPreview;
+            }
+
+            var (rawText, encName) = DecodeBytes(bytes, options.EncodingOption);
             var preview = ParseSingleText(rawText, Path.GetFileName(path), encName, options);
             preview.SourceFilePaths.Add(path);
             return preview;

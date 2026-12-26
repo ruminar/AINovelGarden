@@ -1335,7 +1335,7 @@
   "Explorer.Context.ImportHere": "导入现有小说到此处...",
   "Import.Window.Title": "导入现有小说",
   "Import.FileDialog.Title": "选择要导入的小说文件（可多选）",
-  "Import.FileDialog.Filter": "小说文件 (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|文本文件 (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|所有文件 (*.*)|*.*",
+  "Import.FileDialog.Filter": "小说文件 (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip|ZIP 压缩包 (*.zip)|*.zip|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|文本文件 (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|所有文件 (*.*)|*.*",
   "Import.Button.ChooseFiles": "选择文件（可多选）...",
   "Import.Label.SourceFiles": "源文件:",
   "Import.Label.Destination": "导入目标:",
@@ -1402,5 +1402,7 @@
   "Import.Error.UrlFetchFailed": "获取 URL 失败：{0}",
   "Import.DropZone.Headline": "将文件或浏览器 URL 拖放到此处（点击选择文件）",
   "Import.DropZone.ActiveHeadline": "松开即可加载文件或 URL",
-  "Import.DropZone.SubHint": "支持 TXT / Markdown / 青空文库 / HTML・XHTML（支持多文件与 URL 拖放）"
+  "Import.DropZone.SubHint": "支持 TXT / Markdown / 青空文库 / HTML・XHTML / ZIP（支持多文件与 URL 拖放）",
+  "Import.Error.ZipNoSupportedFiles": "ZIP 压缩包中未找到可导入的文本、Markdown 或 HTML 文件。",
+  "Import.Error.ZipTooLarge": "ZIP 解压内容超出安全大小限制（总计 50 MB / 单文件 20 MB）。"
 }

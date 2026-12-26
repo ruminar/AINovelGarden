@@ -74,7 +74,8 @@ public sealed class NovelImportPreview
 {
     public List<string> SourceFilePaths { get; init; } = [];
     public string? SourceUrl { get; set; }
-    public bool IsMultiFileMode => SourceFilePaths.Count > 1;
+    public bool IsMultiSource { get; set; }
+    public bool IsMultiFileMode => IsMultiSource || SourceFilePaths.Count > 1;
     public string DetectedEncodingName { get; set; } = "UTF-8";
     public ImportSourceFormat DetectedFormat { get; set; } = ImportSourceFormat.PlainText;
     public string ExtractedTitle { get; set; } = string.Empty;

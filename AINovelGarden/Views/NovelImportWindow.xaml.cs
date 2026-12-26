@@ -323,10 +323,10 @@ public partial class NovelImportWindow : Window
 
         var options = CollectCurrentOptions();
         var hasUrlSource = _fetchedUrlContent is not null;
-        var isMulti = !hasUrlSource && _selectedFilePaths.Count > 1;
-        SingleFileSplitPanel.Visibility = isMulti ? Visibility.Collapsed : Visibility.Visible;
-        MultiFileBadge.Visibility = isMulti ? Visibility.Visible : Visibility.Collapsed;
-        CustomDelimiterPanel.Visibility = !isMulti && options.SplitMode == ImportSplitMode.CustomDelimiter
+        var initialIsMulti = !hasUrlSource && _selectedFilePaths.Count > 1;
+        SingleFileSplitPanel.Visibility = initialIsMulti ? Visibility.Collapsed : Visibility.Visible;
+        MultiFileBadge.Visibility = initialIsMulti ? Visibility.Visible : Visibility.Collapsed;
+        CustomDelimiterPanel.Visibility = !initialIsMulti && options.SplitMode == ImportSplitMode.CustomDelimiter
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -342,7 +342,7 @@ public partial class NovelImportWindow : Window
         SourceFilesSummaryText.FontWeight = FontWeights.SemiBold;
         SourceFilesSummaryText.Text = hasUrlSource
             ? _fetchedUrlContent!.FinalUrl
-            : isMulti
+            : initialIsMulti
                 ? loc.Format("Import.MultiFilesSummary", _selectedFilePaths.Count, Path.GetFileName(_selectedFilePaths[0]))
                 : Path.GetFileName(_selectedFilePaths[0]);
 
@@ -356,6 +356,14 @@ public partial class NovelImportWindow : Window
                     _fetchedUrlContent.HttpCharset,
                     _fetchedUrlContent.FinalUrl)
                 : NovelImportService.BuildPreview(_selectedFilePaths, options);
+
+            // Reflect actual single-vs-multi state (e.g. a 1-entry ZIP supports full single-file splitting; a multi-entry ZIP uses multi-file mode)
+            var effectiveMulti = preview.IsMultiFileMode;
+            SingleFileSplitPanel.Visibility = effectiveMulti ? Visibility.Collapsed : Visibility.Visible;
+            MultiFileBadge.Visibility = effectiveMulti ? Visibility.Visible : Visibility.Collapsed;
+            CustomDelimiterPanel.Visibility = !effectiveMulti && options.SplitMode == ImportSplitMode.CustomDelimiter
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
             var formatName = preview.DetectedFormat switch
             {

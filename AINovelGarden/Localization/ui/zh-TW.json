@@ -1335,7 +1335,7 @@
   "Explorer.Context.ImportHere": "匯入現有小說到此處...",
   "Import.Window.Title": "匯入現有小說",
   "Import.FileDialog.Title": "選擇要匯入的小說檔案（可多選）",
-  "Import.FileDialog.Filter": "小說檔案 (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|文字檔案 (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|所有檔案 (*.*)|*.*",
+  "Import.FileDialog.Filter": "小說檔案 (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip|ZIP 壓縮檔 (*.zip)|*.zip|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|文字檔案 (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|所有檔案 (*.*)|*.*",
   "Import.Button.ChooseFiles": "選擇檔案（可多選）...",
   "Import.Label.SourceFiles": "來源檔案:",
   "Import.Label.Destination": "匯入目標:",
@@ -1402,5 +1402,7 @@
   "Import.Error.UrlFetchFailed": "取得 URL 失敗：{0}",
   "Import.DropZone.Headline": "將檔案或瀏覽器 URL 拖放到此處（點擊選擇檔案）",
   "Import.DropZone.ActiveHeadline": "放開即可載入檔案或 URL",
-  "Import.DropZone.SubHint": "支援 TXT / Markdown / 青空文庫 / HTML・XHTML（支援多檔案與 URL 拖放）"
+  "Import.DropZone.SubHint": "支援 TXT / Markdown / 青空文庫 / HTML・XHTML / ZIP（支援多檔案與 URL 拖放）",
+  "Import.Error.ZipNoSupportedFiles": "ZIP 壓縮檔中找不到可匯入的文字、Markdown 或 HTML 檔案。",
+  "Import.Error.ZipTooLarge": "ZIP 解壓縮內容超出安全大小限制（總計 50 MB / 單檔 20 MB）。"
 }

@@ -1335,7 +1335,7 @@
   "Explorer.Context.ImportHere": "Importer un roman ici...",
   "Import.Window.Title": "Importer un roman existant",
   "Import.FileDialog.Title": "Sélectionner un ou plusieurs fichiers de roman",
-  "Import.FileDialog.Filter": "Fichiers de roman (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|Fichiers texte (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|Tous les fichiers (*.*)|*.*",
+  "Import.FileDialog.Filter": "Fichiers de roman (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip|Archive ZIP (*.zip)|*.zip|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|Fichiers texte (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|Tous les fichiers (*.*)|*.*",
   "Import.Button.ChooseFiles": "Choisir des fichiers...",
   "Import.Label.SourceFiles": "Source :",
   "Import.Label.Destination": "Destination :",
@@ -1402,5 +1402,7 @@
   "Import.Error.UrlFetchFailed": "Échec de la récupération de l’URL : {0}",
   "Import.DropZone.Headline": "Glissez-déposez des fichiers ou une URL ici (ou cliquez pour parcourir)",
   "Import.DropZone.ActiveHeadline": "Relâchez pour charger les fichiers ou l’URL",
-  "Import.DropZone.SubHint": "Formats : TXT, Markdown, Aozora Bunko, HTML / XHTML (multi-fichiers et URL)"
+  "Import.DropZone.SubHint": "Formats : TXT, Markdown, Aozora Bunko, HTML / XHTML, ZIP (multi-fichiers et URL)",
+  "Import.Error.ZipNoSupportedFiles": "Aucun fichier texte, Markdown ou HTML pris en charge n’a été trouvé dans l’archive ZIP.",
+  "Import.Error.ZipTooLarge": "Le contenu décompressé du ZIP dépasse la limite de sécurité (50 Mo au total / 20 Mo par fichier)."
 }

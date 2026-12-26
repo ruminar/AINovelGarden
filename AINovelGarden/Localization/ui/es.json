@@ -1335,7 +1335,7 @@
   "Explorer.Context.ImportHere": "Importar novela aquí...",
   "Import.Window.Title": "Importar novela existente",
   "Import.FileDialog.Title": "Seleccionar archivo(s) de novela para importar",
-  "Import.FileDialog.Filter": "Archivos de novela (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|Archivos de texto (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|Todos los archivos (*.*)|*.*",
+  "Import.FileDialog.Filter": "Archivos de novela (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip|Archivo ZIP (*.zip)|*.zip|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|Archivos de texto (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|Todos los archivos (*.*)|*.*",
   "Import.Button.ChooseFiles": "Elegir archivos...",
   "Import.Label.SourceFiles": "Origen:",
   "Import.Label.Destination": "Destino:",
@@ -1402,5 +1402,7 @@
   "Import.Error.UrlFetchFailed": "Error al obtener la URL: {0}",
   "Import.DropZone.Headline": "Arrastra y suelta archivos o una URL del navegador aquí (o haz clic para seleccionar)",
   "Import.DropZone.ActiveHeadline": "Suelta para cargar archivos o URL",
-  "Import.DropZone.SubHint": "Formatos: TXT, Markdown, Aozora Bunko, HTML / XHTML (múltiples archivos y URL)"
+  "Import.DropZone.SubHint": "Formatos: TXT, Markdown, Aozora Bunko, HTML / XHTML, ZIP (múltiples archivos y URL)",
+  "Import.Error.ZipNoSupportedFiles": "No se encontraron archivos de texto, Markdown o HTML compatibles dentro del archivo ZIP.",
+  "Import.Error.ZipTooLarge": "El contenido descomprimido del ZIP supera el límite de seguridad (50 MB en total / 20 MB por archivo)."
 }

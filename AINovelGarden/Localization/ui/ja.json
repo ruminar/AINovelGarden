@@ -1335,7 +1335,7 @@
   "Explorer.Context.ImportHere": "ここへ既存小説をインポート...",
   "Import.Window.Title": "既存小説インポート",
   "Import.FileDialog.Title": "インポートする小説ファイルを選択（複数選択可）",
-  "Import.FileDialog.Filter": "小説ファイル (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|テキストファイル (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|すべてのファイル (*.*)|*.*",
+  "Import.FileDialog.Filter": "小説ファイル (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip|ZIP 書庫 (*.zip)|*.zip|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|テキストファイル (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|すべてのファイル (*.*)|*.*",
   "Import.Button.ChooseFiles": "ファイル選択（複数可）...",
   "Import.Label.SourceFiles": "対象ファイル:",
   "Import.Label.Destination": "インポート先:",
@@ -1402,5 +1402,7 @@
   "Import.Error.UrlFetchFailed": "URL の取得に失敗しました: {0}",
   "Import.DropZone.Headline": "ここにファイルまたはブラウザの URL をドラッグ＆ドロップ（クリックでファイル選択）",
   "Import.DropZone.ActiveHeadline": "ドロップして読み込みます（ファイル／URL）",
-  "Import.DropZone.SubHint": "対応形式: TXT / Markdown / 青空文庫 / HTML・XHTML（複数ファイル・URL ドロップ可）"
+  "Import.DropZone.SubHint": "対応形式: TXT / Markdown / 青空文庫 / HTML・XHTML / ZIP（複数ファイル・URL ドロップ可）",
+  "Import.Error.ZipNoSupportedFiles": "ZIP 内に取り込み可能なテキスト・Markdown・HTML ファイルが見つかりませんでした。",
+  "Import.Error.ZipTooLarge": "ZIP 内の展開サイズが大きすぎます（上限 50 MB / 1ファイル 20 MB）。"
 }

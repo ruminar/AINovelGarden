@@ -1335,7 +1335,7 @@
   "Explorer.Context.ImportHere": "여기로 기존 소설 가져오기...",
   "Import.Window.Title": "기존 소설 가져오기",
   "Import.FileDialog.Title": "가져올 소설 파일 선택 (복수 선택 가능)",
-  "Import.FileDialog.Filter": "소설 파일 (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|텍스트 파일 (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|모든 파일 (*.*)|*.*",
+  "Import.FileDialog.Filter": "소설 파일 (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip|ZIP 압축 파일 (*.zip)|*.zip|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|텍스트 파일 (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|모든 파일 (*.*)|*.*",
   "Import.Button.ChooseFiles": "파일 선택 (복수 가능)...",
   "Import.Label.SourceFiles": "대상 파일:",
   "Import.Label.Destination": "가져올 위치:",
@@ -1402,5 +1402,7 @@
   "Import.Error.UrlFetchFailed": "URL을 가져오지 못했습니다: {0}",
   "Import.DropZone.Headline": "여기에 파일 또는 브라우저 URL을 드래그 앤 드롭하세요 (클릭하여 파일 선택)",
   "Import.DropZone.ActiveHeadline": "놓으면 파일 또는 URL을 불러옵니다",
-  "Import.DropZone.SubHint": "지원 형식: TXT / Markdown / 아오조라 문고 / HTML・XHTML (다중 파일·URL 드롭 가능)"
+  "Import.DropZone.SubHint": "지원 형식: TXT / Markdown / 아오조라 문고 / HTML・XHTML / ZIP (다중 파일·URL 드롭 가능)",
+  "Import.Error.ZipNoSupportedFiles": "ZIP 압축 파일 안에 가져올 수 있는 텍스트, Markdown 또는 HTML 파일이 없습니다.",
+  "Import.Error.ZipTooLarge": "ZIP 압축 해제 크기가 안전 제한을 초과했습니다 (전체 50 MB / 파일당 20 MB)."
 }

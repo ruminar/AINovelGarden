@@ -1335,7 +1335,7 @@
   "Explorer.Context.ImportHere": "Импортировать роман сюда...",
   "Import.Window.Title": "Импорт существующего романа",
   "Import.FileDialog.Title": "Выберите файл(ы) романа для импорта",
-  "Import.FileDialog.Filter": "Файлы романов (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|Текстовые файлы (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|Все файлы (*.*)|*.*",
+  "Import.FileDialog.Filter": "Файлы романов (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip|Архив ZIP (*.zip)|*.zip|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|Текстовые файлы (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|Все файлы (*.*)|*.*",
   "Import.Button.ChooseFiles": "Выбрать файлы...",
   "Import.Label.SourceFiles": "Источник:",
   "Import.Label.Destination": "Куда:",
@@ -1402,5 +1402,7 @@
   "Import.Error.UrlFetchFailed": "Не удалось загрузить URL: {0}",
   "Import.DropZone.Headline": "Перетащите файлы или URL из браузера сюда (или нажмите для выбора файлов)",
   "Import.DropZone.ActiveHeadline": "Отпустите для загрузки файлов или URL",
-  "Import.DropZone.SubHint": "Форматы: TXT, Markdown, Aozora Bunko, HTML / XHTML (несколько файлов и URL)"
+  "Import.DropZone.SubHint": "Форматы: TXT, Markdown, Aozora Bunko, HTML / XHTML, ZIP (несколько файлов и URL)",
+  "Import.Error.ZipNoSupportedFiles": "В ZIP-архиве не найдено поддерживаемых файлов текста, Markdown или HTML.",
+  "Import.Error.ZipTooLarge": "Размер распакованного содержимого ZIP превышает лимит безопасности (50 МБ всего / 20 МБ на файл)."
 }

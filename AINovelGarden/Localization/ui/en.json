@@ -1335,7 +1335,7 @@
   "Explorer.Context.ImportHere": "Import Existing Novel Here...",
   "Import.Window.Title": "Import Existing Novel",
   "Import.FileDialog.Title": "Select Novel File(s) to Import",
-  "Import.FileDialog.Filter": "Novel Files (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|Text Files (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|All Files (*.*)|*.*",
+  "Import.FileDialog.Filter": "Novel Files (*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip)|*.txt;*.md;*.markdown;*.html;*.htm;*.xhtml;*.zip|ZIP Archive (*.zip)|*.zip|HTML / XHTML (*.html;*.htm;*.xhtml)|*.html;*.htm;*.xhtml|Text Files (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown|All Files (*.*)|*.*",
   "Import.Button.ChooseFiles": "Select Files...",
   "Import.Label.SourceFiles": "Source:",
   "Import.Label.Destination": "Destination:",
@@ -1402,5 +1402,7 @@
   "Import.Error.UrlFetchFailed": "Failed to fetch URL: {0}",
   "Import.DropZone.Headline": "Drag & drop files or a browser URL here — or click to browse",
   "Import.DropZone.ActiveHeadline": "Release to load dropped file(s) or URL",
-  "Import.DropZone.SubHint": "Supports TXT, Markdown, Aozora Bunko, HTML / XHTML (multi-file & URL drop)"
+  "Import.DropZone.SubHint": "Supports TXT, Markdown, Aozora Bunko, HTML / XHTML, ZIP (multi-file & URL drop)",
+  "Import.Error.ZipNoSupportedFiles": "No supported text, Markdown, or HTML files were found inside the ZIP archive.",
+  "Import.Error.ZipTooLarge": "Uncompressed ZIP content exceeds the safety size limit (50 MB total / 20 MB per file)."
 }
