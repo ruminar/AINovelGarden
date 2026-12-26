@@ -500,8 +500,8 @@ public static partial class NovelDuplicationService
                             ref copiedIllustrationCount);
                     }
 
-                    // Never copy transient in-flight AI "Generating" status
-                    var clonedStatus = srcSlot.Status == IllustrationStatus.Generating
+                    // Never copy transient in-flight AI "Generating" or pending "Queued" status without an image
+                    var clonedStatus = srcSlot.Status is IllustrationStatus.Generating or IllustrationStatus.Queued
                         ? (!string.IsNullOrWhiteSpace(newSelectedRelPath)
                             ? IllustrationStatus.Generated
                             : srcSlot.ApprovedAt.HasValue
@@ -517,6 +517,8 @@ public static partial class NovelDuplicationService
                         PlacementDescription = srcSlot.PlacementDescription,
                         Purpose = srcSlot.Purpose,
                         Prompt = srcSlot.Prompt,
+                        ComfyUiPrompt = srcSlot.ComfyUiPrompt,
+                        ComfyUiDispatchedFilename = srcSlot.ComfyUiDispatchedFilename,
                         Caption = srcSlot.Caption,
                         AspectRatio = srcSlot.AspectRatio,
                         IsCoverOrFrontispiece = srcSlot.IsCoverOrFrontispiece,
@@ -525,7 +527,9 @@ public static partial class NovelDuplicationService
                         SelectedImageRelativePath = newSelectedRelPath,
                         Versions = newVersions,
                         ApprovedAt = srcSlot.ApprovedAt,
-                        LastError = srcSlot.LastError
+                        LastError = srcSlot.LastError,
+                        IsMarkerInserted = srcSlot.IsMarkerInserted,
+                        PendingInsertAfterLine = srcSlot.PendingInsertAfterLine
                     });
                 }
 

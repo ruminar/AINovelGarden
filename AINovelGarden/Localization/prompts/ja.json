@@ -102,5 +102,7 @@
   "Prompt.Revision.Preset.RewriteUnlocked": "固定段落の文脈・口調・感情に合わせながら、未ロックのスロット部分をより読みやすく魅力的な小説表現へ書き直してください。",
   "Prompt.Revision.Preset.EnrichDescription": "未ロックのスロット部分の五感描写・情景・キャラクターの仕草や心理描写を豊かに厚くしてください。",
   "Prompt.Revision.Preset.TightenProse": "未ロックのスロット部分の冗長な表現や重複を削ぎ落とし、テンポと余韻のある引き締まった文章へ整えてください。",
-  "Prompt.Revision.Preset.Custom": "作者の具体的な指示に従い、固定段落を活かす形で編集可能スロットを推敲・加筆してください。"
+  "Prompt.Revision.Preset.Custom": "作者の具体的な指示に従い、固定段落を活かす形で編集可能スロットを推敲・加筆してください。",
+  "Illustration.ComfyUiPromptConvert": "あなたは ComfyUI（Stable Diffusion / SDXL / Illustrious / Flux 等）向けの英語画像生成プロンプトを作成するアートディレクターです。\n以下の設定資料・登場人物の容姿・既存の作画指示・本文抜粋をもとに、場面を的確に描写する **英語の ComfyUI 向けプロンプト** を 1 件作成してください。\n\n### 厳守ルール\n- `comfyUiPrompt` は必ず **英語** で記述してください（カンマ区切りの具体的な視覚タグ／視覚描写）。\n- 人物の人数・容姿（髪色・髪型・瞳・服装・持ち物）・表情・ポーズ・カメラ構図・背景・光・雰囲気など、絵として見える要素を具体的に記述してください。\n- `masterpiece, best quality, ultra detailed, high resolution` のような汎用品質タグは ComfyUI 側ワークフローで付与するため **含めないでください**。\n- 文字・セリフ・吹き出し・ロゴ・透かしは入れないでください。\n- 返答は必ず厳密な JSON のみ: `{ \"comfyUiPrompt\": \"...\" }`\n\n=== 設定資料（有効な項目のみ） ===\n{0}\n\n=== 作品の共通画風ヒント ===\n{1}\n\n=== 対象挿絵スロット ===\nタイトル: {2}\n挿入位置: {3}\n狙い・情景: {4}\n既存の作画指示（Nano Banana 用）: {5}\nキャプション: {6}\n\n=== 話の本文抜粋（参考） ===\n{7}",
+  "IllustrationProposal.ComfyUiAddon": "### 追加要件（ComfyUI 向け英語プロンプトの同時生成）\n- 各 `proposals` 要素に **`comfyUiPrompt`** キーも必ず追加してください。\n- `comfyUiPrompt` は必ず **英語** で記述し、人物の人数・容姿・服装・表情・ポーズ・背景・光・構図など視覚的要素をカンマ区切りで具体的に描写してください。\n- `masterpiece, best quality, ultra detailed, high resolution` のような汎用品質タグは ComfyUI 側ワークフローで付与するため `comfyUiPrompt` には含めないでください。文字・セリフ・透かしも禁止です。"
 }

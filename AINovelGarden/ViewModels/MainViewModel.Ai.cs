@@ -940,6 +940,7 @@ public sealed partial class MainViewModel
                     PlacementDescription = item.PlacementDescription,
                     Purpose = item.Purpose,
                     Prompt = item.Prompt,
+                    ComfyUiPrompt = item.ComfyUiPrompt?.Trim() ?? string.Empty,
                     Caption = item.Caption,
                     AspectRatio = string.IsNullOrWhiteSpace(item.AspectRatio) ? "16:9" : item.AspectRatio,
                     IsCoverOrFrontispiece = item.IsCoverOrFrontispiece,
@@ -1059,12 +1060,15 @@ public sealed partial class MainViewModel
         }
         else
         {
-            if (string.IsNullOrWhiteSpace(SelectedIllustration.Prompt))
+            if (string.IsNullOrWhiteSpace(SelectedIllustration.Prompt) &&
+                string.IsNullOrWhiteSpace(SelectedIllustration.ComfyUiPrompt))
             {
                 MessageBox.Show(loc.Get("Dialog.ApproveNeedPrompt.Body"), loc.Get("Dialog.ApproveNeedPrompt.Title"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            SelectedIllustration.Model.Status = IllustrationStatus.Approved;
+            SelectedIllustration.Model.Status = SelectedIllustration.HasImage
+                ? IllustrationStatus.Generated
+                : IllustrationStatus.Approved;
             SelectedIllustration.Model.ApprovedAt = DateTimeOffset.Now;
             SelectedIllustration.Model.LastError = null;
             if (!SelectedIllustration.Model.IsMarkerInserted && SelectedEpisode is not null)
@@ -1106,6 +1110,29 @@ public sealed partial class MainViewModel
         {
             MessageBox.Show(loc.Get("Dialog.GenerateAllNone.Body"), loc.Get("Dialog.GenerateAllNone.Title"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
+        }
+
+        // Let the writer choose Nano Banana vs ComfyUI (WorkflowDispatcher) for batch execution
+        if (ShowBatchIllustrationDispatchDialogHandler is not null)
+        {
+            var isComfyConfigured = !string.IsNullOrWhiteSpace(Settings.ComfyUiDispatcherDataDirectory);
+            var choice = ShowBatchIllustrationDispatchDialogHandler(
+                targets.Select(t => t.Model).ToList(),
+                ComfyUiSlotDispatchCount,
+                isComfyConfigured);
+            if (choice is null)
+            {
+                return;
+            }
+
+            if (choice.Engine == BatchIllustrationEngineChoice.ComfyUi)
+            {
+                await DispatchApprovedIllustrationsToComfyUiAsync(
+                    targets,
+                    choice.ComfyUiDispatchCount,
+                    choice.AutoGenerateMissingComfyUiPrompts);
+                return;
+            }
         }
 
         SaveCurrentEpisode(showStatus: false);

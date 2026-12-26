@@ -781,6 +781,43 @@ public sealed class IllustrationSlotViewModel : ObservableObject
         set { if (Model.Prompt != value) { Model.Prompt = value; OnPropertyChanged(); } }
     }
 
+    public string ComfyUiPrompt
+    {
+        get => Model.ComfyUiPrompt;
+        set { if (Model.ComfyUiPrompt != value) { Model.ComfyUiPrompt = value; OnPropertyChanged(); } }
+    }
+
+    private string _activePromptTab = "NanoBanana";
+    public string ActivePromptTab
+    {
+        get => _activePromptTab;
+        set
+        {
+            var normalized = string.Equals(value, "ComfyUI", StringComparison.OrdinalIgnoreCase)
+                ? "ComfyUI"
+                : "NanoBanana";
+            if (SetProperty(ref _activePromptTab, normalized))
+            {
+                OnPropertyChanged(nameof(IsNanoBananaPromptTabActive));
+                OnPropertyChanged(nameof(IsComfyUiPromptTabActive));
+            }
+        }
+    }
+
+    public bool IsNanoBananaPromptTabActive => _activePromptTab == "NanoBanana";
+    public bool IsComfyUiPromptTabActive => _activePromptTab == "ComfyUI";
+
+    public bool HasComfyUiDispatchedInfo =>
+        Model.ComfyUiLastDispatchedAt.HasValue && !string.IsNullOrWhiteSpace(Model.ComfyUiDispatchedFilename);
+
+    public string ComfyUiDispatchedInfo => HasComfyUiDispatchedInfo
+        ? LocalizationService.Instance.Format(
+            "Illustrations.ComfyUi.DispatchedSummary",
+            Model.ComfyUiDispatchedFilename!,
+            Model.ComfyUiLastDispatchedAt!.Value.ToString("MM/dd HH:mm"),
+            Math.Max(1, Model.ComfyUiDispatchTotalCount))
+        : string.Empty;
+
     public string Caption
     {
         get => Model.Caption;
@@ -801,7 +838,12 @@ public sealed class IllustrationSlotViewModel : ObservableObject
 
     public IllustrationStatus Status => Model.Status;
     public string StatusDisplayName => Model.StatusDisplayName;
-    public void NotifyLanguageChanged() => OnPropertyChanged(nameof(StatusDisplayName));
+    public void NotifyLanguageChanged()
+    {
+        OnPropertyChanged(nameof(StatusDisplayName));
+        OnPropertyChanged(nameof(ApproveButtonLabel));
+        OnPropertyChanged(nameof(ComfyUiDispatchedInfo));
+    }
     public bool IsApproved => Model.IsApproved;
     public bool HasImage => Model.HasImage;
     public string? LastError => Model.LastError;
@@ -848,6 +890,8 @@ public sealed class IllustrationSlotViewModel : ObservableObject
         OnPropertyChanged(nameof(LastError));
         OnPropertyChanged(nameof(SelectedImageAbsolutePath));
         OnPropertyChanged(nameof(ApproveButtonLabel));
+        OnPropertyChanged(nameof(HasComfyUiDispatchedInfo));
+        OnPropertyChanged(nameof(ComfyUiDispatchedInfo));
     }
 }
 

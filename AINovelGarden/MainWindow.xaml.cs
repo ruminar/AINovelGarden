@@ -102,6 +102,42 @@ public partial class MainWindow : Window, IManagedNovelWindow
             var dlg = new PlotGrowthHandoffWindow(novel, session) { Owner = this };
             return dlg.ShowDialog() == true ? dlg.ResultOptions : null;
         };
+        _viewModel.ShowEpisodeImagePickerDialogHandler = (imagesDir, initialItems) =>
+        {
+            var epVm = _viewModel.SelectedEpisode;
+            var slotVm = _viewModel.SelectedIllustration;
+            var ownerNovel = epVm is not null ? _viewModel.GetRealOwnerNovelForUi(epVm.Model) : null;
+            Func<List<EpisodeFolderImageItem>> reloader = () =>
+                epVm is null
+                    ? []
+                    : EpisodeImageSyncService.ListEpisodeFolderImages(_paths, ownerNovel, epVm.Model, slotVm?.Model);
+
+            var dlg = new EpisodeImagePickerWindow(imagesDir, initialItems, reloader) { Owner = this };
+            return dlg.ShowDialog() == true ? dlg.SelectedItem : null;
+        };
+        _viewModel.ShowBatchIllustrationDispatchDialogHandler = (approvedSlots, defaultCount, isComfyConfigured) =>
+        {
+            var dlg = new BatchIllustrationDispatchWindow(approvedSlots, defaultCount, isComfyConfigured) { Owner = this };
+            return dlg.ShowDialog() == true ? dlg.Result : null;
+        };
+        _viewModel.ShowBulkIllustrationProposalDialogHandler = (plan, defaultIncludeComfy, executor) =>
+        {
+            var dlg = new BulkIllustrationProposalWindow(plan, defaultIncludeComfy, executor) { Owner = this };
+            dlg.ShowDialog();
+            return dlg.ExecutionResult;
+        };
+        _viewModel.BrowseDirectoryDialogHandler = (title, initialPath) =>
+        {
+            var dlg = new Microsoft.Win32.OpenFolderDialog
+            {
+                Title = title
+            };
+            if (!string.IsNullOrWhiteSpace(initialPath) && System.IO.Directory.Exists(initialPath))
+            {
+                dlg.InitialDirectory = initialPath;
+            }
+            return dlg.ShowDialog(this) == true ? dlg.FolderName : null;
+        };
         _viewModel.ShowNovelImportDialogHandler = (initialDest, availableNovels) =>
         {
             var dlg = new NovelImportWindow(
@@ -430,6 +466,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
             case ExplorerNodeKind.Chapter:
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStory")}", _viewModel.AddEpisodeToNodeCommand, node);
                 AddContextMenuItem($"📥 {loc.Get("Explorer.Context.ImportHere")}", _viewModel.ImportNovelFromContextNodeCommand, node);
+                AddContextMenuItem($"🎨 {loc.Get("Explorer.Context.BulkProposeIllustrations")}", _viewModel.BulkProposeIllustrationsForNodeCommand, node);
                 AddContextMenuItem($"✏ {loc.Get("Explorer.Context.RenameChapter")}...", _viewModel.RenameTreeNodeCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem($"🔢 {loc.Get("Explorer.Context.RenumberStories")}", _viewModel.RenumberEpisodesInChapterCommand, node);
@@ -452,6 +489,7 @@ public partial class MainWindow : Window, IManagedNovelWindow
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddStory")}", _viewModel.AddEpisodeToNodeCommand, node);
                 AddContextMenuItem($"＋ {loc.Get("Explorer.Context.AddChapter")}", _viewModel.AddChapterToNovelNodeCommand, node);
                 AddContextMenuItem($"📥 {loc.Get("Explorer.Context.ImportHere")}", _viewModel.ImportNovelFromContextNodeCommand, node);
+                AddContextMenuItem($"🎨 {loc.Get("Explorer.Context.BulkProposeIllustrations")}", _viewModel.BulkProposeIllustrationsForNodeCommand, node);
                 AddContextMenuItem($"✏ {loc.Get("Explorer.Context.RenameNovel")}...", _viewModel.RenameTreeNodeCommand, node);
                 ExplorerNodeContextMenu.Items.Add(new Separator());
                 AddContextMenuItem($"🔢 {loc.Get("Explorer.Context.RenumberChapters")}", _viewModel.RenumberChaptersCommand, node);

@@ -169,6 +169,7 @@ public sealed partial class MainViewModel : ObservableObject
                 }
                 else if (value == "Preview")
                 {
+                    SyncCurrentEpisodeImagesFromDisk(saveIfChanged: true);
                     RefreshPreview();
                 }
                 else if (value == "Batch")
@@ -196,6 +197,7 @@ public sealed partial class MainViewModel : ObservableObject
                 }
                 else if (value == "Illustrations")
                 {
+                    SyncCurrentEpisodeImagesFromDisk(saveIfChanged: true);
                     RebuildSelectedSlotReferenceOptions();
                     if (IsIllustrationRightPlacementActive)
                     {
@@ -1073,6 +1075,7 @@ public sealed partial class MainViewModel : ObservableObject
         InitializeRevisionModeCommands();
         InitializeIllustrationPlacementCommands();
         InitializeNovelImportCommands();
+        InitializeComfyUiSupport();
 
         ThemeService.EffectiveThemeChanged += (_, isDark) =>
         {
@@ -1434,6 +1437,11 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var ownerNovel = GetRealOwnerNovel(SelectedEpisode.Model);
             Repository.EnsureEpisodeBodyLoaded(ownerNovel, SelectedEpisode.Model);
+            var synced = EpisodeImageSyncService.SyncEpisodeSlots(Paths, ownerNovel, SelectedEpisode.Model);
+            if (synced.AnyChanges && !_suppressAutoSave && !_readOnlyProbe)
+            {
+                Repository.SaveEpisode(ownerNovel, SelectedEpisode.Model);
+            }
             SelectedEpisode.NotifyChanged();
             NotifyTreeNodeUpdatedForEpisode(SelectedEpisode.Model);
             foreach (var slot in SelectedEpisode.Model.Illustrations.OrderBy(s => s.Order))

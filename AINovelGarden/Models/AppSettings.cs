@@ -209,6 +209,34 @@ public sealed class AppSettings
     /// </summary>
     public string NanoBananaCustomCommandTemplate { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Directory path to ComfyUI-WorkflowDispatcher's data folder (local absolute path or UNC path).
+    /// Non-exclusive with Nano Banana; both engines can be used freely per illustration.
+    /// </summary>
+    public string ComfyUiDispatcherDataDirectory { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Optional AINovelGarden data root path as seen from the ComfyUI host (e.g. \\NOVEL-PC\NovelData or /mnt/noveldata).
+    /// Leave blank when ComfyUI runs on the same PC as AINovelGarden.
+    /// </summary>
+    public string ComfyUiRemoteDataRootPath { get; set; } = string.Empty;
+
+    private int _comfyUiDefaultDispatchCount = 1;
+    /// <summary>
+    /// Default number of WorkflowDispatcher instruction files enqueued per ComfyUI dispatch action (1-20).
+    /// Actual generated image count per instruction depends on the ComfyUI workflow's batch settings.
+    /// </summary>
+    public int ComfyUiDefaultDispatchCount
+    {
+        get => _comfyUiDefaultDispatchCount;
+        set => _comfyUiDefaultDispatchCount = Math.Clamp(value, 1, 20);
+    }
+
+    /// <summary>
+    /// When true, "Propose Illustrations" asks the LLM to also output an English comfyUiPrompt per proposal in the same call.
+    /// </summary>
+    public bool GenerateComfyUiPromptOnIllustrationProposal { get; set; }
+
     public string DefaultAuthor { get; set; } = string.Empty;
 
     public string DefaultGenre { get; set; } = string.Empty;
