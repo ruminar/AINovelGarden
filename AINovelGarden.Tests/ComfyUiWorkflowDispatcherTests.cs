@@ -1,0 +1,454 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using AINovelGarden.Models;
+using AINovelGarden.Services;
+using AINovelGarden.ViewModels;
+using AINovelGarden.Views;
+using Xunit;
+
+namespace AINovelGarden.Tests;
+
+public sealed class ComfyUiWorkflowDispatcherTests : IDisposable
+{
+    private readonly string _tempDir;
+    private readonly string _dispatcherDataDir;
+    private readonly PortablePathService _paths;
+    private readonly WorkspaceRepository _repo;
+
+    public ComfyUiWorkflowDispatcherTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), $"AINovelGarden_ComfyUiTests_{Guid.NewGuid():N}");
+        _dispatcherDataDir = Path.Combine(_tempDir, "dispatcher_data");
+        Directory.CreateDirectory(_tempDir);
+        _paths = new PortablePathService(_tempDir);
+        _repo = new WorkspaceRepository(_paths);
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            if (Directory.Exists(_tempDir))
+            {
+                Directory.Delete(_tempDir, recursive: true);
+            }
+        }
+        catch
+        {
+            // Ignore cleanup lock contention
+        }
+    }
+
+    [Fact]
+    public void Publish_FollowsChapter54Protocol_OmitsApplyLora_SetsDirectOutputTrue_AndPreservesFifoSequence()
+    {
+        var p1 = ComfyUiWorkflowDispatcherClient.Publish(
+            _dispatcherDataDir,
+            new WorkflowDispatcherInstruction
+            {
+                Prompt = "1girl, school uniform, dramatic lighting",
+                OutputFolder = @"D:\AINovelGarden\data\novels\n1\episodes\ep001\images",
+                Filename = "凍りつく視線",
+                DirectOutput = true
+            });
+
+        var p2 = ComfyUiWorkflowDispatcherClient.Publish(
+            _dispatcherDataDir,
+            new WorkflowDispatcherInstruction
+            {
+                Prompt = "1girl, cat peeking from backpack",
+                OutputFolder = @"D:\AINovelGarden\data\novels\n1\episodes\ep001\images",
+                Filename = "ノアの登場",
+                DirectOutput = true
+            });
+
+        Assert.Equal(1UL, p1.SequenceNumber);
+        Assert.Equal(2UL, p2.SequenceNumber);
+        Assert.Matches(@"^00000000000000000001_[0-9a-f]{32}\.json$", Path.GetFileName(p1.PublishedFilePath));
+        Assert.Matches(@"^00000000000000000002_[0-9a-f]{32}\.json$", Path.GetFileName(p2.PublishedFilePath));
+        Assert.Equal("2", File.ReadAllText(Path.Combine(_dispatcherDataDir, "queue.seq"), Encoding.ASCII).Trim());
+
+        // Verify UTF-8 without BOM
+        var rawBytes = File.ReadAllBytes(p1.PublishedFilePath);
+        Assert.False(rawBytes.Length >= 3 && rawBytes[0] == 0xEF && rawBytes[1] == 0xBB && rawBytes[2] == 0xBF);
+
+        using var doc = JsonDocument.Parse(rawBytes);
+        var root = doc.RootElement;
+        Assert.Equal("1girl, school uniform, dramatic lighting", root.GetProperty("prompt").GetString());
+        Assert.Equal(@"D:\AINovelGarden\data\novels\n1\episodes\ep001\images", root.GetProperty("output_folder").GetString());
+        Assert.Equal("凍りつく視線", root.GetProperty("filename").GetString());
+        Assert.True(root.GetProperty("direct_output").GetBoolean());
+        // apply_lora MUST be omitted per design spec so WorkflowDispatcher node UI default is used
+        Assert.False(root.TryGetProperty("apply_lora", out _));
+
+        // Ensure no leftover .tmp files remain
+        Assert.Empty(Directory.EnumerateFiles(_dispatcherDataDir, "*.tmp"));
+    }
+
+    [Fact]
+    public void Publish_FailsSafely_WhenQueueSeqMissingWithPendingInstructions_OrQueueLockBusy()
+    {
+        Directory.CreateDirectory(_dispatcherDataDir);
+
+        // 1. Missing queue.seq while a pending published JSON exists -> must abort safely
+        var orphanJson = Path.Combine(_dispatcherDataDir, "00000000000000000001_0123456789abcdef0123456789abcdef.json");
+        File.WriteAllText(orphanJson, "{}", Encoding.UTF8);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            ComfyUiWorkflowDispatcherClient.Publish(
+                _dispatcherDataDir,
+                new WorkflowDispatcherInstruction
+                {
+                    Prompt = "test",
+                    OutputFolder = @"D:\tmp\images",
+                    Filename = "Scene",
+                    DirectOutput = true
+                }));
+
+        File.Delete(orphanJson);
+
+        // 2. Active byte-0 lock on queue.lock -> retries and throws TimeoutException without leaving .tmp behind
+        var lockPath = Path.Combine(_dispatcherDataDir, "queue.lock");
+        using (var externalLock = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite))
+        {
+            externalLock.Lock(0, 1);
+            try
+            {
+                Assert.Throws<TimeoutException>(() =>
+                    ComfyUiWorkflowDispatcherClient.Publish(
+                        _dispatcherDataDir,
+                        new WorkflowDispatcherInstruction
+                        {
+                            Prompt = "blocked",
+                            OutputFolder = @"D:\tmp\images",
+                            Filename = "Scene",
+                            DirectOutput = true
+                        },
+                        lockTimeout: TimeSpan.FromMilliseconds(120)));
+            }
+            finally
+            {
+                externalLock.Unlock(0, 1);
+            }
+        }
+
+        Assert.Empty(Directory.EnumerateFiles(_dispatcherDataDir, "*.tmp"));
+    }
+
+    [Fact]
+    public void Publish_InteropWithRealWorkflowDispatcherPythonQueue_WhenPresent()
+    {
+        ComfyUiWorkflowDispatcherClient.Publish(
+            _dispatcherDataDir,
+            new WorkflowDispatcherInstruction
+            {
+                Prompt = "1girl, spring cherry blossoms, smiling",
+                OutputFolder = @"\\NOVEL-PC\NovelData\novels\n1\episodes\ep001\images",
+                Filename = "桜舞う入学式",
+                DirectOutput = true
+            });
+
+        // Use real ComfyUI-WorkflowDispatcher/instruction_queue.py when readable on the host;
+        // otherwise run an equivalent Python msvcrt.locking + regex + JSON interop verification.
+        const string pyQueueDir = @"d:\develop\workspace\ComfyUI-WorkflowDispatcher";
+        var pyQueueFile = Path.Combine(pyQueueDir, "instruction_queue.py");
+        var canReadRealModule = false;
+        if (File.Exists(pyQueueFile))
+        {
+            try
+            {
+                using var _ = File.OpenRead(pyQueueFile);
+                canReadRealModule = true;
+            }
+            catch
+            {
+                canReadRealModule = false;
+            }
+        }
+
+        var scriptPath = Path.Combine(_tempDir, "verify_interop.py");
+        var scriptBody = canReadRealModule
+            ? $"""
+import sys, json
+sys.path.insert(0, r'{pyQueueDir}')
+import instruction_queue as iq
+paths = iq.snapshot(r'{_dispatcherDataDir}')
+assert len(paths) == 1, paths
+data = json.loads(iq.read_instruction(paths[0]))
+assert data['filename'] == '\u685c\u821e\u3046\u5165\u5b66\u5f0f', data
+assert data['direct_output'] is True
+assert 'apply_lora' not in data
+print('PY_REAL_INTEROP_OK')
+"""
+            : $$"""
+import json, msvcrt, re
+from pathlib import Path
+d = Path(r'{{_dispatcherDataDir}}')
+pattern = re.compile(r'[0-9]{20}_[0-9a-f]{32}\.json')
+with (d / 'queue.lock').open('a+b') as handle:
+    handle.seek(0)
+    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    paths = sorted([p for p in d.iterdir() if pattern.fullmatch(p.name)], key=lambda p: p.name)
+assert len(paths) == 1, paths
+data = json.loads(paths[0].read_text(encoding='utf-8-sig'))
+assert data['filename'] == '\u685c\u821e\u3046\u5165\u5b66\u5f0f', data
+assert data['direct_output'] is True
+assert 'apply_lora' not in data
+assert (d / 'queue.seq').read_text(encoding='ascii').strip() == '1'
+print('PY_PROTOCOL_INTEROP_OK')
+""";
+        File.WriteAllText(scriptPath, scriptBody, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+        var psi = new ProcessStartInfo("python", $"\"{scriptPath}\"")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        using var proc = Process.Start(psi);
+        Assert.NotNull(proc);
+        Assert.True(proc!.WaitForExit(10000), "Python interop check timed out.");
+        var stdout = proc.StandardOutput.ReadToEnd();
+        var stderr = proc.StandardError.ReadToEnd();
+        Assert.True(proc.ExitCode == 0, $"Python interop failed: {stderr}");
+        Assert.Contains("INTEROP_OK", stdout);
+    }
+
+    [Fact]
+    public void ResolveOutputFolderPath_SupportsLocalWindowsUncPosixAndRejectsInvalid()
+    {
+        var localData = Path.Combine(_tempDir, "data");
+        var localImages = Path.Combine(localData, "novels", "novel_a", "episodes", "ep001", "images");
+
+        // 1. Local (blank remote root)
+        var localOut = ComfyUiIllustrationService.ResolveOutputFolderPath(localImages, localData, "");
+        Assert.Equal(Path.GetFullPath(localImages), localOut);
+
+        // 2. Windows UNC share (LAN PC -> PC)
+        var uncOut = ComfyUiIllustrationService.ResolveOutputFolderPath(localImages, localData, @"\\NOVEL-PC\NovelData\");
+        Assert.Equal(@"\\NOVEL-PC\NovelData\novels\novel_a\episodes\ep001\images", uncOut);
+
+        // 3. POSIX mount path (Windows -> Linux ComfyUI)
+        var posixOut = ComfyUiIllustrationService.ResolveOutputFolderPath(localImages, localData, "/mnt/noveldata/");
+        Assert.Equal("/mnt/noveldata/novels/novel_a/episodes/ep001/images", posixOut);
+
+        // 4. Relative remote path must be rejected
+        Assert.Throws<InvalidOperationException>(() =>
+            ComfyUiIllustrationService.ResolveOutputFolderPath(localImages, localData, "relative/path"));
+    }
+
+    [Fact]
+    public void FilenameSanitization_HandlesInvalidCharsReservedNamesDuplicatesAndTitleRenameResilience()
+    {
+        Assert.Equal("朝焼けの校門", ComfyUiIllustrationService.SanitizeFilenameStem("朝焼けの校門.jpg", "ill-001"));
+        Assert.Equal("A_B_C", ComfyUiIllustrationService.SanitizeFilenameStem("A:B/C?", "ill-001"));
+        Assert.Equal("CON_img", ComfyUiIllustrationService.SanitizeFilenameStem("CON", "ill-001"));
+        Assert.Equal("ill-abc123", ComfyUiIllustrationService.SanitizeFilenameStem("   ...  ", "ill-abc123"));
+
+        // Duplicate title disambiguation within the same episode
+        var slot1 = new IllustrationSlot { Id = "ill-001", Order = 0, Title = "凍りつく視線", ComfyUiPrompt = "scene 1", Status = IllustrationStatus.Approved };
+        var slot2 = new IllustrationSlot { Id = "ill-002", Order = 1, Title = "凍りつく視線", ComfyUiPrompt = "scene 2", Status = IllustrationStatus.Approved };
+        var slots = new List<IllustrationSlot> { slot1, slot2 };
+
+        var name1 = ComfyUiIllustrationService.ResolveSlotFilenameStem(slot1, slots);
+        var name2 = ComfyUiIllustrationService.ResolveSlotFilenameStem(slot2, slots);
+        Assert.Equal("凍りつく視線", name1);
+        Assert.Equal("凍りつく視線_2", name2);
+    }
+
+    [Fact]
+    public void DispatchAndEpisodeImageSync_DeferredDetection_AutoSelectsOnlyWhenUnset_AndPreservesExistingSelection()
+    {
+        var novel = new NovelProject { Title = "Comfyテスト小説" };
+        var ep = new NovelEpisode { NovelId = novel.Id, EpisodeNumber = 1, Title = "第一話" };
+        var slot = new IllustrationSlot
+        {
+            Order = 0,
+            Title = "凍りつく視線",
+            Prompt = "教室で驚く少女",
+            ComfyUiPrompt = "1girl, school uniform, surprised expression",
+            Status = IllustrationStatus.Approved,
+            ApprovedAt = DateTimeOffset.Now
+        };
+        ep.Illustrations.Add(slot);
+        _repo.SaveNovel(novel, [ep]);
+        _repo.SaveEpisode(novel, ep);
+
+        var settings = new AppSettings
+        {
+            ComfyUiDispatcherDataDirectory = _dispatcherDataDir,
+            ComfyUiDefaultDispatchCount = 2
+        };
+
+        // 1. Dispatch 2 instructions asynchronously
+        var dispatchRes = ComfyUiIllustrationService.DispatchSlot(_paths, settings, novel, ep, slot, dispatchCount: 2);
+        Assert.True(dispatchRes.Success);
+        Assert.Equal(2, dispatchRes.DispatchedCount);
+        Assert.Equal("凍りつく視線", slot.ComfyUiDispatchedFilename);
+        Assert.Equal(IllustrationStatus.Queued, slot.Status);
+        Assert.Null(slot.SelectedImageRelativePath); // Still unset before file exists!
+        Assert.False(slot.HasImage);
+
+        // Even if the user renames the slot Title after dispatching, ComfyUiDispatchedFilename still tracks it!
+        slot.Title = "改題後のタイトル";
+
+        // 2. Before any image exists -> sync makes no changes
+        var syncEmpty = EpisodeImageSyncService.SyncEpisodeSlots(_paths, novel, ep);
+        Assert.False(syncEmpty.AnyChanges);
+        Assert.Null(slot.SelectedImageRelativePath);
+
+        // 3. Zero-byte incomplete file is ignored safely
+        var imagesDir = _paths.GetEpisodeImagesDirectory(novel.FolderName, ep.FolderName);
+        var img1Path = Path.Combine(imagesDir, "凍りつく視線_0001.jpg");
+        File.WriteAllBytes(img1Path, []);
+        Assert.False(EpisodeImageSyncService.SyncEpisodeSlots(_paths, novel, ep).AnyChanges);
+
+        // 4. Write valid JPEG bytes -> sync registers version AND auto-selects _0001.jpg
+        File.WriteAllBytes(img1Path, [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01]);
+        var syncFirst = EpisodeImageSyncService.SyncEpisodeSlots(_paths, novel, ep);
+        Assert.True(syncFirst.AnyChanges);
+        Assert.Equal(1, syncFirst.AddedVersionsCount);
+        Assert.Equal(1, syncFirst.AutoSelectedSlotsCount);
+        Assert.Equal("images/凍りつく視線_0001.jpg", slot.SelectedImageRelativePath);
+        Assert.Equal(IllustrationStatus.Generated, slot.Status);
+        Assert.Single(slot.Versions);
+
+        // 5. Second image arrives -> added to Versions, existing selection (_0001.jpg) is PRESERVED!
+        var img2Path = Path.Combine(imagesDir, "凍りつく視線_0002.jpg");
+        File.WriteAllBytes(img2Path, [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x02]);
+        var syncSecond = EpisodeImageSyncService.SyncEpisodeSlots(_paths, novel, ep);
+        Assert.Equal(1, syncSecond.AddedVersionsCount);
+        Assert.Equal(0, syncSecond.AutoSelectedSlotsCount);
+        Assert.Equal("images/凍りつく視線_0001.jpg", slot.SelectedImageRelativePath);
+        Assert.Equal(2, slot.Versions.Count);
+
+        // 6. Folder picker lists both images (recommended first) and adopts _0002.jpg in-place without duplicating files
+        var folderImages = EpisodeImageSyncService.ListEpisodeFolderImages(_paths, novel, ep, slot);
+        Assert.Equal(2, folderImages.Count);
+        Assert.All(folderImages, item => Assert.True(item.IsRecommendedForSlot));
+        var secondItem = folderImages.First(i => i.FileName == "凍りつく視線_0002.jpg");
+        EpisodeImageSyncService.AdoptExistingEpisodeImage(slot, secondItem);
+        Assert.Equal("images/凍りつく視線_0002.jpg", slot.SelectedImageRelativePath);
+        Assert.Equal(2, Directory.GetFiles(imagesDir).Length); // No duplicate copy created!
+    }
+
+    [Fact]
+    public async Task ComfyUiPromptConversion_And_NovelDuplication_PreservePromptsAndNormalizeQueuedStatus()
+    {
+        var novel = new NovelProject
+        {
+            Title = "変換テスト作品",
+            Bible = new StoryBible
+            {
+                ArtStyleHint = "watercolor light novel illustration",
+                Characters =
+                [
+                    new CharacterProfile { Name = "アリス", Appearance = "silver long hair, crimson eyes", IsEnabled = true },
+                    new CharacterProfile { Name = "無効キャラ", Appearance = "green mohawk", IsEnabled = false }
+                ]
+            }
+        };
+        var ep = new NovelEpisode { NovelId = novel.Id, EpisodeNumber = 1, Title = "序章", BodyText = "アリスは月明かりの庭園に立っていた。" };
+        var slot = new IllustrationSlot
+        {
+            Title = "月夜の庭園",
+            Prompt = "月明かりの下で微笑む銀髪の少女",
+            ComfyUiPrompt = "1girl, silver long hair, crimson eyes, moonlit garden, gentle smile",
+            ComfyUiDispatchedFilename = "月夜の庭園",
+            Status = IllustrationStatus.Queued,
+            ApprovedAt = DateTimeOffset.Now
+        };
+        ep.Illustrations.Add(slot);
+        _repo.SaveNovel(novel, [ep]);
+        _repo.SaveEpisode(novel, ep);
+
+        // Prompt builder includes active character and excludes disabled character
+        var convPrompt = NovelAiService.BuildComfyUiPromptConversionPrompt(novel, ep, slot);
+        Assert.Contains("silver long hair", convPrompt);
+        Assert.DoesNotContain("green mohawk", convPrompt);
+        Assert.Contains("月明かりの下で微笑む銀髪の少女", convPrompt);
+
+        // JSON parser extracts comfyUiPrompt cleanly
+        var parsed = NovelAiService.ParseComfyUiPromptResult(
+"""
+```json
+{ "comfyUiPrompt": "1girl, silver hair, moonlit garden" }
+```
+""");
+        Assert.Equal("1girl, silver hair, moonlit garden", parsed);
+
+        // Novel duplication preserves ComfyUiPrompt and normalizes transient Queued (no image) -> Approved
+        var dup = await NovelDuplicationService.DuplicateNovelAsync(_paths, _repo, novel, [ep], [novel.Title]);
+        Assert.True(dup.Success);
+        var clonedEps = _repo.LoadEpisodesForNovel(dup.DuplicatedNovel!, loadBodies: false);
+        Assert.Single(clonedEps);
+        var clonedSlot = clonedEps[0].Illustrations[0];
+        Assert.Equal(slot.ComfyUiPrompt, clonedSlot.ComfyUiPrompt);
+        Assert.Equal(slot.ComfyUiDispatchedFilename, clonedSlot.ComfyUiDispatchedFilename);
+        Assert.Equal(IllustrationStatus.Approved, clonedSlot.Status);
+    }
+
+    [Fact]
+    public void ComfyUiDialogsAndSettings_StaSmokeTest()
+    {
+        Exception? staException = null;
+        var thread = new Thread(() =>
+        {
+            EpisodeImagePickerWindow? picker = null;
+            BatchIllustrationDispatchWindow? batchDlg = null;
+            try
+            {
+                if (Application.Current is null)
+                {
+                    var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary
+                    {
+                        Source = new Uri("pack://application:,,,/AINovelGarden;component/Themes/LightColors.xaml", UriKind.Absolute)
+                    });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary
+                    {
+                        Source = new Uri("pack://application:,,,/AINovelGarden;component/Themes/NovelGardenTheme.xaml", UriKind.Absolute)
+                    });
+                }
+
+                picker = new EpisodeImagePickerWindow(_tempDir, []);
+                Assert.False(picker.AdoptButton.IsEnabled);
+                picker.Close();
+                picker = null;
+
+                var slots = new List<IllustrationSlot>
+                {
+                    new() { Title = "挿絵1", Prompt = "p1", ComfyUiPrompt = "1girl", Status = IllustrationStatus.Approved },
+                    new() { Title = "挿絵2", Prompt = "p2", ComfyUiPrompt = "", Status = IllustrationStatus.Approved }
+                };
+                batchDlg = new BatchIllustrationDispatchWindow(slots, defaultDispatchCount: 2, isComfyUiConfigured: true);
+                Assert.True(batchDlg.NanoBananaRadio.IsChecked == true);
+                batchDlg.ComfyUiRadio.IsChecked = true;
+                Assert.Equal(Visibility.Visible, batchDlg.ComfyUiOptionsPanel.Visibility);
+                Assert.True(batchDlg.ExecuteButton.IsEnabled);
+                batchDlg.Close();
+                batchDlg = null;
+
+                var illView = new IllustrationsView();
+                Assert.NotNull(illView);
+            }
+            catch (Exception ex)
+            {
+                staException = ex;
+            }
+            finally
+            {
+                picker?.Close();
+                batchDlg?.Close();
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(15)), "ComfyUI STA smoke test timed out.");
+        Assert.Null(staException);
+    }
+}

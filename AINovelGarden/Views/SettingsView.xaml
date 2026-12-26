@@ -521,6 +521,75 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- ComfyUI (WorkflowDispatcher) Integration -->
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="{infra:Loc Settings.ComfyUi.Header}" Style="{StaticResource SectionTitleStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="{infra:Loc Settings.ComfyUi.Description}"
+                                       FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                            <TextBlock Text="{infra:Loc Settings.ComfyUi.DispatcherDirLabel}" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" Text="{Binding ComfyUiDispatcherDataDirectory, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button Grid.Column="2"
+                                        Content="{infra:Loc Settings.ComfyUi.BrowseButton}"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding BrowseComfyUiDispatcherDirCommand}" />
+                            </Grid>
+                            <TextBlock Text="{infra:Loc Settings.ComfyUi.DispatcherDirHint}"
+                                       FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="150" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="{infra:Loc Settings.ComfyUi.RemoteDataRootLabel}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
+                                    <TextBox Text="{Binding ComfyUiRemoteDataRootPath, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="{infra:Loc Settings.ComfyUi.DefaultDispatchCountLabel}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
+                                    <ComboBox ItemsSource="{Binding ComfyUiDispatchCountPresets}"
+                                              SelectedItem="{Binding ComfyUiDefaultDispatchCount, Mode=TwoWay}" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{infra:Loc Settings.ComfyUi.RemoteDataRootHint}"
+                                       FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                            <DockPanel Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Left"
+                                        Content="{infra:Loc Settings.ComfyUi.DiagnoseButton}"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding DiagnoseComfyUiSettingsCommand}" />
+                                <TextBlock Text="{infra:Loc Settings.ComfyUi.DispatchCountNote}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="12,0,0,0"
+                                           TextWrapping="Wrap" />
+                            </DockPanel>
+
+                            <TextBox Text="{Binding ComfyUiDiagnosticMessage, Mode=OneWay}"
+                                     Visibility="{Binding ComfyUiDiagnosticMessage, Converter={StaticResource NullToVis}}"
+                                     IsReadOnly="True"
+                                     TextWrapping="Wrap"
+                                     AcceptsReturn="True"
+                                     VerticalContentAlignment="Top"
+                                     Background="{DynamicResource InputBgBrush}"
+                                     FontFamily="Consolas, Yu Gothic UI"
+                                     FontSize="11.5"
+                                     MaxHeight="130"
+                                     VerticalScrollBarVisibility="Auto" />
+                        </StackPanel>
+                    </Border>
+
                     <!-- Secure Credential Vault (DPAPI) -->
                     <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
                         <StackPanel>

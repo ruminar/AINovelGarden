@@ -143,14 +143,75 @@
                                 <TextBlock Text="{infra:Loc Illustrations.CaptionLabel}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
                                 <TextBox Text="{Binding Caption, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
 
-                                <TextBlock Text="{infra:Loc Illustrations.PromptLabel}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
-                                <TextBox Text="{Binding Prompt, UpdateSourceTrigger=PropertyChanged}"
-                                         AcceptsReturn="True"
-                                         TextWrapping="Wrap"
-                                         VerticalContentAlignment="Top"
-                                         VerticalScrollBarVisibility="Auto"
-                                         Height="120"
-                                         Margin="0,0,0,12" />
+                                <!-- Prompt Tabs: Nano Banana / ComfyUI (independent prompts) -->
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right"
+                                            Content="{infra:Loc Illustrations.ComfyUi.GeneratePromptButton}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Padding="9,3"
+                                            FontSize="11.5"
+                                            Visibility="{Binding IsComfyUiPromptTabActive, Converter={StaticResource BoolToVis}}"
+                                            Command="{Binding DataContext.GenerateComfyUiPromptCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            ToolTip="{infra:Loc Illustrations.ComfyUi.GeneratePromptTooltip}"
+                                            Margin="8,0,0,0" />
+                                    <TextBlock Text="{infra:Loc Illustrations.PromptLabel}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0" TextWrapping="Wrap" />
+                                </DockPanel>
+
+                                <Border Background="{DynamicResource SubTabStripBgBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="7"
+                                        Padding="3"
+                                        HorizontalAlignment="Left"
+                                        Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Style="{StaticResource SubTabButtonStyle}"
+                                                Tag="{Binding IsNanoBananaPromptTabActive, Mode=OneWay}"
+                                                Command="{Binding DataContext.SwitchIllustrationPromptTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="NanoBanana"
+                                                Content="Nano Banana"
+                                                Padding="12,4"
+                                                FontSize="12"
+                                                Margin="0,0,3,0" />
+                                        <Button Style="{StaticResource SubTabButtonStyle}"
+                                                Tag="{Binding IsComfyUiPromptTabActive, Mode=OneWay}"
+                                                Command="{Binding DataContext.SwitchIllustrationPromptTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="ComfyUI"
+                                                Content="ComfyUI"
+                                                Padding="12,4"
+                                                FontSize="12" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Nano Banana Prompt Box -->
+                                <StackPanel Visibility="{Binding IsNanoBananaPromptTabActive, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <TextBox Text="{Binding Prompt, UpdateSourceTrigger=PropertyChanged}"
+                                             AcceptsReturn="True"
+                                             TextWrapping="Wrap"
+                                             VerticalContentAlignment="Top"
+                                             VerticalScrollBarVisibility="Auto"
+                                             Height="120" />
+                                    <TextBlock Text="{infra:Loc Illustrations.PromptHint.NanoBanana}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               Margin="2,4,0,0"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <!-- ComfyUI Prompt Box (English, independent) -->
+                                <StackPanel Visibility="{Binding IsComfyUiPromptTabActive, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <TextBox Text="{Binding ComfyUiPrompt, UpdateSourceTrigger=PropertyChanged}"
+                                             AcceptsReturn="True"
+                                             TextWrapping="Wrap"
+                                             VerticalContentAlignment="Top"
+                                             VerticalScrollBarVisibility="Auto"
+                                             Height="120" />
+                                    <TextBlock Text="{infra:Loc Illustrations.PromptHint.ComfyUi}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               Margin="2,4,0,0"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
 
                                 <!-- Reference Images Multi-Select -->
                                 <DockPanel Margin="0,0,0,6">
@@ -188,25 +249,71 @@
                                     </ScrollViewer>
                                 </Border>
 
-                                <!-- Approval & Generation Gate -->
+                                <!-- Approval & Generation Gate (Non-exclusive 2x2 Engine Actions) -->
                                 <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
                                     <StackPanel>
-                                        <TextBlock Text="{infra:Loc Illustrations.WorkflowStepHint}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                        <WrapPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                <TextBlock Text="{infra:Loc Illustrations.ComfyUi.DispatchCountLabel}"
+                                                           FontSize="11.5"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,6,0" />
+                                                <ComboBox Width="58"
+                                                          Padding="6,3"
+                                                          FontSize="11.5"
+                                                          ItemsSource="{Binding DataContext.ComfyUiDispatchCountPresets, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                          SelectedItem="{Binding DataContext.ComfyUiSlotDispatchCount, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
+                                                          ToolTip="{infra:Loc Illustrations.ComfyUi.DispatchCountTooltip}" />
+                                            </StackPanel>
                                             <Button Content="{Binding ApproveButtonLabel}"
                                                     Style="{StaticResource SecondaryButtonStyle}"
-                                                    Command="{Binding DataContext.ToggleApproveIllustrationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    Margin="0,0,8,4" />
-                                            <Button Content="{infra:Loc Illustrations.GenerateButton}"
+                                                    HorizontalAlignment="Left"
+                                                    Command="{Binding DataContext.ToggleApproveIllustrationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                        </DockPanel>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="8" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+
+                                            <Button Grid.Row="0" Grid.Column="0"
+                                                    Content="{infra:Loc Illustrations.GenerateButton}"
                                                     Style="{StaticResource PrimaryButtonStyle}"
+                                                    Padding="10,7"
                                                     Command="{Binding DataContext.GenerateIllustrationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    IsEnabled="{Binding IsApproved}"
-                                                    Margin="0,0,8,4" />
-                                            <Button Content="{infra:Loc Illustrations.ReplaceButton}"
+                                                    IsEnabled="{Binding IsApproved}" />
+                                            <Button Grid.Row="0" Grid.Column="2"
+                                                    Content="{infra:Loc Illustrations.ComfyUi.GenerateButton}"
+                                                    Style="{StaticResource PrimaryButtonStyle}"
+                                                    Padding="10,7"
+                                                    Command="{Binding DataContext.DispatchToComfyUiCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    IsEnabled="{Binding IsApproved}" />
+                                            <Button Grid.Row="2" Grid.Column="0"
+                                                    Content="{infra:Loc Illustrations.ReplaceButton}"
                                                     Style="{StaticResource SecondaryButtonStyle}"
-                                                    Command="{Binding DataContext.ReplaceIllustrationImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    Margin="0,0,0,4" />
-                                        </WrapPanel>
+                                                    Padding="10,6"
+                                                    Command="{Binding DataContext.ReplaceIllustrationImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                            <Button Grid.Row="2" Grid.Column="2"
+                                                    Content="{infra:Loc Illustrations.PickFromFolderButton}"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="10,6"
+                                                    Command="{Binding DataContext.PickFromEpisodeImagesCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                        </Grid>
+
+                                        <TextBlock Text="{Binding ComfyUiDispatchedInfo}"
+                                                   Visibility="{Binding HasComfyUiDispatchedInfo, Converter={StaticResource BoolToVis}}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource AccentBrush}"
+                                                   Margin="2,8,0,0"
+                                                   TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
 
@@ -275,7 +382,16 @@
                                                     Margin="0,0,0,4" />
                                         </WrapPanel>
 
-                                        <TextBlock Text="{infra:Loc Illustrations.HistoryHeader}" Style="{StaticResource FieldLabelStyle}" />
+                                        <DockPanel Margin="0,0,0,4">
+                                            <Button DockPanel.Dock="Right"
+                                                    Content="{infra:Loc Illustrations.RefreshImagesButton}"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="8,2"
+                                                    FontSize="11"
+                                                    Command="{Binding DataContext.RefreshEpisodeImagesCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    ToolTip="{infra:Loc Illustrations.RefreshImagesTooltip}" />
+                                            <TextBlock Text="{infra:Loc Illustrations.HistoryHeader}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0" />
+                                        </DockPanel>
                                         <ItemsControl ItemsSource="{Binding Versions}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>

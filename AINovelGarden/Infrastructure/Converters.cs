@@ -90,6 +90,7 @@ public sealed class IllustrationStatusToBrushConverter : IValueConverter
 {
     private static readonly SolidColorBrush ProposedBrush = new(Color.FromRgb(217, 119, 6));
     private static readonly SolidColorBrush ApprovedBrush = new(Color.FromRgb(37, 99, 235));
+    private static readonly SolidColorBrush QueuedBrush = new(Color.FromRgb(13, 148, 136));
     private static readonly SolidColorBrush GeneratingBrush = new(Color.FromRgb(124, 58, 237));
     private static readonly SolidColorBrush GeneratedBrush = new(Color.FromRgb(45, 106, 91));
     private static readonly SolidColorBrush ErrorBrush = new(Color.FromRgb(220, 38, 38));
@@ -100,6 +101,7 @@ public sealed class IllustrationStatusToBrushConverter : IValueConverter
             ? st switch
             {
                 IllustrationStatus.Approved => ApprovedBrush,
+                IllustrationStatus.Queued => QueuedBrush,
                 IllustrationStatus.Generating => GeneratingBrush,
                 IllustrationStatus.Generated => GeneratedBrush,
                 IllustrationStatus.Error => ErrorBrush,

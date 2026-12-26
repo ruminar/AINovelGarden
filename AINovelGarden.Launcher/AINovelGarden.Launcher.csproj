@@ -5,7 +5,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>AINovelGarden</AssemblyName>
     <PackageId>AINovelGarden.Launcher</PackageId>
-    <Version>0.1.8</Version>
+    <Version>0.1.9</Version>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

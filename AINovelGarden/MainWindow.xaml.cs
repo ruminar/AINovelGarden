@@ -102,6 +102,36 @@ public partial class MainWindow : Window, IManagedNovelWindow
             var dlg = new PlotGrowthHandoffWindow(novel, session) { Owner = this };
             return dlg.ShowDialog() == true ? dlg.ResultOptions : null;
         };
+        _viewModel.ShowEpisodeImagePickerDialogHandler = (imagesDir, initialItems) =>
+        {
+            var epVm = _viewModel.SelectedEpisode;
+            var slotVm = _viewModel.SelectedIllustration;
+            var ownerNovel = epVm is not null ? _viewModel.GetRealOwnerNovelForUi(epVm.Model) : null;
+            Func<List<EpisodeFolderImageItem>> reloader = () =>
+                epVm is null
+                    ? []
+                    : EpisodeImageSyncService.ListEpisodeFolderImages(_paths, ownerNovel, epVm.Model, slotVm?.Model);
+
+            var dlg = new EpisodeImagePickerWindow(imagesDir, initialItems, reloader) { Owner = this };
+            return dlg.ShowDialog() == true ? dlg.SelectedItem : null;
+        };
+        _viewModel.ShowBatchIllustrationDispatchDialogHandler = (approvedSlots, defaultCount, isComfyConfigured) =>
+        {
+            var dlg = new BatchIllustrationDispatchWindow(approvedSlots, defaultCount, isComfyConfigured) { Owner = this };
+            return dlg.ShowDialog() == true ? dlg.Result : null;
+        };
+        _viewModel.BrowseDirectoryDialogHandler = (title, initialPath) =>
+        {
+            var dlg = new Microsoft.Win32.OpenFolderDialog
+            {
+                Title = title
+            };
+            if (!string.IsNullOrWhiteSpace(initialPath) && System.IO.Directory.Exists(initialPath))
+            {
+                dlg.InitialDirectory = initialPath;
+            }
+            return dlg.ShowDialog(this) == true ? dlg.FolderName : null;
+        };
         _viewModel.ShowNovelImportDialogHandler = (initialDest, availableNovels) =>
         {
             var dlg = new NovelImportWindow(

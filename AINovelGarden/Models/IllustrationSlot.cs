@@ -7,6 +7,7 @@ public enum IllustrationStatus
 {
     Proposed,
     Approved,
+    Queued,
     Generating,
     Generated,
     Error
@@ -47,6 +48,21 @@ public sealed class IllustrationSlot
     /// </summary>
     public string Prompt { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Independent English prompt for ComfyUI (WorkflowDispatcher).
+    /// Quality tags / style boilerplate are managed by the ComfyUI workflow itself.
+    /// </summary>
+    public string ComfyUiPrompt { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Sanitized title-based filename prefix sent in the most recent ComfyUI dispatch
+    /// so generated images (e.g. "&lt;filename&gt;_0001.jpg") remain detectable even if Title is edited later.
+    /// </summary>
+    public string? ComfyUiDispatchedFilename { get; set; }
+
+    public DateTimeOffset? ComfyUiLastDispatchedAt { get; set; }
+    public int ComfyUiDispatchTotalCount { get; set; }
+
     public string Caption { get; set; } = string.Empty;
     public string AspectRatio { get; set; } = "16:9";
     public bool IsCoverOrFrontispiece { get; set; }
@@ -81,7 +97,7 @@ public sealed class IllustrationSlot
     public string MarkerToken => $"{{{{ILLUSTRATION:{Id}}}}}";
 
     [JsonIgnore]
-    public bool IsApproved => Status is IllustrationStatus.Approved or IllustrationStatus.Generating or IllustrationStatus.Generated || ApprovedAt.HasValue;
+    public bool IsApproved => Status is IllustrationStatus.Approved or IllustrationStatus.Queued or IllustrationStatus.Generating or IllustrationStatus.Generated || ApprovedAt.HasValue;
 
     [JsonIgnore]
     public bool HasImage => !string.IsNullOrWhiteSpace(SelectedImageRelativePath);
@@ -91,6 +107,7 @@ public sealed class IllustrationSlot
     {
         IllustrationStatus.Proposed => LocalizationService.Instance.Get("Enum.IllustrationStatus.Proposed"),
         IllustrationStatus.Approved => LocalizationService.Instance.Get("Enum.IllustrationStatus.Approved"),
+        IllustrationStatus.Queued => LocalizationService.Instance.Get("Enum.IllustrationStatus.Queued"),
         IllustrationStatus.Generating => LocalizationService.Instance.Get("Enum.IllustrationStatus.Generating"),
         IllustrationStatus.Generated => LocalizationService.Instance.Get("Enum.IllustrationStatus.Generated"),
         IllustrationStatus.Error => LocalizationService.Instance.Get("Enum.IllustrationStatus.Error"),

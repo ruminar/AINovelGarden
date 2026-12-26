@@ -102,5 +102,6 @@
   "Prompt.Revision.Preset.RewriteUnlocked": "配合鎖定段落的語氣與情緒，將未鎖定區間重寫為更有魅力的小說表現。",
   "Prompt.Revision.Preset.EnrichDescription": "深化未鎖定區間的五感場景、動作細節與內心描寫。",
   "Prompt.Revision.Preset.TightenProse": "刪減未鎖定區間的冗長表達，讓節奏更俐落有力。",
-  "Prompt.Revision.Preset.Custom": "依照作者的具體指示，圍繞鎖定段落推敲與擴寫可編輯區間。"
+  "Prompt.Revision.Preset.Custom": "依照作者的具體指示，圍繞鎖定段落推敲與擴寫可編輯區間。",
+  "Illustration.ComfyUiPromptConvert": "You are an art director crafting an English image generation prompt for ComfyUI (Stable Diffusion / SDXL / Illustrious / Flux).\nBased on the Story Bible, character appearances, art direction, and scene context below, produce ONE concise, vivid English prompt.\n\n### Strict Rules\n- Write `comfyUiPrompt` strictly in English (comma-separated visual descriptors / natural visual tags).\n- Focus on concrete visible elements: subject count, character appearance (hair, eyes, outfit, accessories), expression, pose, camera angle/framing, background, lighting, atmosphere, and composition.\n- Do NOT include generic quality boilerplate (such as `masterpiece, best quality, ultra detailed, high resolution`) because the user’s ComfyUI workflow adds those automatically.\n- Do NOT include speech bubbles, text, captions, logos, or watermarks.\n- Return STRICT JSON ONLY: `{ \"comfyUiPrompt\": \"...\" }`\n\n=== Story Bible (Active Entries) ===\n{0}\n\n=== Novel Art Style Hint ===\n{1}\n\n=== Illustration Slot ===\nTitle: {2}\nPlacement: {3}\nPurpose / Mood: {4}\nExisting Art Direction (Nano Banana Prompt): {5}\nCaption: {6}\n\n=== Episode Excerpt (Reference) ===\n{7}"
 }
