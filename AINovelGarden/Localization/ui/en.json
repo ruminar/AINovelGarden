@@ -200,7 +200,7 @@
   "Bible.Cons.Header": "Story Bible vs. Manuscript Consistency Check",
   "Bible.Cons.Hint": "After editing your Story Bible, check past manuscripts to catch contradictions or outdated details.",
   "Bible.Cons.OpenAndSetHintButton": "Open & Set Revision Hint",
-  "Illustrations.Header": "Illustrations (Proposal → Approve Prompt → Nano Banana Generation)",
+  "Illustrations.Header": "Illustrations (AI Proposals -> Review & Approve -> Image Generation)",
   "Illustrations.ProposeButton": "Propose with AI",
   "Illustrations.AddManualButton": "Add Slot",
   "Illustrations.GenerateAllButton": "Generate All Approved",
@@ -1473,5 +1473,7 @@
   "Status.ComfyUiBatchPartial": "ComfyUI batch dispatch: {0}/{1} slot(s) succeeded ({2} instructions). Some errors occurred.",
   "Status.IllPickedFromFolder": "Adopted \"{1}\" from image folder for \"{0}\".",
   "Status.ComfyUiDiagOk": "Verified ComfyUI (WorkflowDispatcher) folder and output path mapping.",
-  "Status.ComfyUiDiagFailed": "ComfyUI (WorkflowDispatcher) configuration check found an issue."
+  "Status.ComfyUiDiagFailed": "ComfyUI (WorkflowDispatcher) configuration check found an issue.",
+  "Illustrations.ProposeWithComfyUiCheck": "Also generate ComfyUI prompts",
+  "Illustrations.ProposeWithComfyUiTooltip": "When checked, \"Propose Illustrations with AI\" also generates an English ComfyUI prompt for each proposed slot in the same call."
 }

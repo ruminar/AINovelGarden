@@ -200,7 +200,7 @@
   "Bible.Cons.Header": "Kontinuitätsprüfung: Story Bible vs. Manuskript",
   "Bible.Cons.Hint": "Nach Änderungen an der Story Bible prüft die KI frühere Episoden auf Widersprüche.",
   "Bible.Cons.OpenAndSetHintButton": "Öffnen & Korrekturhinweis setzen",
-  "Illustrations.Header": "Illustrationen (Vorschlag → Prompt prüfen/genehmigen → Nano Banana)",
+  "Illustrations.Header": "Illustrationen (KI-Vorschläge → Prüfen & Freigeben → Bildgenerierung)",
   "Illustrations.ProposeButton": "Mit KI vorschlagen",
   "Illustrations.AddManualButton": "Slot hinzufügen",
   "Illustrations.GenerateAllButton": "Alle genehmigten erzeugen",
@@ -1473,5 +1473,7 @@
   "Status.ComfyUiBatchPartial": "ComfyUI-Stapelauftrag: {0}/{1} erfolgreich ({2} Aufträge). Einige Fehler aufgetreten.",
   "Status.IllPickedFromFolder": "„{1}“ aus dem Bildordner für „{0}“ übernommen.",
   "Status.ComfyUiDiagOk": "ComfyUI (WorkflowDispatcher) Pfad & Zuordnung erfolgreich geprüft.",
-  "Status.ComfyUiDiagFailed": "Fehler bei der ComfyUI (WorkflowDispatcher) Prüfung."
+  "Status.ComfyUiDiagFailed": "Fehler bei der ComfyUI (WorkflowDispatcher) Prüfung.",
+  "Illustrations.ProposeWithComfyUiCheck": "Auch ComfyUI-Prompts erzeugen",
+  "Illustrations.ProposeWithComfyUiTooltip": "Erzeugt beim KI-Illustrationsvorschlag direkt zusätzlich englische ComfyUI-Prompts für jeden Slot."
 }

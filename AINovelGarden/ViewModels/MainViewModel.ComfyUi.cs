@@ -105,6 +105,23 @@ public partial class MainViewModel
         }
     }
 
+    public bool GenerateComfyUiPromptOnProposal
+    {
+        get => Settings.GenerateComfyUiPromptOnIllustrationProposal;
+        set
+        {
+            if (Settings.GenerateComfyUiPromptOnIllustrationProposal != value)
+            {
+                Settings.GenerateComfyUiPromptOnIllustrationProposal = value;
+                OnPropertyChanged();
+                if (!_readOnlyProbe)
+                {
+                    try { Repository.SaveSettings(Settings); } catch { }
+                }
+            }
+        }
+    }
+
     internal NovelProject? GetRealOwnerNovelForUi(NovelEpisode episode) => GetRealOwnerNovel(episode);
 
     private void InitializeComfyUiSupport()

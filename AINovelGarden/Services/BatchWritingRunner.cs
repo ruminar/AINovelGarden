@@ -1101,6 +1101,7 @@ public sealed class BatchWritingRunner
                                     PlacementDescription = item.PlacementDescription,
                                     Purpose = item.Purpose,
                                     Prompt = item.Prompt ?? string.Empty,
+                                    ComfyUiPrompt = item.ComfyUiPrompt?.Trim() ?? string.Empty,
                                     Caption = item.Caption ?? string.Empty,
                                     AspectRatio = string.IsNullOrWhiteSpace(item.AspectRatio) ? "16:9" : item.AspectRatio,
                                     IsCoverOrFrontispiece = item.IsCoverOrFrontispiece,

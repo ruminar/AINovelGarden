@@ -200,7 +200,7 @@
   "Bible.Cons.Header": "設定変更と過去本文の矛盾チェック結果",
   "Bible.Cons.Hint": "設定資料を後から変更したときに、過去の話との食い違いや反映漏れをAIが確認します。",
   "Bible.Cons.OpenAndSetHintButton": "該当話を開いて修正指示へ反映",
-  "Illustrations.Header": "挿絵管理（AI提案 → 作画指示の確認・承認 → Nano Banana 生成）",
+  "Illustrations.Header": "挿絵管理（AI提案 → 作画指示の確認・承認 → 画像生成）",
   "Illustrations.ProposeButton": "AIに挿絵を提案させる",
   "Illustrations.AddManualButton": "手動で枠を追加",
   "Illustrations.GenerateAllButton": "承認済みを一括生成",
@@ -1473,5 +1473,7 @@
   "Status.ComfyUiBatchPartial": "ComfyUI 一括依頼: {0}/{1} 枠成功（計 {2} 件投入）。一部エラーがあります。",
   "Status.IllPickedFromFolder": "「{0}」に画像フォルダから「{1}」を採用しました。",
   "Status.ComfyUiDiagOk": "ComfyUI（WorkflowDispatcher）の保存先とパス変換を確認しました。",
-  "Status.ComfyUiDiagFailed": "ComfyUI（WorkflowDispatcher）の設定確認でエラーが見つかりました。"
+  "Status.ComfyUiDiagFailed": "ComfyUI（WorkflowDispatcher）の設定確認でエラーが見つかりました。",
+  "Illustrations.ProposeWithComfyUiCheck": "ComfyUI用プロンプトも同時に作成",
+  "Illustrations.ProposeWithComfyUiTooltip": "チェックONにすると、「AIに挿絵を提案させる」実行時に英語の ComfyUI 向けプロンプトも各枠へ同時に生成します（品質タグ等は ComfyUI ワークフロー側で付与）。"
 }

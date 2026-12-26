@@ -200,7 +200,7 @@
   "Bible.Cons.Header": "Comprobación de coherencia: Biblia vs. Manuscrito",
   "Bible.Cons.Hint": "Tras actualizar la Biblia, la IA revisa episodios anteriores en busca de contradicciones.",
   "Bible.Cons.OpenAndSetHintButton": "Abrir y preparar revisión",
-  "Illustrations.Header": "Ilustraciones (Propuesta IA → Aprobar → Generar con Nano Banana)",
+  "Illustrations.Header": "Ilustraciones (Propuestas IA → Revisar y Aprobar → Generación)",
   "Illustrations.ProposeButton": "Proponer con IA",
   "Illustrations.AddManualButton": "Añadir espacio",
   "Illustrations.GenerateAllButton": "Generar aprobadas",
@@ -1473,5 +1473,7 @@
   "Status.ComfyUiBatchPartial": "Envío por lote ComfyUI: {0}/{1} correctos ({2} instrucciones). Hubo errores.",
   "Status.IllPickedFromFolder": "Se adoptó \"{1}\" de la carpeta para \"{0}\".",
   "Status.ComfyUiDiagOk": "Ruta y mapeo de ComfyUI verificados.",
-  "Status.ComfyUiDiagFailed": "Se encontraron problemas en la configuración de ComfyUI."
+  "Status.ComfyUiDiagFailed": "Se encontraron problemas en la configuración de ComfyUI.",
+  "Illustrations.ProposeWithComfyUiCheck": "Generar también prompts de ComfyUI",
+  "Illustrations.ProposeWithComfyUiTooltip": "Si está marcado, las propuestas de IA también generarán un prompt de ComfyUI en inglés para cada ilustración."
 }

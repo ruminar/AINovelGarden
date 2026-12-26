@@ -208,6 +208,7 @@ public sealed class IllustrationProposalItem
     public string InsertAfterLine { get; set; } = string.Empty;
     public string Purpose { get; set; } = string.Empty;
     public string Prompt { get; set; } = string.Empty;
+    public string ComfyUiPrompt { get; set; } = string.Empty;
     public string Caption { get; set; } = string.Empty;
     public string AspectRatio { get; set; } = "16:9";
     public bool IsCoverOrFrontispiece { get; set; }

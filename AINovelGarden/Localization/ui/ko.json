@@ -200,7 +200,7 @@
   "Bible.Cons.Header": "설정 변경과 기존 본문의 모순 검사 결과",
   "Bible.Cons.Hint": "설정을 수정한 뒤 과거 본문과 어긋나는 부분을 AI가 점검합니다.",
   "Bible.Cons.OpenAndSetHintButton": "해당 화 열고 수정 지시에 반영",
-  "Illustrations.Header": "삽화 관리 (AI 제안 → 작화 지시 검토·승인 → Nano Banana 생성)",
+  "Illustrations.Header": "삽화 관리 (AI 제안 → 작화 지시 확인·승인 → 이미지 생성)",
   "Illustrations.ProposeButton": "AI 삽화 제안",
   "Illustrations.AddManualButton": "수동 슬롯 추가",
   "Illustrations.GenerateAllButton": "승인 항목 일괄 생성",
@@ -1473,5 +1473,7 @@
   "Status.ComfyUiBatchPartial": "ComfyUI 일괄 요청: {0}/{1}슬롯 성공(총 {2}건). 일부 오류가 있습니다.",
   "Status.IllPickedFromFolder": "\"{0}\"에 이미지 폴더의 \"{1}\"을(를) 적용했습니다.",
   "Status.ComfyUiDiagOk": "ComfyUI(WorkflowDispatcher) 경로 및 매핑을 확인했습니다.",
-  "Status.ComfyUiDiagFailed": "ComfyUI(WorkflowDispatcher) 설정 확인 중 오류가 발생했습니다."
+  "Status.ComfyUiDiagFailed": "ComfyUI(WorkflowDispatcher) 설정 확인 중 오류가 발생했습니다.",
+  "Illustrations.ProposeWithComfyUiCheck": "ComfyUI 프롬프트도 함께 생성",
+  "Illustrations.ProposeWithComfyUiTooltip": "체크하면 \"AI 삽화 제안\" 실행 시 각 슬롯의 영어 ComfyUI 프롬프트도 함께 생성합니다."
 }

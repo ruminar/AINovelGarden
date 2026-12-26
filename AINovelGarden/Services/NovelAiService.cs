@@ -235,6 +235,34 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
 }
 """;
 
+    private const string IllustrationProposalWithComfyUiJsonSchema = """
+{
+  "type": "object",
+  "properties": {
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "isCoverOrFrontispiece": { "type": "boolean" },
+          "placementDescription": { "type": "string" },
+          "insertAfterLine": { "type": "string" },
+          "purpose": { "type": "string" },
+          "prompt": { "type": "string" },
+          "comfyUiPrompt": { "type": "string" },
+          "caption": { "type": "string" },
+          "aspectRatio": { "type": "string" },
+          "suggestedReferenceAssetNames": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["title", "isCoverOrFrontispiece", "placementDescription", "insertAfterLine", "purpose", "prompt", "comfyUiPrompt", "caption", "aspectRatio", "suggestedReferenceAssetNames"]
+      }
+    }
+  },
+  "required": ["proposals"]
+}
+""";
+
     private const string BatchOutlineProposalJsonSchema = """
 {
   "type": "object",
@@ -557,8 +585,10 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         AppSettings settings,
         CancellationToken ct = default)
     {
-        var prompt = BuildIllustrationProposalPrompt(novel, episode, availableAssets);
-        var raw = await InvokeTextAiAsync(prompt, IllustrationProposalJsonSchema, settings, ct);
+        var includeComfyUi = settings.GenerateComfyUiPromptOnIllustrationProposal;
+        var prompt = BuildIllustrationProposalPrompt(novel, episode, availableAssets, includeComfyUi);
+        var schema = includeComfyUi ? IllustrationProposalWithComfyUiJsonSchema : IllustrationProposalJsonSchema;
+        var raw = await InvokeTextAiAsync(prompt, schema, settings, ct);
         return ParseIllustrationProposalResult(raw);
     }
 
@@ -1052,7 +1082,8 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
     public static string BuildIllustrationProposalPrompt(
         NovelProject novel,
         NovelEpisode episode,
-        IReadOnlyList<ReferenceAsset> availableAssets)
+        IReadOnlyList<ReferenceAsset> availableAssets,
+        bool includeComfyUiPrompt = false)
     {
         var loc = LocalizationService.Instance;
         var bibleContext = StoryBibleService.BuildPromptContext(novel, includeResolvedForeshadowing: false);
@@ -1075,7 +1106,7 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
             assetsBlock = loc.GetPrompt("IllustrationProposal.NoAssets");
         }
 
-        return loc.FormatPrompt(
+        var basePrompt = loc.FormatPrompt(
             "IllustrationProposal.Prompt",
             bibleContext,
             artStyle,
@@ -1083,6 +1114,13 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
             episode.EpisodeLabel,
             episode.DisplayTitle,
             episode.BodyText);
+
+        if (includeComfyUiPrompt)
+        {
+            basePrompt += "\n\n" + loc.GetPrompt("IllustrationProposal.ComfyUiAddon");
+        }
+
+        return basePrompt;
     }
 
     public static string BuildComfyUiPromptConversionPrompt(

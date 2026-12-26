@@ -232,6 +232,11 @@ public sealed class AppSettings
         set => _comfyUiDefaultDispatchCount = Math.Clamp(value, 1, 20);
     }
 
+    /// <summary>
+    /// When true, "Propose Illustrations" asks the LLM to also output an English comfyUiPrompt per proposal in the same call.
+    /// </summary>
+    public bool GenerateComfyUiPromptOnIllustrationProposal { get; set; }
+
     public string DefaultAuthor { get; set; } = string.Empty;
 
     public string DefaultGenre { get; set; } = string.Empty;

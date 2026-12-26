@@ -200,7 +200,7 @@
   "Bible.Cons.Header": "設定變更與過往正文矛盾檢查結果",
   "Bible.Cons.Hint": "當您修改設定資料後，AI 可檢查過往話次是否存在矛盾或遺漏。",
   "Bible.Cons.OpenAndSetHintButton": "開啟該話並填入修改指示",
-  "Illustrations.Header": "插畫管理（AI 提案 → 審核並核准提示詞 → Nano Banana 生成）",
+  "Illustrations.Header": "插畫管理（AI 提案 → 確認並核准作畫指示 → 影像產生）",
   "Illustrations.ProposeButton": "讓 AI 提案插畫",
   "Illustrations.AddManualButton": "手動新增插畫槽",
   "Illustrations.GenerateAllButton": "批次生成已核准插畫",
@@ -1473,5 +1473,7 @@
   "Status.ComfyUiBatchPartial": "ComfyUI 批次派發：{0}/{1} 欄成功（共 {2} 筆指令），部分發生錯誤。",
   "Status.IllPickedFromFolder": "已為「{0}」從圖片資料夾採用「{1}」。",
   "Status.ComfyUiDiagOk": "ComfyUI（WorkflowDispatcher）路徑與對應檢查通過。",
-  "Status.ComfyUiDiagFailed": "ComfyUI（WorkflowDispatcher）設定檢查發現錯誤。"
+  "Status.ComfyUiDiagFailed": "ComfyUI（WorkflowDispatcher）設定檢查發現錯誤。",
+  "Illustrations.ProposeWithComfyUiCheck": "同時產生 ComfyUI 提示詞",
+  "Illustrations.ProposeWithComfyUiTooltip": "勾選後，「讓 AI 提案插畫」會在同一次請求中同時為每個插畫欄位產生英文 ComfyUI 提示詞。"
 }

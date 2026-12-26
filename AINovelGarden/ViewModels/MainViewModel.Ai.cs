@@ -940,6 +940,7 @@ public sealed partial class MainViewModel
                     PlacementDescription = item.PlacementDescription,
                     Purpose = item.Purpose,
                     Prompt = item.Prompt,
+                    ComfyUiPrompt = item.ComfyUiPrompt?.Trim() ?? string.Empty,
                     Caption = item.Caption,
                     AspectRatio = string.IsNullOrWhiteSpace(item.AspectRatio) ? "16:9" : item.AspectRatio,
                     IsCoverOrFrontispiece = item.IsCoverOrFrontispiece,

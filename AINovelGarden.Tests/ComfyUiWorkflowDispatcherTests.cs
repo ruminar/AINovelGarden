@@ -381,6 +381,34 @@ print('PY_PROTOCOL_INTEROP_OK')
 """);
         Assert.Equal("1girl, silver hair, moonlit garden", parsed);
 
+        // Illustration proposal prompt optionally includes comfyUiPrompt instructions and parses comfyUiPrompt
+        var proposalWithoutComfy = NovelAiService.BuildIllustrationProposalPrompt(novel, ep, [], includeComfyUiPrompt: false);
+        var proposalWithComfy = NovelAiService.BuildIllustrationProposalPrompt(novel, ep, [], includeComfyUiPrompt: true);
+        Assert.DoesNotContain("comfyUiPrompt", proposalWithoutComfy);
+        Assert.Contains("comfyUiPrompt", proposalWithComfy);
+
+        var parsedProposal = NovelAiService.ParseIllustrationProposalResult(
+"""
+{
+  "proposals": [
+    {
+      "title": "月夜の庭園",
+      "isCoverOrFrontispiece": false,
+      "placementDescription": "冒頭",
+      "insertAfterLine": "アリスは月明かりの庭園に立っていた。",
+      "purpose": "幻想的な情景",
+      "prompt": "月明かりの下で微笑む銀髪の少女",
+      "comfyUiPrompt": "1girl, silver long hair, crimson eyes, moonlit garden, gentle smile",
+      "caption": "静かな月夜。",
+      "aspectRatio": "3:4",
+      "suggestedReferenceAssetNames": []
+    }
+  ]
+}
+""");
+        Assert.Single(parsedProposal.Proposals);
+        Assert.Equal("1girl, silver long hair, crimson eyes, moonlit garden, gentle smile", parsedProposal.Proposals[0].ComfyUiPrompt);
+
         // Novel duplication preserves ComfyUiPrompt and normalizes transient Queued (no image) -> Approved
         var dup = await NovelDuplicationService.DuplicateNovelAsync(_paths, _repo, novel, [ep], [novel.Title]);
         Assert.True(dup.Success);

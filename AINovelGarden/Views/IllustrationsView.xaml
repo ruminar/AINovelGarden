@@ -17,7 +17,13 @@
                 </WrapPanel>
                 <WrapPanel VerticalAlignment="Center">
                     <TextBlock Text="{infra:Loc Illustrations.Header}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,4" />
-                    <Button Content="{infra:Loc Illustrations.ProposeButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ProposeIllustrationsCommand}" Margin="0,0,6,4" />
+                    <Button Content="{infra:Loc Illustrations.ProposeButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ProposeIllustrationsCommand}" Margin="0,0,8,4" />
+                    <CheckBox Content="{infra:Loc Illustrations.ProposeWithComfyUiCheck}"
+                              IsChecked="{Binding GenerateComfyUiPromptOnProposal, Mode=TwoWay}"
+                              VerticalAlignment="Center"
+                              FontSize="12"
+                              Margin="0,0,10,4"
+                              ToolTip="{infra:Loc Illustrations.ProposeWithComfyUiTooltip}" />
                     <Button Content="{infra:Loc Illustrations.AddManualButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding AddManualIllustrationCommand}" Margin="0,0,6,4" />
                 </WrapPanel>
             </DockPanel>

@@ -200,7 +200,7 @@
   "Bible.Cons.Header": "Проверка согласованности: Библия vs Рукопись",
   "Bible.Cons.Hint": "После правки Библии ИИ проверит прошлые эпизоды на противоречия.",
   "Bible.Cons.OpenAndSetHintButton": "Открыть и подготовить правку",
-  "Illustrations.Header": "Иллюстрации (Идея ИИ → Утвердить → Генерация Nano Banana)",
+  "Illustrations.Header": "Иллюстрации (Предложения ИИ → Проверка и утверждение → Генерация)",
   "Illustrations.ProposeButton": "Предложить с ИИ",
   "Illustrations.AddManualButton": "Добавить слот",
   "Illustrations.GenerateAllButton": "Сгенерировать утверждённые",
@@ -1473,5 +1473,7 @@
   "Status.ComfyUiBatchPartial": "Пакетная отправка ComfyUI: успешно {0}/{1} (заданий: {2}). Есть ошибки.",
   "Status.IllPickedFromFolder": "Для «{0}» выбрано «{1}» из папки изображений.",
   "Status.ComfyUiDiagOk": "Путь и сопоставление ComfyUI проверены.",
-  "Status.ComfyUiDiagFailed": "Проверка настроек ComfyUI выявила проблему."
+  "Status.ComfyUiDiagFailed": "Проверка настроек ComfyUI выявила проблему.",
+  "Illustrations.ProposeWithComfyUiCheck": "Также создавать промпты ComfyUI",
+  "Illustrations.ProposeWithComfyUiTooltip": "Если отмечено, при предложении иллюстраций ИИ сразу создаст английский промпт ComfyUI для каждого слота."
 }
