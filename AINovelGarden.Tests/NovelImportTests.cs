@@ -363,6 +363,8 @@ public sealed class NovelImportTests : IDisposable
                 win = new NovelImportWindow(Array.Empty<string>(), destCtx, [novel], new FontFamily("Yu Mincho"));
                 Assert.False(win.ExecuteImportButton.IsEnabled);
                 Assert.True(win.FetchUrlButton.IsEnabled);
+                Assert.NotNull(win.SourceDropZone);
+                Assert.True(win.SourceDropZone.AllowDrop);
             }
             catch (Exception ex)
             {
@@ -578,6 +580,57 @@ public sealed class NovelImportTests : IDisposable
         Assert.Equal("一、午後の授業", preview.Episodes[0].EpisodeTitle);
         Assert.Equal("　｜銀河《ぎんが》のお祭りです。", preview.Episodes[0].BodyText);
         Assert.DoesNotContain("底本", preview.Episodes[0].BodyText);
+    }
+
+    [Fact]
+    public void TryExtractDroppedSource_SupportsMultiFilesBrowserUrlsAndInternetShortcuts()
+    {
+        // 1. Multi-file drop
+        var f1 = Path.Combine(_sourceDir, "ep1.txt");
+        var f2 = Path.Combine(_sourceDir, "ep2.html");
+        File.WriteAllText(f1, "第一話本文", Encoding.UTF8);
+        File.WriteAllText(f2, "<html><body><p>第二話本文</p></body></html>", Encoding.UTF8);
+
+        var fileDropObj = new DataObject();
+        fileDropObj.SetData(DataFormats.FileDrop, new[] { f1, f2 });
+        Assert.True(NovelImportWindow.TryExtractDroppedSource(fileDropObj, out var files, out var droppedUrl));
+        Assert.Null(droppedUrl);
+        Assert.Equal(2, files.Count);
+        Assert.Equal(f1, files[0]);
+        Assert.Equal(f2, files[1]);
+
+        // 2. Windows .url Internet Shortcut file drop
+        var shortcutPath = Path.Combine(_sourceDir, "toshishun.url");
+        File.WriteAllText(shortcutPath, "[InternetShortcut]\r\nURL=https://www.aozora.gr.jp/cards/000879/files/43015_17432.html\r\n", Encoding.UTF8);
+        var shortcutObj = new DataObject();
+        shortcutObj.SetData(DataFormats.FileDrop, new[] { shortcutPath });
+        Assert.True(NovelImportWindow.TryExtractDroppedSource(shortcutObj, out var scFiles, out var scUrl));
+        Assert.Empty(scFiles);
+        Assert.Equal("https://www.aozora.gr.jp/cards/000879/files/43015_17432.html", scUrl);
+
+        // 3. Browser UniformResourceLocatorW (UTF-16LE MemoryStream)
+        var wideBytes = Encoding.Unicode.GetBytes("https://www.aozora.gr.jp/cards/000879/files/43015_17432.html\0");
+        var browserWideObj = new DataObject();
+        browserWideObj.SetData("UniformResourceLocatorW", new MemoryStream(wideBytes));
+        Assert.True(NovelImportWindow.TryExtractDroppedSource(browserWideObj, out var wFiles, out var wUrl));
+        Assert.Empty(wFiles);
+        Assert.Equal("https://www.aozora.gr.jp/cards/000879/files/43015_17432.html", wUrl);
+
+        // 4. Browser multi-line UnicodeText (e.g. Firefox URL + Title)
+        var firefoxObj = new DataObject();
+        firefoxObj.SetData(DataFormats.UnicodeText, "https://www.aozora.gr.jp/cards/000879/files/43015_17432.html\n芥川龍之介 杜子春");
+        Assert.True(NovelImportWindow.TryExtractDroppedSource(firefoxObj, out var ffFiles, out var ffUrl));
+        Assert.Empty(ffFiles);
+        Assert.Equal("https://www.aozora.gr.jp/cards/000879/files/43015_17432.html", ffUrl);
+
+        // 5. Reject non-HTTP schemes and non-URL plain text
+        var badSchemeObj = new DataObject();
+        badSchemeObj.SetData(DataFormats.UnicodeText, "javascript:alert(1)");
+        Assert.False(NovelImportWindow.TryExtractDroppedSource(badSchemeObj, out _, out _));
+
+        var plainTextObj = new DataObject();
+        plainTextObj.SetData(DataFormats.UnicodeText, "ただのテキストです");
+        Assert.False(NovelImportWindow.TryExtractDroppedSource(plainTextObj, out _, out _));
     }
 
     private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler

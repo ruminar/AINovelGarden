@@ -1399,5 +1399,8 @@
   "Import.Error.InvalidUrl": "유효한 http:// 또는 https:// URL을 입력하세요.",
   "Import.Error.UnsupportedUrlScheme": "http:// 및 https:// URL만 지원합니다.",
   "Import.Error.UrlTooLarge": "대상 파일이 20 MB 크기 제한을 초과했습니다.",
-  "Import.Error.UrlFetchFailed": "URL을 가져오지 못했습니다: {0}"
+  "Import.Error.UrlFetchFailed": "URL을 가져오지 못했습니다: {0}",
+  "Import.DropZone.Headline": "여기에 파일 또는 브라우저 URL을 드래그 앤 드롭하세요 (클릭하여 파일 선택)",
+  "Import.DropZone.ActiveHeadline": "놓으면 파일 또는 URL을 불러옵니다",
+  "Import.DropZone.SubHint": "지원 형식: TXT / Markdown / 아오조라 문고 / HTML・XHTML (다중 파일·URL 드롭 가능)"
 }

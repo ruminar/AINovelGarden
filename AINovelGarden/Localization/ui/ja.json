@@ -1399,5 +1399,8 @@
   "Import.Error.InvalidUrl": "有効な URL（http:// または https://）を入力してください。",
   "Import.Error.UnsupportedUrlScheme": "http:// または https:// の URL のみ取得できます。",
   "Import.Error.UrlTooLarge": "取得対象のサイズが大きすぎます（上限 20 MB）。",
-  "Import.Error.UrlFetchFailed": "URL の取得に失敗しました: {0}"
+  "Import.Error.UrlFetchFailed": "URL の取得に失敗しました: {0}",
+  "Import.DropZone.Headline": "ここにファイルまたはブラウザの URL をドラッグ＆ドロップ（クリックでファイル選択）",
+  "Import.DropZone.ActiveHeadline": "ドロップして読み込みます（ファイル／URL）",
+  "Import.DropZone.SubHint": "対応形式: TXT / Markdown / 青空文庫 / HTML・XHTML（複数ファイル・URL ドロップ可）"
 }

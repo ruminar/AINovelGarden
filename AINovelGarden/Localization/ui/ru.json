@@ -1399,5 +1399,8 @@
   "Import.Error.InvalidUrl": "Введите корректный URL (http:// или https://).",
   "Import.Error.UnsupportedUrlScheme": "Поддерживаются только адреса http:// и https://.",
   "Import.Error.UrlTooLarge": "Размер удалённого файла превышает лимит 20 МБ.",
-  "Import.Error.UrlFetchFailed": "Не удалось загрузить URL: {0}"
+  "Import.Error.UrlFetchFailed": "Не удалось загрузить URL: {0}",
+  "Import.DropZone.Headline": "Перетащите файлы или URL из браузера сюда (или нажмите для выбора файлов)",
+  "Import.DropZone.ActiveHeadline": "Отпустите для загрузки файлов или URL",
+  "Import.DropZone.SubHint": "Форматы: TXT, Markdown, Aozora Bunko, HTML / XHTML (несколько файлов и URL)"
 }

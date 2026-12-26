@@ -1399,5 +1399,8 @@
   "Import.Error.InvalidUrl": "Please enter a valid http:// or https:// URL.",
   "Import.Error.UnsupportedUrlScheme": "Only http:// and https:// URLs are supported.",
   "Import.Error.UrlTooLarge": "The remote file exceeds the 20 MB size limit.",
-  "Import.Error.UrlFetchFailed": "Failed to fetch URL: {0}"
+  "Import.Error.UrlFetchFailed": "Failed to fetch URL: {0}",
+  "Import.DropZone.Headline": "Drag & drop files or a browser URL here — or click to browse",
+  "Import.DropZone.ActiveHeadline": "Release to load dropped file(s) or URL",
+  "Import.DropZone.SubHint": "Supports TXT, Markdown, Aozora Bunko, HTML / XHTML (multi-file & URL drop)"
 }

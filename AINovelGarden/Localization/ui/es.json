@@ -1399,5 +1399,8 @@
   "Import.Error.InvalidUrl": "Introduzca una URL http:// o https:// válida.",
   "Import.Error.UnsupportedUrlScheme": "Solo se admiten URL http:// y https://.",
   "Import.Error.UrlTooLarge": "El archivo remoto supera el límite de 20 MB.",
-  "Import.Error.UrlFetchFailed": "Error al obtener la URL: {0}"
+  "Import.Error.UrlFetchFailed": "Error al obtener la URL: {0}",
+  "Import.DropZone.Headline": "Arrastra y suelta archivos o una URL del navegador aquí (o haz clic para seleccionar)",
+  "Import.DropZone.ActiveHeadline": "Suelta para cargar archivos o URL",
+  "Import.DropZone.SubHint": "Formatos: TXT, Markdown, Aozora Bunko, HTML / XHTML (múltiples archivos y URL)"
 }

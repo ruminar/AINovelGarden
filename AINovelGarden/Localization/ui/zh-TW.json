@@ -1399,5 +1399,8 @@
   "Import.Error.InvalidUrl": "請輸入有效的 http:// 或 https:// URL。",
   "Import.Error.UnsupportedUrlScheme": "僅支援 http:// 或 https:// 協定的 URL。",
   "Import.Error.UrlTooLarge": "目標檔案超出 20 MB 大小限制。",
-  "Import.Error.UrlFetchFailed": "取得 URL 失敗：{0}"
+  "Import.Error.UrlFetchFailed": "取得 URL 失敗：{0}",
+  "Import.DropZone.Headline": "將檔案或瀏覽器 URL 拖放到此處（點擊選擇檔案）",
+  "Import.DropZone.ActiveHeadline": "放開即可載入檔案或 URL",
+  "Import.DropZone.SubHint": "支援 TXT / Markdown / 青空文庫 / HTML・XHTML（支援多檔案與 URL 拖放）"
 }

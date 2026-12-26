@@ -60,6 +60,71 @@ public static partial class NovelHtmlImportParser
     }
 
     /// <summary>
+    /// Extracts the first valid http:// or https:// URL from dropped browser text/URL payload
+    /// (supports single-line URLs, Firefox multi-line "URL\nTitle" payloads, and null-terminated buffers).
+    /// </summary>
+    public static bool TryExtractHttpUrlFromDropText(string? raw, out string url)
+    {
+        url = string.Empty;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return false;
+        }
+
+        var cleaned = raw.Replace("\0", string.Empty);
+        foreach (var rawLine in cleaned.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var candidate = rawLine.Trim();
+            if (candidate.Length == 0) continue;
+
+            if (Uri.TryCreate(candidate, UriKind.Absolute, out var uri) &&
+                (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            {
+                url = uri.AbsoluteUri;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Reads a Windows Internet Shortcut (.url) file read-only and extracts its http(s) URL if present.
+    /// </summary>
+    public static bool TryExtractUrlFromInternetShortcutFile(string filePath, out string url)
+    {
+        url = string.Empty;
+        if (string.IsNullOrWhiteSpace(filePath) ||
+            !filePath.EndsWith(".url", StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(filePath))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            string? line;
+            var linesRead = 0;
+            while ((line = reader.ReadLine()) is not null && linesRead++ < 64)
+            {
+                var trimmed = line.Trim();
+                if (trimmed.StartsWith("URL=", StringComparison.OrdinalIgnoreCase))
+                {
+                    return TryExtractHttpUrlFromDropText(trimmed[4..], out url);
+                }
+            }
+        }
+        catch
+        {
+            // Ignore unreadable shortcut files
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Downloads raw bytes from an HTTP/HTTPS URL statically without executing any script or rendering HTML.
     /// </summary>
     public static async Task<FetchedUrlContent> FetchUrlStaticAsync(

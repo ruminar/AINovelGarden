@@ -1399,5 +1399,8 @@
   "Import.Error.InvalidUrl": "Bitte geben Sie eine gültige http://- oder https://-URL ein.",
   "Import.Error.UnsupportedUrlScheme": "Es werden nur http://- und https://-URLs unterstützt.",
   "Import.Error.UrlTooLarge": "Die Zieldatei überschreitet das Limit von 20 MB.",
-  "Import.Error.UrlFetchFailed": "Abrufen der URL fehlgeschlagen: {0}"
+  "Import.Error.UrlFetchFailed": "Abrufen der URL fehlgeschlagen: {0}",
+  "Import.DropZone.Headline": "Dateien oder Browser-URL hierher ziehen & ablegen (Klicken zur Dateiauswahl)",
+  "Import.DropZone.ActiveHeadline": "Loslassen zum Laden (Dateien / URL)",
+  "Import.DropZone.SubHint": "Unterstützt TXT, Markdown, Aozora Bunko, HTML / XHTML (Mehrfachauswahl & URL-Drop)"
 }

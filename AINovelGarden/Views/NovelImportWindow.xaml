@@ -17,43 +17,96 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Row 0: Source Files & Import Destination -->
+        <!-- Row 0: Source Drop Zone, URL Input & Import Destination -->
         <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="12,10" Margin="0,0,0,8">
             <StackPanel>
-                <!-- Files row -->
-                <DockPanel Margin="0,0,0,6">
-                    <Button DockPanel.Dock="Right"
-                            x:Name="ChooseFilesButton"
-                            Content="{infra:Loc Import.Button.ChooseFiles}"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            Padding="10,4"
-                            FontSize="12"
-                            Margin="8,0,0,0"
-                            Click="ChooseFilesButton_Click" />
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="📄 " FontSize="13" VerticalAlignment="Center" />
-                        <TextBlock Text="{infra:Loc Import.Label.SourceFiles}" Style="{StaticResource FieldLabelStyle}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                        <TextBlock x:Name="SourceFilesSummaryText"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis"
-                                   MaxWidth="520" />
-                        <Border x:Name="DetectedInfoBadge"
-                                Background="{DynamicResource AccentSoftBrush}"
-                                BorderBrush="{DynamicResource AccentBrush}"
-                                BorderThickness="1"
-                                CornerRadius="5"
-                                Padding="7,1"
-                                Margin="10,0,0,0"
-                                VerticalAlignment="Center">
-                            <TextBlock x:Name="DetectedInfoText"
-                                       FontSize="11"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource AccentBrush}" />
-                        </Border>
-                    </StackPanel>
-                </DockPanel>
+                <!-- Prominent Clickable Drag & Drop Zone (Files / Multi-File / Browser URL) -->
+                <Grid Margin="0,0,0,8">
+                    <Border x:Name="SourceDropZone"
+                            AllowDrop="True"
+                            Focusable="True"
+                            Cursor="Hand"
+                            MinHeight="68"
+                            CornerRadius="9"
+                            Padding="14,10"
+                            Background="{DynamicResource SurfaceSubtleBrush}"
+                            MouseEnter="SourceDropZone_MouseEnter"
+                            MouseLeave="SourceDropZone_MouseLeave"
+                            MouseLeftButtonUp="SourceDropZone_MouseLeftButtonUp"
+                            KeyDown="SourceDropZone_KeyDown"
+                            DragEnter="SourceDropZone_DragEnter"
+                            DragOver="SourceDropZone_DragOver"
+                            DragLeave="SourceDropZone_DragLeave"
+                            Drop="SourceDropZone_Drop">
+                        <DockPanel VerticalAlignment="Center">
+                            <Border DockPanel.Dock="Right"
+                                    x:Name="DropZoneBrowsePill"
+                                    Background="{DynamicResource CardBgBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="10,5"
+                                    Margin="12,0,0,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="{infra:Loc Import.Button.ChooseFiles}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </Border>
+
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="38"
+                                        Height="38"
+                                        CornerRadius="8"
+                                        Background="{DynamicResource AccentSoftBrush}"
+                                        Margin="0,0,12,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock x:Name="DropZoneIconText"
+                                               Text="📥"
+                                               FontSize="18"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="DropZoneHeadlineText"
+                                               Text="{infra:Loc Import.DropZone.Headline}"
+                                               FontSize="13"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="SourceFilesSummaryText"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   MaxWidth="560" />
+                                        <Border x:Name="DetectedInfoBadge"
+                                                Visibility="Collapsed"
+                                                Background="{DynamicResource AccentSoftBrush}"
+                                                BorderBrush="{DynamicResource AccentBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="5"
+                                                Padding="7,1"
+                                                Margin="10,0,0,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock x:Name="DetectedInfoText"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AccentBrush}" />
+                                        </Border>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Rectangle x:Name="SourceDropZoneOutline"
+                               RadiusX="9"
+                               RadiusY="9"
+                               Stroke="{DynamicResource TreeSelectedBorderBrush}"
+                               StrokeThickness="1.8"
+                               StrokeDashArray="5 3"
+                               IsHitTestVisible="False" />
+                </Grid>
 
                 <!-- Static URL row -->
                 <DockPanel Margin="0,0,0,8">

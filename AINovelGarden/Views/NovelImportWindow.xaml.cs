@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -145,6 +146,8 @@ public partial class NovelImportWindow : Window
     private FetchedUrlContent? _fetchedUrlContent;
     private CancellationTokenSource? _fetchCts;
     private bool _isFetchingUrl;
+    private bool _isDragOverDropZone;
+    private bool _isHoveringDropZone;
     private bool _isInitializing = true;
 
     public ImportDestinationKind ResultDestinationKind { get; private set; } = ImportDestinationKind.NewNovel;
@@ -329,12 +332,14 @@ public partial class NovelImportWindow : Window
 
         if (!hasUrlSource && _selectedFilePaths.Count == 0)
         {
-            SourceFilesSummaryText.Text = loc.Get("Import.NoFilesSelected");
+            SourceFilesSummaryText.Text = loc.Get("Import.DropZone.SubHint");
+            SourceFilesSummaryText.FontWeight = FontWeights.Normal;
             DetectedInfoBadge.Visibility = Visibility.Collapsed;
             UpdateSummaryAndButtons();
             return;
         }
 
+        SourceFilesSummaryText.FontWeight = FontWeights.SemiBold;
         SourceFilesSummaryText.Text = hasUrlSource
             ? _fetchedUrlContent!.FinalUrl
             : isMulti
@@ -406,9 +411,11 @@ public partial class NovelImportWindow : Window
 
         ExecuteImportButton.IsEnabled = !_isFetchingUrl && included.Count > 0;
         MergeWithPrevButton.IsEnabled = !_isFetchingUrl && EpisodesListBox.SelectedIndex > 0;
-        ChooseFilesButton.IsEnabled = !_isFetchingUrl;
+        SourceDropZone.IsEnabled = !_isFetchingUrl;
+        SourceDropZone.Opacity = _isFetchingUrl ? 0.65 : 1.0;
         FetchUrlButton.IsEnabled = !_isFetchingUrl;
         SourceUrlTextBox.IsEnabled = !_isFetchingUrl;
+        UpdateDropZoneVisualState();
     }
 
     private void RefreshSelectedEpisodePreview()
@@ -435,8 +442,9 @@ public partial class NovelImportWindow : Window
         }
     }
 
-    private void ChooseFilesButton_Click(object sender, RoutedEventArgs e)
+    private void OpenFilePickerDialog()
     {
+        if (_isFetchingUrl) return;
         var loc = LocalizationService.Instance;
         var dlg = new OpenFileDialog
         {
@@ -446,10 +454,226 @@ public partial class NovelImportWindow : Window
         };
         if (dlg.ShowDialog(this) == true && dlg.FileNames.Length > 0)
         {
-            _fetchedUrlContent = null;
-            _selectedFilePaths = dlg.FileNames.ToList();
-            RebuildPreviewFromFiles();
+            ApplyDroppedOrSelectedFiles(dlg.FileNames);
         }
+    }
+
+    private void ApplyDroppedOrSelectedFiles(IReadOnlyList<string> filePaths)
+    {
+        var validFiles = filePaths.Where(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p)).ToList();
+        if (validFiles.Count == 0) return;
+
+        _fetchedUrlContent = null;
+        _selectedFilePaths = validFiles;
+        RebuildPreviewFromFiles();
+    }
+
+    private void UpdateDropZoneVisualState()
+    {
+        var loc = LocalizationService.Instance;
+        if (_isDragOverDropZone)
+        {
+            SourceDropZone.SetResourceReference(Border.BackgroundProperty, "AccentSoftBrush");
+            SourceDropZoneOutline.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "AccentBrush");
+            SourceDropZoneOutline.StrokeThickness = 2.4;
+            SourceDropZoneOutline.StrokeDashArray = null;
+            DropZoneHeadlineText.Text = loc.Get("Import.DropZone.ActiveHeadline");
+        }
+        else if (_isHoveringDropZone && !_isFetchingUrl)
+        {
+            SourceDropZone.SetResourceReference(Border.BackgroundProperty, "HoverBgBrush");
+            SourceDropZoneOutline.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "AccentBrush");
+            SourceDropZoneOutline.StrokeThickness = 1.8;
+            SourceDropZoneOutline.StrokeDashArray = new DoubleCollection { 5, 3 };
+            DropZoneHeadlineText.Text = loc.Get("Import.DropZone.Headline");
+        }
+        else
+        {
+            SourceDropZone.SetResourceReference(Border.BackgroundProperty, "SurfaceSubtleBrush");
+            SourceDropZoneOutline.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TreeSelectedBorderBrush");
+            SourceDropZoneOutline.StrokeThickness = 1.8;
+            SourceDropZoneOutline.StrokeDashArray = new DoubleCollection { 5, 3 };
+            DropZoneHeadlineText.Text = loc.Get("Import.DropZone.Headline");
+        }
+    }
+
+    private void SourceDropZone_MouseEnter(object sender, MouseEventArgs e)
+    {
+        _isHoveringDropZone = true;
+        UpdateDropZoneVisualState();
+    }
+
+    private void SourceDropZone_MouseLeave(object sender, MouseEventArgs e)
+    {
+        _isHoveringDropZone = false;
+        UpdateDropZoneVisualState();
+    }
+
+    private void SourceDropZone_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        OpenFilePickerDialog();
+    }
+
+    private void SourceDropZone_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Enter or Key.Space)
+        {
+            e.Handled = true;
+            OpenFilePickerDialog();
+        }
+    }
+
+    private void SourceDropZone_DragEnter(object sender, DragEventArgs e)
+    {
+        HandleSourceDragOver(e);
+    }
+
+    private void SourceDropZone_DragOver(object sender, DragEventArgs e)
+    {
+        HandleSourceDragOver(e);
+    }
+
+    private void SourceDropZone_DragLeave(object sender, DragEventArgs e)
+    {
+        _isDragOverDropZone = false;
+        UpdateDropZoneVisualState();
+    }
+
+    private void HandleSourceDragOver(DragEventArgs e)
+    {
+        if (_isFetchingUrl)
+        {
+            e.Effects = DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+
+        var canDrop = TryExtractDroppedSource(e.Data, out _, out _);
+        e.Effects = canDrop ? DragDropEffects.Copy : DragDropEffects.None;
+        _isDragOverDropZone = canDrop;
+        UpdateDropZoneVisualState();
+        e.Handled = true;
+    }
+
+    private void SourceDropZone_Drop(object sender, DragEventArgs e)
+    {
+        _isDragOverDropZone = false;
+        UpdateDropZoneVisualState();
+        e.Handled = true;
+
+        if (_isFetchingUrl) return;
+
+        if (!TryExtractDroppedSource(e.Data, out var droppedFiles, out var droppedUrl))
+        {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(droppedUrl))
+        {
+            SourceUrlTextBox.Text = droppedUrl;
+            _ = FetchUrlAsync();
+        }
+        else if (droppedFiles.Count > 0)
+        {
+            ApplyDroppedOrSelectedFiles(droppedFiles);
+        }
+    }
+
+    /// <summary>
+    /// Extracts either local file paths (single/multi) or a browser-dragged HTTP/HTTPS URL
+    /// (supporting FileDrop, .url shortcuts, UniformResourceLocatorW, UniformResourceLocator, UnicodeText, Text).
+    /// </summary>
+    internal static bool TryExtractDroppedSource(
+        IDataObject? data,
+        out List<string> filePaths,
+        out string? url)
+    {
+        filePaths = [];
+        url = null;
+        if (data is null) return false;
+
+        // 1. Local file drop (single / multi-file, plus Windows .url shortcut handling)
+        if (data.GetDataPresent(DataFormats.FileDrop))
+        {
+            if (data.GetData(DataFormats.FileDrop) is string[] rawPaths && rawPaths.Length > 0)
+            {
+                var existingFiles = rawPaths
+                    .Where(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p))
+                    .ToList();
+
+                if (existingFiles.Count == 1 &&
+                    NovelHtmlImportParser.TryExtractUrlFromInternetShortcutFile(existingFiles[0], out var shortcutUrl))
+                {
+                    url = shortcutUrl;
+                    return true;
+                }
+
+                if (existingFiles.Count > 0)
+                {
+                    filePaths = existingFiles;
+                    return true;
+                }
+            }
+        }
+
+        // 2. Browser URL drag formats: UniformResourceLocatorW (UTF-16LE), UniformResourceLocator (ANSI/UTF-8)
+        if (TryReadStreamOrStringFormat(data, "UniformResourceLocatorW", Encoding.Unicode, out var wideUrlRaw) &&
+            NovelHtmlImportParser.TryExtractHttpUrlFromDropText(wideUrlRaw, out var wideUrl))
+        {
+            url = wideUrl;
+            return true;
+        }
+
+        if (TryReadStreamOrStringFormat(data, "UniformResourceLocator", Encoding.UTF8, out var narrowUrlRaw) &&
+            NovelHtmlImportParser.TryExtractHttpUrlFromDropText(narrowUrlRaw, out var narrowUrl))
+        {
+            url = narrowUrl;
+            return true;
+        }
+
+        // 3. Plain UnicodeText / Text URL dragged from browser address bar, link, or tab
+        if (TryReadStreamOrStringFormat(data, DataFormats.UnicodeText, Encoding.UTF8, out var uniText) &&
+            NovelHtmlImportParser.TryExtractHttpUrlFromDropText(uniText, out var uniUrl))
+        {
+            url = uniUrl;
+            return true;
+        }
+
+        if (TryReadStreamOrStringFormat(data, DataFormats.Text, Encoding.UTF8, out var plainText) &&
+            NovelHtmlImportParser.TryExtractHttpUrlFromDropText(plainText, out var plainUrl))
+        {
+            url = plainUrl;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryReadStreamOrStringFormat(IDataObject data, string format, Encoding streamEncoding, out string text)
+    {
+        text = string.Empty;
+        try
+        {
+            if (!data.GetDataPresent(format)) return false;
+            var obj = data.GetData(format);
+            if (obj is string s)
+            {
+                text = s;
+                return !string.IsNullOrWhiteSpace(s);
+            }
+            if (obj is MemoryStream ms)
+            {
+                var bytes = ms.ToArray();
+                text = streamEncoding.GetString(bytes).TrimEnd('\0');
+                return !string.IsNullOrWhiteSpace(text);
+            }
+        }
+        catch
+        {
+            // Ignore malformed clipboard/drop payload
+        }
+        return false;
     }
 
     private void SourceUrlTextBox_KeyDown(object sender, KeyEventArgs e)
@@ -509,7 +733,8 @@ public partial class NovelImportWindow : Window
             WarningBannerText.Visibility = Visibility.Visible;
             if (_fetchedUrlContent is null && _selectedFilePaths.Count == 0)
             {
-                SourceFilesSummaryText.Text = loc.Get("Import.NoFilesSelected");
+                SourceFilesSummaryText.Text = loc.Get("Import.DropZone.SubHint");
+                SourceFilesSummaryText.FontWeight = FontWeights.Normal;
             }
         }
         finally
