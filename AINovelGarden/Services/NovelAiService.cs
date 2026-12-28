@@ -605,6 +605,16 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
             strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
     }
 
+    private const string NanoBananaPromptOnlyJsonSchema = """
+{
+  "type": "object",
+  "properties": {
+    "prompt": { "type": "string" }
+  },
+  "required": ["prompt"]
+}
+""";
+
     public async Task<IllustrationProposalResult> ProposeIllustrationsAsync(
         NovelProject novel,
         NovelEpisode episode,
@@ -612,11 +622,191 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         AppSettings settings,
         CancellationToken ct = default)
     {
+        var loc = LocalizationService.Instance;
         var includeComfyUi = settings.GenerateComfyUiPromptOnIllustrationProposal;
         var prompt = BuildIllustrationProposalPrompt(novel, episode, availableAssets, includeComfyUi);
         var schema = includeComfyUi ? IllustrationProposalWithComfyUiJsonSchema : IllustrationProposalJsonSchema;
         var raw = await InvokeTextAiAsync(prompt, schema, settings, ct);
-        return ParseIllustrationProposalResult(raw);
+        var result = ParseIllustrationProposalResult(raw);
+
+        // Hybrid guard (Option 2): if writing language is non-English and a proposal's Nano Banana
+        // `prompt` accidentally bled into English (e.g., pulled by the ComfyUI English addon),
+        // automatically rewrite ONLY the affected slot(s) into natural prose in the writing language.
+        var writingLang = loc.CurrentLanguageCode;
+        var artStyle = !string.IsNullOrWhiteSpace(novel.Bible.ArtStyleHint)
+            ? novel.Bible.ArtStyleHint.Trim()
+            : loc.GetPrompt("Common.DefaultArtStyle");
+
+        foreach (var item in result.Proposals)
+        {
+            if (ct.IsCancellationRequested) break;
+            if (!IsLikelyEnglishLanguageBleed(item.Prompt, writingLang, item.ComfyUiPrompt))
+            {
+                continue;
+            }
+
+            // Preserve the English prompt into ComfyUiPrompt if ComfyUI was requested and left empty
+            if (includeComfyUi && string.IsNullOrWhiteSpace(item.ComfyUiPrompt))
+            {
+                item.ComfyUiPrompt = item.Prompt;
+            }
+
+            try
+            {
+                var localizePrompt = loc.FormatPrompt(
+                    "IllustrationProposal.LocalizeNanoBananaPrompt",
+                    item.Title,
+                    item.Purpose,
+                    artStyle,
+                    item.Prompt);
+                var localizedRaw = await InvokeTextAiAsync(localizePrompt, NanoBananaPromptOnlyJsonSchema, settings, ct);
+                var rewritten = ParseLocalizeNanoBananaPromptResult(localizedRaw);
+                if (!string.IsNullOrWhiteSpace(rewritten) &&
+                    !IsLikelyEnglishLanguageBleed(rewritten, writingLang, item.ComfyUiPrompt))
+                {
+                    item.Prompt = rewritten;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                // Best-effort auto-correction: never fail the entire illustration proposal if rewrite fails
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Detects when a Nano Banana illustration prompt accidentally bled into English while the
+    /// active writing language is non-English (e.g., cross-field language bleed from ComfyUI tags).
+    /// </summary>
+    public static bool IsLikelyEnglishLanguageBleed(
+        string? promptText,
+        string writingLanguageCode,
+        string? comfyUiPrompt = null)
+    {
+        if (string.IsNullOrWhiteSpace(promptText) ||
+            string.IsNullOrWhiteSpace(writingLanguageCode) ||
+            writingLanguageCode.StartsWith("en", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var trimmed = promptText.Trim();
+        var asciiLetters = 0;
+        var targetScriptChars = 0;
+        var nonAsciiLetters = 0;
+
+        foreach (var ch in trimmed)
+        {
+            if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z'))
+            {
+                asciiLetters++;
+                continue;
+            }
+
+            if (char.IsLetter(ch) && ch > 127)
+            {
+                nonAsciiLetters++;
+            }
+
+            if (MatchesTargetNonLatinScript(ch, writingLanguageCode))
+            {
+                targetScriptChars++;
+            }
+        }
+
+        // Non-Latin writing languages (ja, zh-CN, zh-TW, ko, ru): very high precision script check
+        if (IsNonLatinWritingLanguage(writingLanguageCode))
+        {
+            if (targetScriptChars == 0 && asciiLetters >= 12)
+            {
+                return true;
+            }
+
+            var totalLetters = asciiLetters + targetScriptChars;
+            return totalLetters >= 20 && targetScriptChars <= 2 && (double)asciiLetters / totalLetters >= 0.85;
+        }
+
+        // Latin-script non-English languages (fr, de, es, pt-BR):
+        // Flag if identical/near-identical to comfyUiPrompt, or comma-separated ASCII English tag list
+        if (!string.IsNullOrWhiteSpace(comfyUiPrompt) &&
+            string.Equals(trimmed, comfyUiPrompt.Trim(), StringComparison.OrdinalIgnoreCase) &&
+            asciiLetters >= 12)
+        {
+            return true;
+        }
+
+        var commaCount = trimmed.Count(c => c == ',');
+        if (nonAsciiLetters == 0 && asciiLetters >= 25 && commaCount >= 3)
+        {
+            var lower = trimmed.ToLowerInvariant();
+            if (lower.Contains("1girl") || lower.Contains("1boy") ||
+                lower.Contains("looking at") || lower.Contains("standing") ||
+                lower.Contains("wearing") || lower.Contains("lighting") ||
+                lower.Contains("illustration style"))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsNonLatinWritingLanguage(string lang) =>
+        lang.StartsWith("ja", StringComparison.OrdinalIgnoreCase) ||
+        lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ||
+        lang.StartsWith("ko", StringComparison.OrdinalIgnoreCase) ||
+        lang.StartsWith("ru", StringComparison.OrdinalIgnoreCase);
+
+    private static bool MatchesTargetNonLatinScript(char ch, string lang)
+    {
+        if (lang.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
+        {
+            return (ch >= '\u3040' && ch <= '\u309F') // Hiragana
+                || (ch >= '\u30A0' && ch <= '\u30FF') // Katakana
+                || (ch >= '\u4E00' && ch <= '\u9FFF'); // CJK Unified Ideographs
+        }
+        if (lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+        {
+            return ch >= '\u4E00' && ch <= '\u9FFF';
+        }
+        if (lang.StartsWith("ko", StringComparison.OrdinalIgnoreCase))
+        {
+            return (ch >= '\uAC00' && ch <= '\uD7AF') || (ch >= '\u1100' && ch <= '\u11FF');
+        }
+        if (lang.StartsWith("ru", StringComparison.OrdinalIgnoreCase))
+        {
+            return ch >= '\u0400' && ch <= '\u04FF';
+        }
+        return false;
+    }
+
+    public static string ParseLocalizeNanoBananaPromptResult(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        var json = ExtractJsonBlock(raw);
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                {
+                    var p = TryGetStringProperty(doc.RootElement, "prompt")?.Trim();
+                    if (!string.IsNullOrWhiteSpace(p)) return p;
+                }
+            }
+            catch
+            {
+                // Fall back below
+            }
+        }
+        return string.Empty;
     }
 
     private const string ComfyUiPromptJsonSchema = """

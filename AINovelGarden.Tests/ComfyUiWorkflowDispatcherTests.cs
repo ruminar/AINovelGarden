@@ -593,6 +593,122 @@ print('PY_PROTOCOL_INTEROP_OK')
         Assert.Equal(0, rerunPlan.CountWorkItems(includeComfyUiPrompt: true, autoApprove: true));
     }
 
+    [Fact]
+    public void IsLikelyEnglishLanguageBleed_DetectsEnglishInNonEnglishMode_AndAllowsNormalLocalizedPrompts()
+    {
+        // Exact user-observed English bleed case in Japanese mode
+        const string bled = "Kaguya-hime, long flowing hair, white and silver traditional kimono, standing alone under a vast starry night sky, looking up at a large luminous moon, ethereal atmosphere";
+        Assert.True(NovelAiService.IsLikelyEnglishLanguageBleed(bled, "ja"));
+        Assert.True(NovelAiService.IsLikelyEnglishLanguageBleed(bled, "zh-CN"));
+        Assert.True(NovelAiService.IsLikelyEnglishLanguageBleed(bled, "ko"));
+        Assert.True(NovelAiService.IsLikelyEnglishLanguageBleed(bled, "ru"));
+        Assert.False(NovelAiService.IsLikelyEnglishLanguageBleed(bled, "en")); // English mode is fine
+
+        // Normal Japanese prompt (even with occasional English loanwords) must NOT be flagged
+        const string normalJa = "白と銀の着物を纏ったかぐや姫が、満天の星空の下で大きな月を見上げている。ライトノベル風の繊細なタッチ、soft focusな背景。";
+        Assert.False(NovelAiService.IsLikelyEnglishLanguageBleed(normalJa, "ja"));
+
+        // Latin-script non-English mode: identical copy of comfyUiPrompt triggers bleed
+        Assert.True(NovelAiService.IsLikelyEnglishLanguageBleed(bled, "fr", bled));
+        Assert.False(NovelAiService.IsLikelyEnglishLanguageBleed("Une jeune femme en kimono blanc regardant la lune sous un ciel étoilé.", "fr", bled));
+    }
+
+    [Fact]
+    public async Task ProposeIllustrationsAsync_AutoLocalizesOnlyEnglishBledNanoBananaPrompt_WhileKeepingProperSlotsUntouched()
+    {
+        LocalizationService.Instance.ApplyLanguage("ja");
+        var novel = new NovelProject { Title = "竹取物語" };
+        var episode = new NovelEpisode
+        {
+            NovelId = novel.Id,
+            EpisodeNumber = 1,
+            Title = "月下の静寂",
+            BodyText = "かぐや姫は静かに夜空の月を見上げていた。"
+        };
+
+        // Verify strengthened prompt contains explicit language separation guidance
+        var builtPrompt = NovelAiService.BuildIllustrationProposalPrompt(novel, episode, [], includeComfyUiPrompt: true);
+        Assert.Contains("言語の厳格な分離", builtPrompt);
+
+        var responses = new Queue<string>(
+        [
+            // Call 1: Proposal with slot 1 bled into English and slot 2 properly in Japanese
+            """
+            {
+              "proposals": [
+                {
+                  "title": "月下の静寂",
+                  "placementDescription": "夜空を見上げる場面",
+                  "insertAfterLine": "かぐや姫は静かに夜空の月を見上げていた。",
+                  "purpose": "孤独感を象徴的に描く",
+                  "prompt": "Kaguya-hime, long flowing hair, white and silver traditional kimono, standing alone under a vast starry night sky, looking up at a large luminous moon",
+                  "comfyUiPrompt": "1girl, long black hair, white kimono, starry night sky, full moon, melancholic",
+                  "caption": "月の光に溶けゆく、言葉にならぬ孤独。",
+                  "aspectRatio": "16:9",
+                  "isCoverOrFrontispiece": false
+                },
+                {
+                  "title": "宮廷の重圧",
+                  "placementDescription": "宮廷へ到着する場面",
+                  "insertAfterLine": "かぐや姫は静かに夜空の月を見上げていた。",
+                  "purpose": "厳粛な空気を描く",
+                  "prompt": "荘厳な平安宮廷の回廊に立つかぐや姫と翁。重厚な朱色の柱と柔らかな夕暮れの光、繊細なライトノベル挿絵調。",
+                  "comfyUiPrompt": "1girl, old man, traditional japanese palace corridor, vermilion pillars, sunset light",
+                  "caption": "厳粛な宮廷の気配。",
+                  "aspectRatio": "16:9",
+                  "isCoverOrFrontispiece": false
+                }
+              ]
+            }
+            """,
+            // Call 2: Fallback localization triggered ONLY for slot 1
+            """
+            {
+              "prompt": "白と銀の伝統的な着物を纏った長い黒髪のかぐや姫が、満天の星空の下に佇み、大きく輝く月を見上げている。月光が白い頬を照らす幻想的で繊細なライトノベル挿絵調。"
+            }
+            """
+        ]);
+
+        var fakeOllama = new SequentialStubOllamaClient(responses);
+        var aiService = new NovelAiService(
+            new AntigravityCliRunner(_paths),
+            new DpapiSecretStore(_paths.SecretsFilePath),
+            ollamaClient: fakeOllama);
+        var settings = new AppSettings
+        {
+            TextAiProvider = TextAiProviderKind.Ollama,
+            OllamaBaseUrl = "http://localhost:11434",
+            OllamaModel = "gemma4:12b",
+            GenerateComfyUiPromptOnIllustrationProposal = true
+        };
+
+        var result = await aiService.ProposeIllustrationsAsync(novel, episode, [], settings);
+
+        // Exactly 2 calls: 1 proposal + 1 auto-correction for slot 1 ONLY (slot 2 was already Japanese!)
+        Assert.Equal(2, fakeOllama.CallCount);
+        Assert.Equal(2, result.Proposals.Count);
+        Assert.Contains("かぐや姫", result.Proposals[0].Prompt);
+        Assert.False(NovelAiService.IsLikelyEnglishLanguageBleed(result.Proposals[0].Prompt, "ja"));
+        Assert.Contains("1girl", result.Proposals[0].ComfyUiPrompt); // English ComfyUI prompt preserved!
+        Assert.Contains("荘厳な平安宮廷", result.Proposals[1].Prompt);
+    }
+
+    private sealed class SequentialStubOllamaClient(Queue<string> responses) : IOllamaClient
+    {
+        public int CallCount { get; private set; }
+        public Task<OllamaConnectionTestResult> TestConnectionAsync(AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<IReadOnlyList<OllamaModelInfo>> ListModelsAsync(AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<OllamaModelContextInfo?> GetModelContextInfoAsync(AppSettings settings, string modelName, CancellationToken ct = default) =>
+            Task.FromResult<OllamaModelContextInfo?>(new OllamaModelContextInfo(65536, 16384));
+        public Task<OllamaChatResult> GenerateChatAsync(AppSettings settings, OllamaChatRequest request, CancellationToken ct = default)
+        {
+            CallCount++;
+            return Task.FromResult(new OllamaChatResult(responses.Dequeue(), 100, 100, "stop", 16384, null));
+        }
+        public Task UnloadModelAsync(AppSettings settings, CancellationToken ct = default) => Task.CompletedTask;
+        public void InvalidateModelInfoCache() { }
+    }
+
     private sealed class FakeBulkProposalAiService : INovelAiService
     {
         public Task<EpisodeDraftResult> DraftEpisodeAsync(EpisodeDraftRequest request, AppSettings settings, CancellationToken ct = default) => throw new NotImplementedException();
