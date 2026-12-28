@@ -327,3 +327,17 @@ public sealed class PlotOrganizeStructureResult
     public string Summary { get; set; } = string.Empty;
     public List<ConceptChapterPlan> Chapters { get; set; } = [];
 }
+
+public sealed class PlotSeedExpandRequest
+{
+    public required NovelProject Novel { get; set; }
+    public required PlotGrowthSession Session { get; set; }
+    public required string SeedPlot { get; set; }
+    public required string AssembledContext { get; set; }
+}
+
+public sealed class PlotSeedExpandResult
+{
+    public string Summary { get; set; } = string.Empty;
+    public List<PlotBeat> Beats { get; set; } = [];
+}

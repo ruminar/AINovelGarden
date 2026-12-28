@@ -32,6 +32,8 @@ public interface INovelAiService
         => throw new NotSupportedException("Consultation history summarization is not implemented by this AI service.");
     Task<PlotGrowthConsultationResult> GrowPlotAsync(PlotGrowthConsultationRequest request, AppSettings settings, CancellationToken ct = default)
         => throw new NotSupportedException("Plot growth consultation is not implemented by this AI service.");
+    Task<PlotSeedExpandResult> ExpandSeedPlotAsync(PlotSeedExpandRequest request, AppSettings settings, CancellationToken ct = default)
+        => throw new NotSupportedException("Seed plot expansion is not implemented by this AI service.");
     Task<PlotOrganizeStructureResult> OrganizePlotIntoChaptersAsync(PlotOrganizeStructureRequest request, AppSettings settings, CancellationToken ct = default)
         => throw new NotSupportedException("Plot chapter organization is not implemented by this AI service.");
     Task<RevisionAiResponse> GenerateRevisionSlotsAsync(RevisionModeRequest request, AppSettings settings, CancellationToken ct = default)
@@ -406,6 +408,31 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
 }
 """;
 
+    private const string PlotSeedExpandJsonSchema = """
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string" },
+    "beats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "arcStage": { "type": "string", "enum": ["Opening", "Development", "TurningPoint", "Climax", "Ending"] },
+          "estimatedEpisodes": { "type": "number" },
+          "summary": { "type": "string" },
+          "storyValue": { "type": "string" },
+          "involvedCharacters": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["title", "arcStage", "estimatedEpisodes", "summary"]
+      }
+    }
+  },
+  "required": ["beats"]
+}
+""";
+
     private const string PlotGrowthConsultationJsonSchema = """
 {
   "type": "object",
@@ -675,6 +702,16 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         var prompt = BuildPlotGrowthConsultationPrompt(request);
         var raw = await InvokeTextAiAsync(prompt, PlotGrowthConsultationJsonSchema, settings, ct);
         return ParsePlotGrowthConsultationResult(raw, strictJson: settings.TextAiProvider == TextAiProviderKind.Ollama);
+    }
+
+    public async Task<PlotSeedExpandResult> ExpandSeedPlotAsync(
+        PlotSeedExpandRequest request,
+        AppSettings settings,
+        CancellationToken ct = default)
+    {
+        var prompt = BuildPlotSeedExpandPrompt(request);
+        var raw = await InvokeTextAiAsync(prompt, PlotSeedExpandJsonSchema, settings, ct);
+        return ParsePlotSeedExpandResult(raw);
     }
 
     public async Task<PlotOrganizeStructureResult> OrganizePlotIntoChaptersAsync(
@@ -2383,6 +2420,101 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
             string.Join("\n", guidanceParts),
             request.AssembledContext,
             userMsg);
+    }
+
+    public static string BuildPlotSeedExpandPrompt(PlotSeedExpandRequest request)
+    {
+        var loc = LocalizationService.Instance;
+        return loc.FormatPrompt(
+            "Prompt.PlotGrowth.ExpandSeed",
+            request.SeedPlot.Trim(),
+            request.AssembledContext);
+    }
+
+    public static PlotSeedExpandResult ParsePlotSeedExpandResult(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        var json = ExtractJsonBlock(raw);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            var summary = TryGetStringProperty(root, "summary")?.Trim() ?? string.Empty;
+            var beats = new List<PlotBeat>();
+
+            if (TryGetPropertyIgnoreCase(root, "beats", out var beatsEl) && beatsEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in beatsEl.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Object) continue;
+                    var title = TryGetStringProperty(item, "title")?.Trim() ?? string.Empty;
+                    var beatSummary = TryGetStringProperty(item, "summary")?.Trim() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(beatSummary)) continue;
+
+                    var stageText = TryGetStringProperty(item, "arcStage")?.Trim();
+                    var stage = Enum.TryParse<PlotArcStage>(stageText, ignoreCase: true, out var parsedStage)
+                        ? parsedStage
+                        : PlotArcStage.Development;
+
+                    var estEp = 1.0;
+                    if (TryGetPropertyIgnoreCase(item, "estimatedEpisodes", out var epEl) &&
+                        epEl.ValueKind == JsonValueKind.Number &&
+                        epEl.TryGetDouble(out var parsedEp) &&
+                        parsedEp > 0)
+                    {
+                        estEp = Math.Clamp(Math.Round(parsedEp * 2.0) / 2.0, 0.5, 5.0);
+                    }
+
+                    var storyValue = TryGetStringProperty(item, "storyValue")?.Trim() ?? string.Empty;
+                    var involved = ParseStringArrayProperty(item, "involvedCharacters");
+
+                    beats.Add(new PlotBeat
+                    {
+                        IsCoreSeed = true,
+                        IsConfirmed = false,
+                        Angle = PlotExpansionAngle.FreeIdea,
+                        ArcStage = stage,
+                        EstimatedEpisodes = estEp,
+                        Title = string.IsNullOrWhiteSpace(title)
+                            ? (beatSummary.Length > 32 ? beatSummary[..32] + "…" : beatSummary)
+                            : title,
+                        Summary = beatSummary,
+                        StoryValue = storyValue,
+                        InvolvedCharacters = involved,
+                        Source = PlotBeatSource.Seed
+                    });
+                }
+            }
+
+            if (beats.Count == 0)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            return new PlotSeedExpandResult
+            {
+                Summary = summary,
+                Beats = beats
+            };
+        }
+        catch (JsonException)
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
     }
 
     public static string BuildPlotOrganizeStructurePrompt(PlotOrganizeStructureRequest request)

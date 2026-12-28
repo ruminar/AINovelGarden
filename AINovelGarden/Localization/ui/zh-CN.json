@@ -1568,5 +1568,11 @@
   "Enum.BatchQueueItemStatus.CompletedWithWarnings": "完成(待确认)",
   "Enum.BatchQueueItemStatus.Failed": "失败",
   "Enum.BatchQueueItemStatus.Canceled": "已中止",
-  "Enum.BatchQueueItemStatus.Skipped": "已跳过"
+  "Enum.BatchQueueItemStatus.Skipped": "已跳过",
+  "PlotGrowth.Seed.ExpandButton": "用 AI 拆解核心大纲",
+  "PlotGrowth.Seed.ExpandTip": "由 AI 将核心大纲拆解为 1 条或多条结构化情节点（5幕分类与话数），不删除或覆盖已确认条目。",
+  "PlotGrowth.Seed.ExpandHint": "输入内容不会自动生成情节点，点击按钮由 AI 按内容拆解。",
+  "PlotGrowth.Status.ExpandingSeed": "AI 正在将核心大纲拆解为情节点...",
+  "PlotGrowth.Status.SeedExpanded": "已将核心大纲拆解为 {0} 条情节点（已保留确认条目）。",
+  "PlotGrowth.Status.SeedExpandEmpty": "请先输入要拆解的核心大纲。"
 }

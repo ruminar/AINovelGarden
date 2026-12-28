@@ -1568,5 +1568,11 @@
   "Enum.BatchQueueItemStatus.CompletedWithWarnings": "Listo (Revisar)",
   "Enum.BatchQueueItemStatus.Failed": "Error",
   "Enum.BatchQueueItemStatus.Canceled": "Cancelado",
-  "Enum.BatchQueueItemStatus.Skipped": "Omitido"
+  "Enum.BatchQueueItemStatus.Skipped": "Omitido",
+  "PlotGrowth.Seed.ExpandButton": "Desglosar trama base con IA",
+  "PlotGrowth.Seed.ExpandTip": "La IA desglosa la trama base en 1 o más escenas estructuradas (5 actos y episodios) sin alterar las confirmadas.",
+  "PlotGrowth.Seed.ExpandHint": "Escribir no añade escenas al instante. Pulsa el botón para estructurar la trama.",
+  "PlotGrowth.Status.ExpandingSeed": "La IA está desglosando la trama base en escenas...",
+  "PlotGrowth.Status.SeedExpanded": "Trama base desglosada en {0} escenas (escenas confirmadas conservadas).",
+  "PlotGrowth.Status.SeedExpandEmpty": "Introduce una trama base para desglosar."
 }

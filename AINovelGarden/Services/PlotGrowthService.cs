@@ -98,6 +98,86 @@ public static class PlotGrowthService
         ReindexBeatOrders(session);
     }
 
+    /// <summary>
+    /// Applies AI-expanded seed beats to the session without ever deleting or overwriting
+    /// existing confirmed (locked) beats or non-seed user/AI beats.
+    /// Replaces only unlocked previously seed-derived beats so re-expansion stays clean.
+    /// </summary>
+    public static int ApplyExpandedSeedBeats(
+        PlotGrowthSession session,
+        IReadOnlyList<PlotBeat> expandedBeats)
+    {
+        session.EnsureNonNullMembers();
+        if (expandedBeats is null || expandedBeats.Count == 0)
+        {
+            return 0;
+        }
+
+        // Remove only UNLOCKED previously seed-derived beats; preserve ALL confirmed beats and non-seed beats
+        session.Beats.RemoveAll(b => !b.IsConfirmed && (b.IsCoreSeed || b.Source == PlotBeatSource.Seed));
+
+        var confirmedKeys = new HashSet<string>(
+            session.Beats
+                .Where(b => b.IsConfirmed)
+                .Select(b => $"{b.Title.Trim()}|{b.Summary.Trim()}"),
+            StringComparer.OrdinalIgnoreCase);
+
+        var added = 0;
+        var insertIndex = 0;
+        // Place newly expanded seed beats after any leading confirmed core-seed beats, before other beats
+        while (insertIndex < session.Beats.Count && session.Beats[insertIndex].IsConfirmed && session.Beats[insertIndex].IsCoreSeed)
+        {
+            insertIndex++;
+        }
+
+        foreach (var rawBeat in expandedBeats)
+        {
+            var title = (rawBeat.Title ?? string.Empty).Trim();
+            var summary = (rawBeat.Summary ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(summary))
+            {
+                continue;
+            }
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                title = summary.Length > 32 ? summary[..32] + "…" : summary;
+            }
+
+            var key = $"{title}|{summary}";
+            if (confirmedKeys.Contains(key))
+            {
+                continue;
+            }
+
+            var beat = new PlotBeat
+            {
+                IsCoreSeed = true,
+                IsConfirmed = false,
+                Angle = rawBeat.Angle,
+                ArcStage = rawBeat.ArcStage,
+                EstimatedEpisodes = Math.Clamp(rawBeat.EstimatedEpisodes <= 0 ? 1.0 : rawBeat.EstimatedEpisodes, 0.5, 5.0),
+                Title = title,
+                Summary = summary,
+                StoryValue = string.IsNullOrWhiteSpace(rawBeat.StoryValue)
+                    ? LocalizationService.Instance.Get("PlotGrowth.Beat.CoreSeedValue")
+                    : rawBeat.StoryValue.Trim(),
+                InvolvedCharacters = rawBeat.InvolvedCharacters?.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).Distinct(StringComparer.Ordinal).ToList() ?? [],
+                Source = PlotBeatSource.Seed
+            };
+
+            session.Beats.Insert(insertIndex++, beat);
+            added++;
+        }
+
+        if (added > 0)
+        {
+            ReindexBeatOrders(session);
+            session.UpdatedAt = DateTimeOffset.Now;
+        }
+
+        return added;
+    }
+
     public static void ReindexBeatOrders(PlotGrowthSession session)
     {
         for (var i = 0; i < session.Beats.Count; i++)
@@ -107,14 +187,14 @@ public static class PlotGrowthService
     }
 
     /// <summary>
-    /// Clears all unlocked non-core beats, pending beat/character proposals, and any cached chapter structure
-    /// while strictly preserving the core seed beat and every locked (IsConfirmed == true) beat.
+    /// Clears all unlocked beats, pending beat/character proposals, and any cached chapter structure
+    /// while strictly preserving every locked (IsConfirmed == true) beat.
     /// </summary>
     public static int ClearUnlockedItems(PlotGrowthSession session)
     {
         session.EnsureNonNullMembers();
         var cleared = 0;
-        cleared += session.Beats.RemoveAll(b => !b.IsCoreSeed && !b.IsConfirmed);
+        cleared += session.Beats.RemoveAll(b => !b.IsConfirmed);
         ReindexBeatOrders(session);
 
         var pendingBeats = session.PendingProposals.Count(p => p.Status == PlotProposalStatus.Pending);

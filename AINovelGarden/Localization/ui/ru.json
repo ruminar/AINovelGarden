@@ -1568,5 +1568,11 @@
   "Enum.BatchQueueItemStatus.CompletedWithWarnings": "Готово (Пров.)",
   "Enum.BatchQueueItemStatus.Failed": "Ошибка",
   "Enum.BatchQueueItemStatus.Canceled": "Отменено",
-  "Enum.BatchQueueItemStatus.Skipped": "Пропущено"
+  "Enum.BatchQueueItemStatus.Skipped": "Пропущено",
+  "PlotGrowth.Seed.ExpandButton": "Разбить сюжет с помощью ИИ",
+  "PlotGrowth.Seed.ExpandTip": "ИИ разбивает идею на 1 или несколько структурированных сцен (5 актов и глав), не трогая закреплённые.",
+  "PlotGrowth.Seed.ExpandHint": "Ввод не добавляет сцены сразу. Нажмите кнопку для структурирования сюжета.",
+  "PlotGrowth.Status.ExpandingSeed": "ИИ разбивает исходный сюжет на сцены...",
+  "PlotGrowth.Status.SeedExpanded": "Сюжет разбит на {0} сцен (закреплённые сцены сохранены).",
+  "PlotGrowth.Status.SeedExpandEmpty": "Введите исходный сюжет для разбивки."
 }

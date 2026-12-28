@@ -1568,5 +1568,11 @@
   "Enum.BatchQueueItemStatus.CompletedWithWarnings": "Fait (À revoir)",
   "Enum.BatchQueueItemStatus.Failed": "Échec",
   "Enum.BatchQueueItemStatus.Canceled": "Annulé",
-  "Enum.BatchQueueItemStatus.Skipped": "Ignoré"
+  "Enum.BatchQueueItemStatus.Skipped": "Ignoré",
+  "PlotGrowth.Seed.ExpandButton": "Décomposer le pitch avec l'IA",
+  "PlotGrowth.Seed.ExpandTip": "L'IA décompose le pitch en 1 ou plusieurs étapes structurées (5 actes et épisodes) sans toucher aux étapes verrouillées.",
+  "PlotGrowth.Seed.ExpandHint": "La saisie n'ajoute pas d'étapes automatiquement. Cliquez pour structurer le pitch.",
+  "PlotGrowth.Status.ExpandingSeed": "L'IA décompose le pitch en étapes...",
+  "PlotGrowth.Status.SeedExpanded": "Pitch décomposé en {0} étapes (étapes confirmées conservées).",
+  "PlotGrowth.Status.SeedExpandEmpty": "Veuillez saisir un pitch à décomposer."
 }

@@ -1568,5 +1568,11 @@
   "Enum.BatchQueueItemStatus.CompletedWithWarnings": "Done (Review)",
   "Enum.BatchQueueItemStatus.Failed": "Failed",
   "Enum.BatchQueueItemStatus.Canceled": "Canceled",
-  "Enum.BatchQueueItemStatus.Skipped": "Skipped"
+  "Enum.BatchQueueItemStatus.Skipped": "Skipped",
+  "PlotGrowth.Seed.ExpandButton": "Expand Seed Plot with AI",
+  "PlotGrowth.Seed.ExpandTip": "Decomposes your seed plot into 1 or more structured beats across the 5 acts without inventing unrelated subplots. Confirmed beats are preserved.",
+  "PlotGrowth.Seed.ExpandHint": "Editing does not auto-add beats. Click to structure your seed plot into beats.",
+  "PlotGrowth.Status.ExpandingSeed": "AI is structuring the seed plot into beats...",
+  "PlotGrowth.Status.SeedExpanded": "Expanded seed plot into {0} beats (confirmed beats preserved).",
+  "PlotGrowth.Status.SeedExpandEmpty": "Please enter a seed plot to expand."
 }

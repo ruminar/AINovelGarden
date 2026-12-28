@@ -1568,5 +1568,11 @@
   "Enum.BatchQueueItemStatus.CompletedWithWarnings": "完了(要確認)",
   "Enum.BatchQueueItemStatus.Failed": "失敗",
   "Enum.BatchQueueItemStatus.Canceled": "中止",
-  "Enum.BatchQueueItemStatus.Skipped": "スキップ"
+  "Enum.BatchQueueItemStatus.Skipped": "スキップ",
+  "PlotGrowth.Seed.ExpandButton": "AIで核プロットを展開",
+  "PlotGrowth.Seed.ExpandTip": "核プロットの内容をAIが1〜複数のビート（導入・展開・転換・山場・結末）へ構造化します。確定済みビートは保護されます。",
+  "PlotGrowth.Seed.ExpandHint": "入力しただけではビートへ追加されません。ボタンを押すと内容に応じて構造化されます。",
+  "PlotGrowth.Status.ExpandingSeed": "AIが核プロットをビートへ展開しています...",
+  "PlotGrowth.Status.SeedExpanded": "核プロットを {0} 件のビートへ展開しました（確定済みビートは保持）。",
+  "PlotGrowth.Status.SeedExpandEmpty": "展開する核プロットを入力してください。"
 }

@@ -1568,5 +1568,11 @@
   "Enum.BatchQueueItemStatus.CompletedWithWarnings": "Feito (Revisar)",
   "Enum.BatchQueueItemStatus.Failed": "Falha",
   "Enum.BatchQueueItemStatus.Canceled": "Cancelado",
-  "Enum.BatchQueueItemStatus.Skipped": "Ignorado"
+  "Enum.BatchQueueItemStatus.Skipped": "Ignorado",
+  "PlotGrowth.Seed.ExpandButton": "Estruturar enredo base com IA",
+  "PlotGrowth.Seed.ExpandTip": "A IA estrutura o enredo base em 1 ou mais eventos (5 atos e episódios) preservando os confirmados.",
+  "PlotGrowth.Seed.ExpandHint": "Digitar não adiciona eventos imediatamente. Clique para estruturar o enredo.",
+  "PlotGrowth.Status.ExpandingSeed": "A IA está estruturando o enredo base em eventos...",
+  "PlotGrowth.Status.SeedExpanded": "Enredo base estruturado em {0} eventos (confirmados preservados).",
+  "PlotGrowth.Status.SeedExpandEmpty": "Digite um enredo base para estruturar."
 }

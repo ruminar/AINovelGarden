@@ -57,6 +57,7 @@ public sealed partial class MainViewModel
     public ICommand OpenPlotGrowthHandoffCommand { get; private set; } = null!;
     public ICommand SavePlotGrowthSessionCommand { get; private set; } = null!;
     public ICommand ClearUnlockedPlotGrowthCommand { get; private set; } = null!;
+    public ICommand ExpandCoreSeedPlotCommand { get; private set; } = null!;
 
     private string _activeConsultationSubMode = "Concept";
     public string ActiveConsultationSubMode
@@ -104,6 +105,7 @@ public sealed partial class MainViewModel
             {
                 OnPropertyChanged(nameof(CanEditPlotGrowth));
                 OnPropertyChanged(nameof(CanSendPlotGrowthChat));
+                OnPropertyChanged(nameof(CanExpandCoreSeedPlot));
                 OnPropertyChanged(nameof(CanChangeUiLanguage));
                 RelayCommand.RaiseCanExecuteChanged();
             }
@@ -154,6 +156,7 @@ public sealed partial class MainViewModel
 
     public bool CanEditPlotGrowth => SelectedNovel is not null && !IsSelectedNovelLockedByBatch && !IsPlotGrowthBusy;
     public bool CanSendPlotGrowthChat => CanEditPlotGrowth && !IsBusy && !string.IsNullOrWhiteSpace(PlotGrowthChatInput);
+    public bool CanExpandCoreSeedPlot => CanEditPlotGrowth && !IsBusy && !string.IsNullOrWhiteSpace(PlotCoreSeedPlot);
 
     public string PlotCoreSeedPlot
     {
@@ -163,12 +166,8 @@ public sealed partial class MainViewModel
             if (_currentPlotGrowthSession is null || _currentPlotGrowthSession.CoreSeedPlot == value) return;
             _currentPlotGrowthSession.CoreSeedPlot = value ?? string.Empty;
             OnPropertyChanged();
-            if (!string.IsNullOrWhiteSpace(_currentPlotGrowthSession.CoreSeedPlot) &&
-                !_currentPlotGrowthSession.Beats.Any(b => b.IsCoreSeed))
-            {
-                PlotGrowthService.EnsureCoreSeedBeat(_currentPlotGrowthSession);
-                SyncPlotBeatsToCollection();
-            }
+            OnPropertyChanged(nameof(CanExpandCoreSeedPlot));
+            RelayCommand.RaiseCanExecuteChanged();
             MarkPlotGrowthDirty();
         }
     }
@@ -325,6 +324,7 @@ public sealed partial class MainViewModel
         OpenPlotGrowthHandoffCommand = new RelayCommand(ExecutePlotGrowthHandoff, () => CanEditPlotGrowth && (PlotBeats.Count > 0 || PlotAdoptedCharacters.Count > 0));
         SavePlotGrowthSessionCommand = new RelayCommand(() => SavePlotGrowthSession(showStatus: true), () => SelectedNovel is not null && _currentPlotGrowthSession is not null);
         ClearUnlockedPlotGrowthCommand = new RelayCommand(ClearUnlockedPlotGrowthItems, () => CanEditPlotGrowth && _currentPlotGrowthSession is not null);
+        ExpandCoreSeedPlotCommand = new AsyncRelayCommand(async () => { await ExpandCoreSeedPlotAsync(); }, () => CanExpandCoreSeedPlot, HandleAsyncError);
     }
 
     private void RefreshPlotGrowthOptions()
@@ -430,14 +430,13 @@ public sealed partial class MainViewModel
             };
             _currentPlotGrowthSession.EnsureNonNullMembers();
 
-            // If brand-new and Consultation Mode for THIS SAME NOVEL already has a SeedPlot, inherit it seamlessly!
+            // If brand-new and Consultation Mode for THIS SAME NOVEL already has a SeedPlot, inherit it cleanly (without auto-creating a beat)
             if (isBrandNew && string.IsNullOrWhiteSpace(_currentPlotGrowthSession.CoreSeedPlot))
             {
                 var consult = GetConsultationSessionForSelectedNovel();
                 if (consult is not null && !string.IsNullOrWhiteSpace(consult.SeedPlot))
                 {
                     _currentPlotGrowthSession.CoreSeedPlot = consult.SeedPlot;
-                    PlotGrowthService.EnsureCoreSeedBeat(_currentPlotGrowthSession);
                 }
             }
 
@@ -545,11 +544,83 @@ public sealed partial class MainViewModel
         }
 
         PlotCoreSeedPlot = consult.SeedPlot;
-        PlotGrowthService.EnsureCoreSeedBeat(_currentPlotGrowthSession);
-        SyncPlotBeatsToCollection();
         RefreshPlotScaleAndProgress();
         SavePlotGrowthSession(showStatus: false);
         StatusMessage = LocalizationService.Instance.Get("PlotGrowth.Status.SeedSynced");
+    }
+
+    public async Task<bool> ExpandCoreSeedPlotAsync()
+    {
+        if (SelectedNovel is null || IsSelectedNovelLockedByBatch || IsBusy || IsPlotGrowthBusy) return false;
+        EnsurePlotGrowthLoaded();
+        if (_currentPlotGrowthSession is null) return false;
+
+        var loc = LocalizationService.Instance;
+        var seed = _currentPlotGrowthSession.CoreSeedPlot?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(seed))
+        {
+            PlotGrowthWarningBanner = loc.Get("PlotGrowth.Status.SeedExpandEmpty");
+            return false;
+        }
+
+        var novel = SelectedNovel.Model;
+        var session = _currentPlotGrowthSession;
+
+        IsPlotGrowthBusy = true;
+        PlotGrowthWarningBanner = string.Empty;
+        PlotGrowthStatusBanner = loc.Get("PlotGrowth.Status.ExpandingSeed");
+        _plotGrowthCts?.Dispose();
+        _plotGrowthCts = new CancellationTokenSource();
+        var ct = _plotGrowthCts.Token;
+
+        try
+        {
+            var effectiveCtx = await ResolveEffectiveContextLengthForConsultationAsync(ct);
+            var existingEpisodes = _episodesByNovelId.TryGetValue(novel.Id, out var eps) ? eps : [];
+            var consultSession = GetConsultationSessionForSelectedNovel();
+
+            var ctxBuild = PlotGrowthContextBuilder.BuildContext(
+                novel,
+                session,
+                consultSession,
+                existingEpisodes,
+                seed,
+                effectiveCtx);
+
+            var result = await AiService.ExpandSeedPlotAsync(
+                new PlotSeedExpandRequest
+                {
+                    Novel = novel,
+                    Session = session,
+                    SeedPlot = seed,
+                    AssembledContext = ctxBuild.AssembledContext
+                },
+                Settings,
+                ct);
+
+            var added = PlotGrowthService.ApplyExpandedSeedBeats(session, result.Beats);
+            SyncPlotBeatsToCollection();
+            RefreshPlotScaleAndProgress();
+            SavePlotGrowthSession(showStatus: false);
+            StatusMessage = loc.Format("PlotGrowth.Status.SeedExpanded", added);
+            return added > 0;
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = loc.Get("Status.Canceled");
+            return false;
+        }
+        catch (Exception ex)
+        {
+            PlotGrowthWarningBanner = ex.Message;
+            return false;
+        }
+        finally
+        {
+            IsPlotGrowthBusy = false;
+            PlotGrowthStatusBanner = string.Empty;
+            NotifyAllPlotGrowthProperties();
+        }
     }
 
     private void RefreshPlotScaleAndProgress()
@@ -794,6 +865,7 @@ public sealed partial class MainViewModel
     {
         OnPropertyChanged(nameof(CanEditPlotGrowth));
         OnPropertyChanged(nameof(CanSendPlotGrowthChat));
+        OnPropertyChanged(nameof(CanExpandCoreSeedPlot));
         OnPropertyChanged(nameof(PlotCoreSeedPlot));
         OnPropertyChanged(nameof(PlotTargetWordsPerEpisode));
         OnPropertyChanged(nameof(PlotTargetEpisodeCount));
@@ -824,12 +896,6 @@ public sealed partial class MainViewModel
         var novel = SelectedNovel.Model;
         var session = _currentPlotGrowthSession;
         var loc = LocalizationService.Instance;
-
-        if (!string.IsNullOrWhiteSpace(session.CoreSeedPlot))
-        {
-            PlotGrowthService.EnsureCoreSeedBeat(session);
-            SyncPlotBeatsToCollection();
-        }
 
         // Default prompt when clicking quick buttons with empty chat box
         var effectiveMessage = userMessage?.Trim() ?? string.Empty;

@@ -1568,5 +1568,11 @@
   "Enum.BatchQueueItemStatus.CompletedWithWarnings": "Fertig (Prüfen)",
   "Enum.BatchQueueItemStatus.Failed": "Fehlgeschlagen",
   "Enum.BatchQueueItemStatus.Canceled": "Abgebrochen",
-  "Enum.BatchQueueItemStatus.Skipped": "Übersprungen"
+  "Enum.BatchQueueItemStatus.Skipped": "Übersprungen",
+  "PlotGrowth.Seed.ExpandButton": "Kernplot mit KI strukturieren",
+  "PlotGrowth.Seed.ExpandTip": "KI zerlegt den Kernplot in 1 oder mehrere strukturierte Beats (5 Akte & Kapitel). Bestätigte Beats bleiben geschützt.",
+  "PlotGrowth.Seed.ExpandHint": "Eingaben erzeugen nicht sofort Beats. Klicken Sie, um den Kernplot zu strukturieren.",
+  "PlotGrowth.Status.ExpandingSeed": "KI strukturiert den Kernplot in Beats...",
+  "PlotGrowth.Status.SeedExpanded": "Kernplot in {0} Beats strukturiert (bestätigte Beats erhalten).",
+  "PlotGrowth.Status.SeedExpandEmpty": "Bitte geben Sie zuerst einen Kernplot ein."
 }

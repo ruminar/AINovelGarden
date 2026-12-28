@@ -143,6 +143,24 @@
                                  FontSize="{Binding ConsultationFontSize}"
                                  IsReadOnly="{Binding CanEditPlotGrowth, Converter={StaticResource InverseBool}}"
                                  PreviewMouseWheel="PlotGrowthArea_PreviewMouseWheel" />
+                        <DockPanel Margin="0,6,0,0">
+                            <Button DockPanel.Dock="Right"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Command="{Binding ExpandCoreSeedPlotCommand}"
+                                    Padding="12,5"
+                                    ToolTip="{infra:Loc PlotGrowth.Seed.ExpandTip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="✨ " />
+                                    <TextBlock Text="{infra:Loc PlotGrowth.Seed.ExpandButton}" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="{infra:Loc PlotGrowth.Seed.ExpandHint}"
+                                       FontSize="10.5"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,8,0" />
+                        </DockPanel>
                     </StackPanel>
 
                     <!-- Bottom Actions: Add Beat, Organize, Handoff -->

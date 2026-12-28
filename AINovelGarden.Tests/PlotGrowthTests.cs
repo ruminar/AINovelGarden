@@ -622,11 +622,15 @@ public sealed class PlotGrowthTests : IDisposable
 
         Assert.True(vm.IsPlotGrowthSubModeActive);
         Assert.Contains("ランドセル", vm.PlotCoreSeedPlot);
-        Assert.Single(vm.PlotBeats); // Core seed auto-created
+        Assert.Empty(vm.PlotBeats); // Editing/inheriting seed plot does NOT auto-create a beat
 
         // Customize scale
         vm.PlotTargetWordsPerEpisode = 3000;
         vm.PlotTargetEpisodeCount = 10;
+
+        // Expand seed plot with AI first
+        Assert.True(await vm.ExpandCoreSeedPlotAsync());
+        Assert.Single(vm.PlotBeats);
 
         // Ask AI to grow plot -> receives episode proposals, new character proposal, and creative invitations
         vm.PlotGrowthChatInput = "10話に育てるための新展開や新キャラを自由に提案して";
@@ -955,7 +959,7 @@ public sealed class PlotGrowthTests : IDisposable
         vm.ActiveConsultationSubMode = "PlotGrowth";
         Assert.Equal("作品A", vm.ConsultationTargetNovelTitle);
         Assert.Equal("作品Aだけの起点プロット", vm.PlotCoreSeedPlot);
-        Assert.Single(vm.PlotBeats);
+        Assert.Empty(vm.PlotBeats); // Inherited seed plot does NOT auto-create a beat
         vm.PlotGrowthChatInput = "作品Aの未送信チャット";
 
         // 2. Click Novel B in the left tree while staying in PlotGrowth!
@@ -1094,18 +1098,18 @@ public sealed class PlotGrowthTests : IDisposable
         Assert.Single(diskConsult.Concept.Characters);
         Assert.Empty(diskConsult.PendingProposals);
 
-        // 3. Clear unlocked in PlotGrowth sub-mode -> preserves core & locked beats, clears unlocked & auto-saves!
+        // 3. Clear unlocked in PlotGrowth sub-mode -> preserves locked beats, clears unlocked & auto-saves!
         vm.ActiveConsultationSubMode = "PlotGrowth";
         vm.ClearUnlockedPlotGrowthCommand.Execute(null);
-        Assert.Equal(2, vm.PlotBeats.Count);
-        Assert.Equal("核ビート", vm.PlotBeats[0].Title);
-        Assert.Equal("確定済みビート", vm.PlotBeats[1].Title);
+        Assert.Single(vm.PlotBeats);
+        Assert.Equal("確定済みビート", vm.PlotBeats[0].Title);
         Assert.Empty(vm.PlotPendingBeatProposals);
         Assert.Empty(vm.PlotPendingCharacterProposals);
         Assert.False(vm.HasPlotOrganizedStructure);
 
         var diskPlot = repo.LoadPlotGrowthSession(novel)!;
-        Assert.Equal(2, diskPlot.Beats.Count);
+        Assert.Single(diskPlot.Beats); // Only confirmed (locked) beat survives ClearUnlocked
+        Assert.Equal("確定済みビート", diskPlot.Beats[0].Title);
         Assert.Empty(diskPlot.PendingProposals);
         Assert.Empty(diskPlot.PendingCharacterProposals);
         Assert.Null(diskPlot.OrganizedStructure);
@@ -1249,6 +1253,49 @@ public sealed class PlotGrowthTests : IDisposable
     }
 
     [Fact]
+    public async Task ExpandCoreSeedPlot_DoesNotAutoSyncOnEdit_DecomposesWithoutForcingAllFiveActs_AndPreservesConfirmedBeatsOnReExpand()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        var novel = CreateNovel(repo, "桃太郎テスト");
+
+        var fakeAi = new ControlledPlotGrowthFakeAiService();
+        var vm = new MainViewModel(paths, aiService: fakeAi);
+        await vm.LoadWorkspaceAsync();
+        vm.SelectedNovel = vm.Novels.Single(n => n.Id == novel.Id);
+        vm.ActiveTab = "Consultation";
+        vm.ActiveConsultationSubMode = "PlotGrowth";
+
+        // 1. Typing into CoreSeedPlot MUST NOT auto-add beats
+        vm.PlotCoreSeedPlot = "桃から生まれた桃太郎が、犬猿雉を仲間に入れて鬼を退治する";
+        Assert.Empty(vm.PlotBeats);
+
+        // 2. Explicit AI expansion decomposes into 3 beats (Opening / Development / Climax) without forcing all 5 acts
+        Assert.True(await vm.ExpandCoreSeedPlotAsync());
+        Assert.Equal(3, vm.PlotBeats.Count);
+        Assert.Equal(PlotArcStage.Opening, vm.PlotBeats[0].ArcStage);
+        Assert.Equal(PlotArcStage.Development, vm.PlotBeats[1].ArcStage);
+        Assert.Equal(PlotArcStage.Climax, vm.PlotBeats[2].ArcStage);
+        Assert.All(vm.PlotBeats, b => Assert.False(b.IsConfirmed));
+
+        var progress = PlotGrowthService.ComputeProgress(repo.LoadPlotGrowthSession(novel)!);
+        Assert.Equal(3.0, progress.CurrentEpisodes);
+        Assert.Equal(1.0, progress.StageBalances.Single(s => s.Stage == PlotArcStage.Opening).CurrentEpisodes);
+        Assert.Equal(1.0, progress.StageBalances.Single(s => s.Stage == PlotArcStage.Development).CurrentEpisodes);
+        Assert.Equal(0.0, progress.StageBalances.Single(s => s.Stage == PlotArcStage.TurningPoint).CurrentEpisodes);
+        Assert.Equal(1.0, progress.StageBalances.Single(s => s.Stage == PlotArcStage.Climax).CurrentEpisodes);
+        Assert.Equal(0.0, progress.StageBalances.Single(s => s.Stage == PlotArcStage.Ending).CurrentEpisodes);
+
+        // 3. Lock beat 0 ("桃太郎の誕生") and edit its summary -> re-expanding MUST preserve the locked beat!
+        vm.PlotBeats[0].IsConfirmed = true;
+        vm.PlotBeats[0].Summary = "川上から流れてきた大きな桃から生まれる（確定版）";
+
+        vm.PlotCoreSeedPlot = "桃太郎の冒険（再展開）";
+        Assert.True(await vm.ExpandCoreSeedPlotAsync());
+        Assert.Contains(vm.PlotBeats, b => b.IsConfirmed && b.Summary.Contains("確定版"));
+    }
+
+    [Fact]
     public void ConsultationAndPlotGrowthViews_BindToMainViewModel_WithoutBindingExceptions()
     {
         Exception? staException = null;
@@ -1387,6 +1434,41 @@ public sealed class PlotGrowthTests : IDisposable
                         Personality = "真面目一徹だが動物には甘い",
                         SpeechStyle = "「校則違反だ！」",
                         StoryImpact = "ランドセルを咎める最初の壁になる"
+                    }
+                ]
+            });
+        }
+
+        public Task<PlotSeedExpandResult> ExpandSeedPlotAsync(
+            PlotSeedExpandRequest request,
+            AppSettings settings,
+            CancellationToken ct = default)
+        {
+            if (request.SeedPlot.Contains("桃太郎", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new PlotSeedExpandResult
+                {
+                    Summary = "桃太郎の核プロットを3つのビートへ分解しました。",
+                    Beats =
+                    [
+                        new PlotBeat { ArcStage = PlotArcStage.Opening, EstimatedEpisodes = 1.0, Title = "桃太郎の誕生", Summary = "桃から桃太郎が生まれる。" },
+                        new PlotBeat { ArcStage = PlotArcStage.Development, EstimatedEpisodes = 1.0, Title = "仲間との出会い", Summary = "犬・猿・雉を仲間に加える。" },
+                        new PlotBeat { ArcStage = PlotArcStage.Climax, EstimatedEpisodes = 1.0, Title = "鬼退治", Summary = "仲間とともに鬼を退治する。" }
+                    ]
+                });
+            }
+
+            return Task.FromResult(new PlotSeedExpandResult
+            {
+                Summary = "核プロットを1件のビートへ構造化しました。",
+                Beats =
+                [
+                    new PlotBeat
+                    {
+                        ArcStage = PlotArcStage.Opening,
+                        EstimatedEpisodes = 1.0,
+                        Title = "ランドセル登校と猫の切り抜け",
+                        Summary = request.SeedPlot
                     }
                 ]
             });

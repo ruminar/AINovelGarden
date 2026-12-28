@@ -1568,5 +1568,11 @@
   "Enum.BatchQueueItemStatus.CompletedWithWarnings": "완료(확인필요)",
   "Enum.BatchQueueItemStatus.Failed": "실패",
   "Enum.BatchQueueItemStatus.Canceled": "중단됨",
-  "Enum.BatchQueueItemStatus.Skipped": "건너뜀"
+  "Enum.BatchQueueItemStatus.Skipped": "건너뜀",
+  "PlotGrowth.Seed.ExpandButton": "AI로 핵심 플롯 전개",
+  "PlotGrowth.Seed.ExpandTip": "AI가 핵심 플롯 내용을 1개 이상의 구조화된 비트(5막 분류·화수)로 분해합니다. 확정된 비트는 보호됩니다.",
+  "PlotGrowth.Seed.ExpandHint": "입력만으로는 비트에 추가되지 않습니다. 버튼을 눌러 내용에 맞게 구조화하세요.",
+  "PlotGrowth.Status.ExpandingSeed": "AI가 핵심 플롯을 비트로 전개하고 있습니다...",
+  "PlotGrowth.Status.SeedExpanded": "핵심 플롯을 {0}개의 비트로 전개했습니다(확정된 비트 유지).",
+  "PlotGrowth.Status.SeedExpandEmpty": "전개할 핵심 플롯을 입력해 주세요."
 }
