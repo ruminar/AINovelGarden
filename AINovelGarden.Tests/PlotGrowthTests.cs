@@ -893,13 +893,16 @@ public sealed class PlotGrowthTests : IDisposable
         Assert.Equal(epB2.Id, vm.SelectedEpisode?.Id);
         Assert.Equal("Illustrations", vm.ActiveTab);
 
-        // Batch tab is NOT special-cased: clicking a novel from Batch opens LastNovelScopeTab, clicking a story opens LastEpisodeScopeTab
+        // 0.1.10+: Batch tab IS part of Novel-scope tab memory; clicking a novel opens Batch -> Prepare for that novel
         vm.ActiveTab = "Batch";
+        vm.ActiveBatchSubTab = "Execute";
         Assert.Equal("Batch", vm.ActiveTab);
+        Assert.Equal("Batch", vm.LastNovelScopeTab);
         vm.ActivateTreeNode(nodeA);
         Assert.Equal(novelA.Id, vm.SelectedNovel?.Id);
         Assert.Null(vm.SelectedEpisode);
-        Assert.Equal("Consultation", vm.ActiveTab);
+        Assert.Equal("Batch", vm.ActiveTab);
+        Assert.True(vm.IsBatchPrepareActive);
 
         // Manually clicking Writing after selecting Novel A restores Novel A's remembered recent episode (epA2, NOT epA1!)
         vm.ActiveTab = "Writing";

@@ -432,6 +432,59 @@ public sealed class MultiNovelBatchTests : IDisposable
     }
 
     [Fact]
+    public async Task ExplorerNavigation_IncludesBatchInLastNovelScopeTab_OpensPrepareOnNovelOrChapter_AndPreservesSubTabOnTopTabClick()
+    {
+        var paths = new PortablePathService(_root);
+        var repo = new WorkspaceRepository(paths);
+        repo.SaveSettings(CreateOllamaSettings());
+
+        var novelA = CreateNovelWithUnwrittenEpisodes(repo, "ナビ作品A", 1, out var epsA);
+        repo.SaveEpisode(novelA, epsA[0]);
+        var novelB = CreateNovelWithUnwrittenEpisodes(repo, "ナビ作品B", 1, out var epsB);
+        repo.SaveEpisode(novelB, epsB[0]);
+
+        var vm = new MainViewModel(paths, aiService: new FakeMultiBatchAiService(), ollamaClient: new FakeOllamaClient());
+        await vm.LoadWorkspaceAsync();
+
+        var nodeA = vm.ExplorerTreeRoots.Single(n => n.Novel?.Id == novelA.Id);
+        var nodeB = vm.ExplorerTreeRoots.Single(n => n.Novel?.Id == novelB.Id);
+        var chBNode = nodeB.Children.Single(c => c.Kind == ExplorerNodeKind.Chapter);
+        var epBNode = chBNode.Children.Single(e => e.Episode?.Id == epsB[0].Id);
+
+        // Enter Batch -> Execute
+        vm.ActiveTab = "Batch";
+        vm.ActiveBatchSubTab = "Execute";
+        Assert.Equal("Batch", vm.LastNovelScopeTab);
+
+        // Clicking Novel A in tree -> opens Batch -> Prepare for Novel A
+        vm.ActivateTreeNode(nodeA);
+        Assert.Equal(novelA.Id, vm.SelectedNovel?.Id);
+        Assert.Equal("Batch", vm.ActiveTab);
+        Assert.True(vm.IsBatchPrepareActive);
+        Assert.Equal(novelA.Id, vm.CurrentBatchPlanDraft?.NovelId);
+
+        // Clicking an episode -> opens LastEpisodeScopeTab (Revision)
+        vm.ActiveTab = "Revision";
+        vm.ActivateTreeNode(epBNode);
+        Assert.Equal(epsB[0].Id, vm.SelectedEpisode?.Id);
+        Assert.Equal("Revision", vm.ActiveTab);
+
+        // Clicking Chapter of Novel B -> returns to Batch -> Prepare for Novel B
+        vm.ActivateTreeNode(chBNode);
+        Assert.Equal(novelB.Id, vm.SelectedNovel?.Id);
+        Assert.Equal("Batch", vm.ActiveTab);
+        Assert.True(vm.IsBatchPrepareActive);
+        Assert.Equal(novelB.Id, vm.CurrentBatchPlanDraft?.NovelId);
+
+        // Switch to Execute, view an episode, then click top Batch tab -> preserves Execute!
+        vm.ActiveBatchSubTab = "Execute";
+        vm.ActivateTreeNode(epBNode);
+        Assert.Equal("Revision", vm.ActiveTab);
+        vm.ActiveTab = "Batch";
+        Assert.True(vm.IsBatchExecuteActive);
+    }
+
+    [Fact]
     public void BatchErrorClassifier_DistinguishesGlobalVsNovelSpecificErrors()
     {
         Assert.Equal(BatchErrorSeverity.GlobalHalt, BatchErrorClassifier.Classify(new HttpRequestException("Connection refused")));

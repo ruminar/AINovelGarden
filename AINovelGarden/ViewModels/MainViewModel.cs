@@ -71,7 +71,7 @@ public sealed partial class MainViewModel : ObservableObject
     public event EventHandler<(int Start, int Length)>? SelectEditorRangeRequested;
     public Func<Task>? CheckForUpdatesHandlerAsync { get; set; }
 
-    public static bool IsNovelScopeTab(string? tab) => tab is "Consultation" or "Bible";
+    public static bool IsNovelScopeTab(string? tab) => tab is "Consultation" or "Bible" or "Batch";
     public static bool IsEpisodeScopeTab(string? tab) => tab is "Writing" or "Revision" or "Illustrations" or "Preview";
 
     private static string NormalizeNovelScopeTab(string? tab) =>
