@@ -38,6 +38,8 @@ public interface INovelAiService
         => throw new NotSupportedException("Plot chapter organization is not implemented by this AI service.");
     Task<RevisionAiResponse> GenerateRevisionSlotsAsync(RevisionModeRequest request, AppSettings settings, CancellationToken ct = default)
         => throw new NotSupportedException("Revision mode slot generation is not implemented by this AI service.");
+    Task<CharacterProfileCompletionResult> CompleteCharacterProfileAsync(CharacterProfileCompletionRequest request, AppSettings settings, CancellationToken ct = default)
+        => throw new NotSupportedException("Character profile completion is not implemented by this AI service.");
 }
 
 public interface IAiGenerationStatusReporter
@@ -929,6 +931,107 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         var prompt = BuildPlotOrganizeStructurePrompt(request);
         var raw = await InvokeTextAiAsync(prompt, PlotOrganizeStructureJsonSchema, settings, ct);
         return ParsePlotOrganizeStructureResult(raw, request.TargetWordsPerEpisode);
+    }
+
+    private const string CharacterProfileCompletionJsonSchema = """
+{
+  "type": "object",
+  "properties": {
+    "reading": { "type": "string" },
+    "role": { "type": "string" },
+    "ageOrGeneration": { "type": "string" },
+    "gender": { "type": "string" },
+    "species": { "type": "string" },
+    "appearance": { "type": "string" },
+    "personality": { "type": "string" },
+    "speechStyle": { "type": "string" },
+    "abilities": { "type": "string" },
+    "currentStatusAndChanges": { "type": "string" }
+  }
+}
+""";
+
+    public async Task<CharacterProfileCompletionResult> CompleteCharacterProfileAsync(
+        CharacterProfileCompletionRequest request,
+        AppSettings settings,
+        CancellationToken ct = default)
+    {
+        var prompt = BuildCharacterProfileCompletionPrompt(request);
+        var raw = await InvokeTextAiAsync(prompt, CharacterProfileCompletionJsonSchema, settings, ct);
+        return ParseCharacterProfileCompletionResult(raw);
+    }
+
+    public static string BuildCharacterProfileCompletionPrompt(CharacterProfileCompletionRequest request)
+    {
+        var loc = LocalizationService.Instance;
+        var bibleContext = StoryBibleService.BuildPromptContext(request.Novel, includeResolvedForeshadowing: false);
+        var c = request.TargetCharacter;
+        var emptyTag = loc.GetPrompt("Common.Unspecified");
+
+        var currentProfile = new System.Text.StringBuilder();
+        currentProfile.AppendLine($"- name: {(string.IsNullOrWhiteSpace(c.Name) ? emptyTag : c.Name)}");
+        currentProfile.AppendLine($"- reading: {(string.IsNullOrWhiteSpace(c.Reading) ? emptyTag : c.Reading)}");
+        currentProfile.AppendLine($"- role: {(string.IsNullOrWhiteSpace(c.Role) ? emptyTag : c.Role)}");
+        currentProfile.AppendLine($"- ageOrGeneration: {(string.IsNullOrWhiteSpace(c.AgeOrGeneration) ? emptyTag : c.AgeOrGeneration)}");
+        currentProfile.AppendLine($"- gender: {(string.IsNullOrWhiteSpace(c.Gender) ? emptyTag : c.Gender)}");
+        currentProfile.AppendLine($"- species: {(string.IsNullOrWhiteSpace(c.Species) ? emptyTag : c.Species)}");
+        currentProfile.AppendLine($"- appearance: {(string.IsNullOrWhiteSpace(c.Appearance) ? emptyTag : c.Appearance)}");
+        currentProfile.AppendLine($"- personality: {(string.IsNullOrWhiteSpace(c.Personality) ? emptyTag : c.Personality)}");
+        currentProfile.AppendLine($"- speechStyle: {(string.IsNullOrWhiteSpace(c.SpeechStyle) ? emptyTag : c.SpeechStyle)}");
+        currentProfile.AppendLine($"- abilities: {(string.IsNullOrWhiteSpace(c.Abilities) ? emptyTag : c.Abilities)}");
+        currentProfile.AppendLine($"- currentStatusAndChanges: {(string.IsNullOrWhiteSpace(c.CurrentStatusAndChanges) ? emptyTag : c.CurrentStatusAndChanges)}");
+
+        var consultBlock = string.IsNullOrWhiteSpace(request.ConsultationContextSummary)
+            ? emptyTag
+            : request.ConsultationContextSummary.Trim();
+
+        return loc.FormatPrompt(
+            "Bible.CharacterComplete.Prompt",
+            bibleContext,
+            consultBlock,
+            currentProfile.ToString().TrimEnd());
+    }
+
+    public static CharacterProfileCompletionResult ParseCharacterProfileCompletionResult(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        var json = ExtractJsonBlock(raw);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+            }
+
+            var root = doc.RootElement;
+            return new CharacterProfileCompletionResult
+            {
+                Reading = TryGetStringProperty(root, "reading")?.Trim() ?? string.Empty,
+                Role = TryGetStringProperty(root, "role")?.Trim() ?? string.Empty,
+                AgeOrGeneration = TryGetStringProperty(root, "ageOrGeneration")?.Trim() ?? string.Empty,
+                Gender = TryGetStringProperty(root, "gender")?.Trim() ?? string.Empty,
+                Species = TryGetStringProperty(root, "species")?.Trim() ?? string.Empty,
+                Appearance = TryGetStringProperty(root, "appearance")?.Trim() ?? string.Empty,
+                Personality = TryGetStringProperty(root, "personality")?.Trim() ?? string.Empty,
+                SpeechStyle = TryGetStringProperty(root, "speechStyle")?.Trim() ?? string.Empty,
+                Abilities = TryGetStringProperty(root, "abilities")?.Trim() ?? string.Empty,
+                CurrentStatusAndChanges = TryGetStringProperty(root, "currentStatusAndChanges")?.Trim() ?? string.Empty
+            };
+        }
+        catch (JsonException)
+        {
+            throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
+        }
     }
 
     public async Task<RevisionAiResponse> GenerateRevisionSlotsAsync(

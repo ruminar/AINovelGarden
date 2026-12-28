@@ -23,6 +23,32 @@ public partial class StoryBibleView : UserControl
         InitializeComponent();
     }
 
+    private void StoryBibleView_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.IsRepeat ||
+            e.Key != Key.V ||
+            (Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control ||
+            (Keyboard.Modifiers & (ModifierKeys.Alt | ModifierKeys.Shift)) != 0)
+        {
+            return;
+        }
+
+        if (DataContext is not MainViewModel vm ||
+            !vm.IsBibleCharactersActive ||
+            vm.SelectedCharacter is null ||
+            vm.IsSelectedNovelLockedByBatch)
+        {
+            return;
+        }
+
+        var isTextInput = Keyboard.FocusedElement is TextBoxBase;
+        if (ClipboardImageService.HasPasteableImage(ignoreIfTextPresent: isTextInput))
+        {
+            vm.PasteCharacterReferenceImageFromClipboard();
+            e.Handled = true;
+        }
+    }
+
     private void CharacterCard_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         if (sender is not FrameworkElement container ||

@@ -1,7 +1,8 @@
 <UserControl x:Class="AINovelGarden.Views.IllustrationsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:infra="clr-namespace:AINovelGarden.Infrastructure">
+             xmlns:infra="clr-namespace:AINovelGarden.Infrastructure"
+             PreviewKeyDown="IllustrationsView_PreviewKeyDown">
     <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -313,6 +314,17 @@
                                                     Padding="10,6"
                                                     Command="{Binding DataContext.PickFromEpisodeImagesCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                                         </Grid>
+
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Padding="10,6"
+                                                Margin="0,8,0,0"
+                                                ToolTip="{infra:Loc Clipboard.PasteImageTip}"
+                                                Command="{Binding DataContext.PasteIllustrationImageFromClipboardCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                <TextBlock Text="📋 " />
+                                                <TextBlock Text="{infra:Loc Clipboard.PasteIllustrationButton}" />
+                                            </StackPanel>
+                                        </Button>
 
                                         <TextBlock Text="{Binding ComfyUiDispatchedInfo}"
                                                    Visibility="{Binding HasComfyUiDispatchedInfo, Converter={StaticResource BoolToVis}}"

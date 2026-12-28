@@ -263,6 +263,24 @@ public sealed class CharacterItemViewModel : ReorderableBibleItemViewModel
         set { if (Model.Role != value) { Model.Role = value; OnPropertyChanged(); } }
     }
 
+    public string AgeOrGeneration
+    {
+        get => Model.AgeOrGeneration;
+        set { var v = value ?? string.Empty; if (Model.AgeOrGeneration != v) { Model.AgeOrGeneration = v; OnPropertyChanged(); } }
+    }
+
+    public string Gender
+    {
+        get => Model.Gender;
+        set { var v = value ?? string.Empty; if (Model.Gender != v) { Model.Gender = v; OnPropertyChanged(); } }
+    }
+
+    public string Species
+    {
+        get => Model.Species;
+        set { var v = value ?? string.Empty; if (Model.Species != v) { Model.Species = v; OnPropertyChanged(); } }
+    }
+
     public string Appearance
     {
         get => Model.Appearance;
@@ -298,6 +316,24 @@ public sealed class CharacterItemViewModel : ReorderableBibleItemViewModel
     public int LinkedAssetCount => Model.ReferenceAssetIds.Count;
 
     public void RefreshAssetCount() => OnPropertyChanged(nameof(LinkedAssetCount));
+    public void NotifyAllFieldsChanged()
+    {
+        OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(ScopeDisplayName));
+        OnPropertyChanged(nameof(Reading));
+        OnPropertyChanged(nameof(Role));
+        OnPropertyChanged(nameof(AgeOrGeneration));
+        OnPropertyChanged(nameof(Gender));
+        OnPropertyChanged(nameof(Species));
+        OnPropertyChanged(nameof(Appearance));
+        OnPropertyChanged(nameof(Personality));
+        OnPropertyChanged(nameof(SpeechStyle));
+        OnPropertyChanged(nameof(Abilities));
+        OnPropertyChanged(nameof(CurrentStatusAndChanges));
+        OnPropertyChanged(nameof(LinkedAssetCount));
+    }
+
     public void NotifyLanguageChanged()
     {
         OnPropertyChanged(nameof(DisplayName));

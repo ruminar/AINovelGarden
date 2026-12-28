@@ -175,6 +175,7 @@ public static class BatchContextBuilder
         foreach (var c in novel.Bible.Characters.Where(c => c.IsEnabled))
         {
             sb.Append("C|").Append(c.Name).Append('|').Append(c.Role).Append('|')
+              .Append(c.AgeOrGeneration).Append('|').Append(c.Gender).Append('|').Append(c.Species).Append('|')
               .Append(c.Appearance).Append('|').Append(c.Personality).Append('|')
               .Append(c.SpeechStyle).Append('|').Append(c.Abilities).Append('|')
               .Append(c.CurrentStatusAndChanges).Append('\n');

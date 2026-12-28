@@ -1076,6 +1076,7 @@ public sealed partial class MainViewModel : ObservableObject
         InitializeIllustrationPlacementCommands();
         InitializeNovelImportCommands();
         InitializeComfyUiSupport();
+        InitializeCharacterAndClipboardCommands();
 
         ThemeService.EffectiveThemeChanged += (_, isDark) =>
         {

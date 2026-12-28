@@ -92,6 +92,12 @@ public static class StoryBibleService
             {
                 var reading = string.IsNullOrWhiteSpace(c.Reading) ? string.Empty : $" ({c.Reading})";
                 sb.AppendLine($"- **{c.DisplayName}{reading}** [{c.Role}]");
+                if (!string.IsNullOrWhiteSpace(c.AgeOrGeneration))
+                    sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.CharAge", c.AgeOrGeneration) : $"  - Age/Generation: {c.AgeOrGeneration}");
+                if (!string.IsNullOrWhiteSpace(c.Gender))
+                    sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.CharGender", c.Gender) : $"  - Gender: {c.Gender}");
+                if (!string.IsNullOrWhiteSpace(c.Species))
+                    sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.CharSpecies", c.Species) : $"  - Species: {c.Species}");
                 if (!string.IsNullOrWhiteSpace(c.Appearance))
                     sb.AppendLine(useLocalizedHeadings ? loc.FormatPrompt("Bible.Context.CharAppearance", c.Appearance) : $"  - Appearance: {c.Appearance}");
                 if (!string.IsNullOrWhiteSpace(c.Personality))
@@ -218,6 +224,9 @@ public static class StoryBibleService
                 var disabledTag = c.IsEnabled ? "" : $" ({loc.Get("Bible.Char.DisabledBadge")})";
                 sb.AppendLine($"### {c.DisplayName}{reading}{mgmt}{disabledTag}");
                 if (!string.IsNullOrWhiteSpace(c.Role)) sb.AppendLine(loc.Format("Service.BibleMdRole", c.Role));
+                if (!string.IsNullOrWhiteSpace(c.AgeOrGeneration)) sb.AppendLine(loc.Format("Service.BibleMdAge", c.AgeOrGeneration));
+                if (!string.IsNullOrWhiteSpace(c.Gender)) sb.AppendLine(loc.Format("Service.BibleMdGender", c.Gender));
+                if (!string.IsNullOrWhiteSpace(c.Species)) sb.AppendLine(loc.Format("Service.BibleMdSpecies", c.Species));
                 if (!string.IsNullOrWhiteSpace(c.Appearance)) sb.AppendLine(loc.Format("Service.BibleMdAppearance", c.Appearance));
                 if (!string.IsNullOrWhiteSpace(c.Personality)) sb.AppendLine(loc.Format("Service.BibleMdPersonality", c.Personality));
                 if (!string.IsNullOrWhiteSpace(c.SpeechStyle)) sb.AppendLine(loc.Format("Service.BibleMdSpeech", c.SpeechStyle));
@@ -295,6 +304,123 @@ public static class StoryBibleService
         }
 
         return sb.ToString().TrimEnd() + "\n";
+    }
+
+    /// <summary>
+    /// Applies AI-generated character completion strictly to BLANK fields only,
+    /// preserving every field the user has already filled in.
+    /// </summary>
+    public static int ApplyCharacterCompletion(
+        CharacterProfile target,
+        CharacterProfileCompletionResult completion)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(completion);
+
+        var filled = 0;
+        if (string.IsNullOrWhiteSpace(target.Reading) && !string.IsNullOrWhiteSpace(completion.Reading))
+        {
+            target.Reading = completion.Reading.Trim();
+            filled++;
+        }
+        if (string.IsNullOrWhiteSpace(target.Role) && !string.IsNullOrWhiteSpace(completion.Role))
+        {
+            target.Role = completion.Role.Trim();
+            filled++;
+        }
+        if (string.IsNullOrWhiteSpace(target.AgeOrGeneration) && !string.IsNullOrWhiteSpace(completion.AgeOrGeneration))
+        {
+            target.AgeOrGeneration = completion.AgeOrGeneration.Trim();
+            filled++;
+        }
+        if (string.IsNullOrWhiteSpace(target.Gender) && !string.IsNullOrWhiteSpace(completion.Gender))
+        {
+            target.Gender = completion.Gender.Trim();
+            filled++;
+        }
+        if (string.IsNullOrWhiteSpace(target.Species) && !string.IsNullOrWhiteSpace(completion.Species))
+        {
+            target.Species = completion.Species.Trim();
+            filled++;
+        }
+        if (string.IsNullOrWhiteSpace(target.Appearance) && !string.IsNullOrWhiteSpace(completion.Appearance))
+        {
+            target.Appearance = completion.Appearance.Trim();
+            filled++;
+        }
+        if (string.IsNullOrWhiteSpace(target.Personality) && !string.IsNullOrWhiteSpace(completion.Personality))
+        {
+            target.Personality = completion.Personality.Trim();
+            filled++;
+        }
+        if (string.IsNullOrWhiteSpace(target.SpeechStyle) && !string.IsNullOrWhiteSpace(completion.SpeechStyle))
+        {
+            target.SpeechStyle = completion.SpeechStyle.Trim();
+            filled++;
+        }
+        if (string.IsNullOrWhiteSpace(target.Abilities) && !string.IsNullOrWhiteSpace(completion.Abilities))
+        {
+            target.Abilities = completion.Abilities.Trim();
+            filled++;
+        }
+        if (string.IsNullOrWhiteSpace(target.CurrentStatusAndChanges) && !string.IsNullOrWhiteSpace(completion.CurrentStatusAndChanges))
+        {
+            target.CurrentStatusAndChanges = completion.CurrentStatusAndChanges.Trim();
+            filled++;
+        }
+        return filled;
+    }
+
+    /// <summary>
+    /// Builds an editable default Nano Banana character sheet prompt from the character's
+    /// profile (appearance, age/generation, gender, species, role, personality) and novel art style.
+    /// </summary>
+    public static string BuildCharacterSheetDefaultPrompt(
+        NovelProject novel,
+        CharacterProfile character,
+        string? fallbackArtStyle = null)
+    {
+        var loc = LocalizationService.Instance;
+        var details = new List<string>();
+
+        if (!string.IsNullOrWhiteSpace(character.Appearance))
+            details.Add(character.Appearance.Trim());
+
+        var traits = new List<string>();
+        if (!string.IsNullOrWhiteSpace(character.Role)) traits.Add(character.Role.Trim());
+        if (!string.IsNullOrWhiteSpace(character.AgeOrGeneration)) traits.Add(character.AgeOrGeneration.Trim());
+        if (!string.IsNullOrWhiteSpace(character.Gender)) traits.Add(character.Gender.Trim());
+        if (!string.IsNullOrWhiteSpace(character.Species)) traits.Add(character.Species.Trim());
+        if (traits.Count > 0)
+            details.Add(string.Join(" / ", traits));
+
+        if (!string.IsNullOrWhiteSpace(character.Personality))
+            details.Add(character.Personality.Trim());
+
+        var artStyle = !string.IsNullOrWhiteSpace(novel.Bible.ArtStyleHint)
+            ? novel.Bible.ArtStyleHint.Trim()
+            : (fallbackArtStyle ?? string.Empty).Trim();
+
+        var sb = new StringBuilder();
+        if (details.Count > 0)
+        {
+            sb.AppendLine(string.Join(" ", details));
+            sb.AppendLine();
+        }
+        else
+        {
+            sb.AppendLine(character.DisplayName);
+            sb.AppendLine();
+        }
+
+        sb.Append(loc.Get("Bible.CharSheet.DefaultFraming"));
+        if (!string.IsNullOrWhiteSpace(artStyle))
+        {
+            sb.AppendLine();
+            sb.Append(loc.Format("Bible.CharSheet.ArtStyleLine", artStyle));
+        }
+
+        return sb.ToString().Trim();
     }
 
     /// <summary>

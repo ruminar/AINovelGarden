@@ -58,6 +58,9 @@ public sealed class CharacterProfile
 
     public string Reading { get; set; } = string.Empty;
     public string Role { get; set; } = string.Empty;
+    public string AgeOrGeneration { get; set; } = string.Empty;
+    public string Gender { get; set; } = string.Empty;
+    public string Species { get; set; } = string.Empty;
     public string Appearance { get; set; } = string.Empty;
     public string Personality { get; set; } = string.Empty;
     public string SpeechStyle { get; set; } = string.Empty;
@@ -76,6 +79,36 @@ public sealed class CharacterProfile
     public string ScopeDisplayName => string.IsNullOrWhiteSpace(ManagementLabel)
         ? DisplayName
         : $"{DisplayName} [{ManagementLabel.Trim()}]";
+}
+
+public sealed class CharacterProfileCompletionRequest
+{
+    public required NovelProject Novel { get; set; }
+    public required CharacterProfile TargetCharacter { get; set; }
+    public string? ConsultationContextSummary { get; set; }
+}
+
+public sealed class CharacterProfileCompletionResult
+{
+    public string Reading { get; set; } = string.Empty;
+    public string Role { get; set; } = string.Empty;
+    public string AgeOrGeneration { get; set; } = string.Empty;
+    public string Gender { get; set; } = string.Empty;
+    public string Species { get; set; } = string.Empty;
+    public string Appearance { get; set; } = string.Empty;
+    public string Personality { get; set; } = string.Empty;
+    public string SpeechStyle { get; set; } = string.Empty;
+    public string Abilities { get; set; } = string.Empty;
+    public string CurrentStatusAndChanges { get; set; } = string.Empty;
+}
+
+public sealed class CharacterSheetGenerationOptions
+{
+    public string Prompt { get; set; } = string.Empty;
+    public string AdditionalInstruction { get; set; } = string.Empty;
+    public bool AppendAdditionalToAppearance { get; set; }
+    public bool UseLinkedReferenceAssets { get; set; } = true;
+    public string AspectRatio { get; set; } = "16:9";
 }
 
 public sealed class CharacterRelationship
