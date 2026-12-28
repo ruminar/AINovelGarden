@@ -15,6 +15,7 @@ namespace AINovelGarden.Models;
 [JsonSerializable(typeof(NovelEpisode))]
 [JsonSerializable(typeof(BatchPlanDraft))]
 [JsonSerializable(typeof(BatchRunState))]
+[JsonSerializable(typeof(BatchQueueState))]
 [JsonSerializable(typeof(ConsultationSession))]
 [JsonSerializable(typeof(PlotGrowthSession))]
 [JsonSerializable(typeof(EpisodeRevisionState))]

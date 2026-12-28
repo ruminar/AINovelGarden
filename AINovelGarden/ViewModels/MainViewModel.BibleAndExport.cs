@@ -827,8 +827,11 @@ public sealed partial class MainViewModel
 
         RebuildBatchChapterModeOptions();
         foreach (var bi in BatchPlanItems) bi.NotifyAllDisplayProperties();
+        foreach (var qi in BatchQueueItems) qi.NotifyAll();
         UpdateBatchBannersFromState();
+        UpdateBatchQueueHeadlineFromState();
         NotifyBatchSummaryOnly();
+        NotifyAllBatchQueueProperties();
 
         foreach (var n in Novels) n.NotifyChanged();
         foreach (var c in CurrentChapters) c.NotifyChanged();

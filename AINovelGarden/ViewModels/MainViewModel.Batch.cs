@@ -315,6 +315,7 @@ public sealed partial class MainViewModel
     private void InitializeBatchCommands()
     {
         RebuildBatchChapterModeOptions();
+        InitializeBatchQueueCommands();
 
         ProposeBatchOutlineCommand = new AsyncRelayCommand(
             ProposeBatchOutlineAsync,
@@ -388,6 +389,7 @@ public sealed partial class MainViewModel
 
     internal void EnsureBatchWorkspaceLoaded(bool forceReload = false)
     {
+        EnsureBatchQueueLoaded(forceReload);
         if (SelectedNovel is null)
         {
             _batchLoadedNovelId = null;
@@ -1419,6 +1421,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(BatchTargetTotalCount));
         OnPropertyChanged(nameof(BatchProgressPercent));
         OnPropertyChanged(nameof(HasUncommittedDraftRows));
+        NotifyAllBatchQueueProperties();
         NotifyBatchLockAndControlStates();
     }
 
@@ -1449,6 +1452,12 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(CanEditPlotGrowth));
         OnPropertyChanged(nameof(CanSendPlotGrowthChat));
         OnPropertyChanged(nameof(CanApplyRedundancySuggestions));
+        OnPropertyChanged(nameof(CanRegisterCurrentNovelToBatchQueue));
+        OnPropertyChanged(nameof(CanStartBatchQueue));
+        OnPropertyChanged(nameof(CanPauseBatchQueue));
+        OnPropertyChanged(nameof(CanResumeBatchQueue));
+        OnPropertyChanged(nameof(CanCancelBatchQueue));
+        OnPropertyChanged(nameof(CanModifyBatchQueue));
         RelayCommand.RaiseCanExecuteChanged();
     }
 
