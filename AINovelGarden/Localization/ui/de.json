@@ -1574,5 +1574,6 @@
   "PlotGrowth.Seed.ExpandHint": "Eingaben erzeugen nicht sofort Beats. Klicken Sie, um den Kernplot zu strukturieren.",
   "PlotGrowth.Status.ExpandingSeed": "KI strukturiert den Kernplot in Beats...",
   "PlotGrowth.Status.SeedExpanded": "Kernplot in {0} Beats strukturiert (bestätigte Beats erhalten).",
-  "PlotGrowth.Status.SeedExpandEmpty": "Bitte geben Sie zuerst einen Kernplot ein."
+  "PlotGrowth.Status.SeedExpandEmpty": "Bitte geben Sie zuerst einen Kernplot ein.",
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "Kernplot in {0} Beats strukturiert und {1} Figuren vorgeschlagen (bestätigte Beats erhalten)."
 }

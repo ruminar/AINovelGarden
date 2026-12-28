@@ -1574,5 +1574,6 @@
   "PlotGrowth.Seed.ExpandHint": "Digitar não adiciona eventos imediatamente. Clique para estruturar o enredo.",
   "PlotGrowth.Status.ExpandingSeed": "A IA está estruturando o enredo base em eventos...",
   "PlotGrowth.Status.SeedExpanded": "Enredo base estruturado em {0} eventos (confirmados preservados).",
-  "PlotGrowth.Status.SeedExpandEmpty": "Digite um enredo base para estruturar."
+  "PlotGrowth.Status.SeedExpandEmpty": "Digite um enredo base para estruturar.",
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "Enredo base estruturado em {0} eventos e {1} personagens propostos (confirmados preservados)."
 }

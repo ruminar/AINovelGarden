@@ -340,4 +340,5 @@ public sealed class PlotSeedExpandResult
 {
     public string Summary { get; set; } = string.Empty;
     public List<PlotBeat> Beats { get; set; } = [];
+    public List<PlotCharacterProposal> CharacterProposals { get; set; } = [];
 }

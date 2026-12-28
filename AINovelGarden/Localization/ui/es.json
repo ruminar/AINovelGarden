@@ -1574,5 +1574,6 @@
   "PlotGrowth.Seed.ExpandHint": "Escribir no añade escenas al instante. Pulsa el botón para estructurar la trama.",
   "PlotGrowth.Status.ExpandingSeed": "La IA está desglosando la trama base en escenas...",
   "PlotGrowth.Status.SeedExpanded": "Trama base desglosada en {0} escenas (escenas confirmadas conservadas).",
-  "PlotGrowth.Status.SeedExpandEmpty": "Introduce una trama base para desglosar."
+  "PlotGrowth.Status.SeedExpandEmpty": "Introduce una trama base para desglosar.",
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "Trama base desglosada en {0} escenas y {1} personajes propuestos (escenas confirmadas conservadas)."
 }

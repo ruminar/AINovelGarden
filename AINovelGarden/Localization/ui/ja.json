@@ -1574,5 +1574,6 @@
   "PlotGrowth.Seed.ExpandHint": "入力しただけではビートへ追加されません。ボタンを押すと内容に応じて構造化されます。",
   "PlotGrowth.Status.ExpandingSeed": "AIが核プロットをビートへ展開しています...",
   "PlotGrowth.Status.SeedExpanded": "核プロットを {0} 件のビートへ展開しました（確定済みビートは保持）。",
-  "PlotGrowth.Status.SeedExpandEmpty": "展開する核プロットを入力してください。"
+  "PlotGrowth.Status.SeedExpandEmpty": "展開する核プロットを入力してください。",
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "核プロットを {0} 件のビートへ展開し、登場人物 {1} 名を提案しました（確定済みビートは保持）。"
 }

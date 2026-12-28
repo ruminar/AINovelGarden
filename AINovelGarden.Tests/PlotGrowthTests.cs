@@ -1258,6 +1258,8 @@ public sealed class PlotGrowthTests : IDisposable
         var paths = new PortablePathService(_root);
         var repo = new WorkspaceRepository(paths);
         var novel = CreateNovel(repo, "桃太郎テスト");
+        novel.Bible.Characters.Add(new CharacterProfile { Name = "既存登録キャラ", Role = "設定資料に登録済み", IsEnabled = true });
+        repo.SaveNovel(novel, []);
 
         var fakeAi = new ControlledPlotGrowthFakeAiService();
         var vm = new MainViewModel(paths, aiService: fakeAi);
@@ -1270,9 +1272,17 @@ public sealed class PlotGrowthTests : IDisposable
         vm.PlotCoreSeedPlot = "桃から生まれた桃太郎が、犬猿雉を仲間に入れて鬼を退治する";
         Assert.Empty(vm.PlotBeats);
 
-        // 2. Explicit AI expansion decomposes into 3 beats (Opening / Development / Climax) without forcing all 5 acts
+        // 2. Explicit AI expansion decomposes into 3 beats (Opening / Development / Climax) AND proposes non-duplicate seed characters!
         Assert.True(await vm.ExpandCoreSeedPlotAsync());
         Assert.Equal(3, vm.PlotBeats.Count);
+        Assert.Single(vm.PlotPendingCharacterProposals); // "桃太郎" proposed, "既存登録キャラ" deduplicated!
+        Assert.Equal("桃太郎", vm.PlotPendingCharacterProposals[0].Name);
+
+        // Adopt proposed seed character -> moves to PlotAdoptedCharacters
+        vm.AdoptPlotCharacterProposalCommand.Execute(vm.PlotPendingCharacterProposals[0]);
+        Assert.Empty(vm.PlotPendingCharacterProposals);
+        Assert.Single(vm.PlotAdoptedCharacters);
+        Assert.Equal("桃太郎", vm.PlotAdoptedCharacters[0].Name);
         Assert.Equal(PlotArcStage.Opening, vm.PlotBeats[0].ArcStage);
         Assert.Equal(PlotArcStage.Development, vm.PlotBeats[1].ArcStage);
         Assert.Equal(PlotArcStage.Climax, vm.PlotBeats[2].ArcStage);
@@ -1293,6 +1303,8 @@ public sealed class PlotGrowthTests : IDisposable
         vm.PlotCoreSeedPlot = "桃太郎の冒険（再展開）";
         Assert.True(await vm.ExpandCoreSeedPlotAsync());
         Assert.Contains(vm.PlotBeats, b => b.IsConfirmed && b.Summary.Contains("確定版"));
+        // Re-expanding MUST NOT re-propose already-adopted "桃太郎"
+        Assert.Empty(vm.PlotPendingCharacterProposals);
     }
 
     [Fact]
@@ -1454,6 +1466,11 @@ public sealed class PlotGrowthTests : IDisposable
                         new PlotBeat { ArcStage = PlotArcStage.Opening, EstimatedEpisodes = 1.0, Title = "桃太郎の誕生", Summary = "桃から桃太郎が生まれる。" },
                         new PlotBeat { ArcStage = PlotArcStage.Development, EstimatedEpisodes = 1.0, Title = "仲間との出会い", Summary = "犬・猿・雉を仲間に加える。" },
                         new PlotBeat { ArcStage = PlotArcStage.Climax, EstimatedEpisodes = 1.0, Title = "鬼退治", Summary = "仲間とともに鬼を退治する。" }
+                    ],
+                    CharacterProposals =
+                    [
+                        new PlotCharacterProposal { Name = "桃太郎", Reading = "ももたろう", Role = "主人公", StoryImpact = "桃から生まれ、鬼退治へ向かう主人公" },
+                        new PlotCharacterProposal { Name = "既存登録キャラ", Role = "重複除外テスト" }
                     ]
                 });
             }

@@ -178,6 +178,70 @@ public static class PlotGrowthService
         return added;
     }
 
+    /// <summary>
+    /// Enqueues characters explicitly extracted from the seed plot into PendingCharacterProposals,
+    /// skipping any character already present in AdoptedCharacters, PendingCharacterProposals,
+    /// active Story Bible characters, or Consultation Concept characters.
+    /// </summary>
+    public static int EnqueueSeedCharacterProposals(
+        PlotGrowthSession session,
+        NovelProject novel,
+        ConsultationSession? consultationSession,
+        IReadOnlyList<PlotCharacterProposal>? proposals)
+    {
+        session.EnsureNonNullMembers();
+        if (proposals is null || proposals.Count == 0)
+        {
+            return 0;
+        }
+
+        var existingNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in session.AdoptedCharacters)
+            if (!string.IsNullOrWhiteSpace(c.Name)) existingNames.Add(c.Name.Trim());
+        foreach (var p in session.PendingCharacterProposals.Where(p => p.Status == PlotProposalStatus.Pending))
+            if (!string.IsNullOrWhiteSpace(p.Name)) existingNames.Add(p.Name.Trim());
+        foreach (var c in novel.Bible.Characters.Where(c => c.IsEnabled))
+            if (!string.IsNullOrWhiteSpace(c.Name)) existingNames.Add(c.Name.Trim());
+        if (consultationSession is not null)
+        {
+            foreach (var c in consultationSession.Concept.Characters)
+                if (!string.IsNullOrWhiteSpace(c.Name)) existingNames.Add(c.Name.Trim());
+        }
+
+        var added = 0;
+        foreach (var raw in proposals)
+        {
+            var name = (raw.Name ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(name) || existingNames.Contains(name))
+            {
+                continue;
+            }
+
+            existingNames.Add(name);
+            session.PendingCharacterProposals.Add(new PlotCharacterProposal
+            {
+                Name = name,
+                Reading = (raw.Reading ?? string.Empty).Trim(),
+                Role = (raw.Role ?? string.Empty).Trim(),
+                Appearance = (raw.Appearance ?? string.Empty).Trim(),
+                Personality = (raw.Personality ?? string.Empty).Trim(),
+                SpeechStyle = (raw.SpeechStyle ?? string.Empty).Trim(),
+                Abilities = (raw.Abilities ?? string.Empty).Trim(),
+                StoryImpact = (raw.StoryImpact ?? string.Empty).Trim(),
+                Status = PlotProposalStatus.Pending,
+                CreatedAt = DateTimeOffset.Now
+            });
+            added++;
+        }
+
+        if (added > 0)
+        {
+            session.UpdatedAt = DateTimeOffset.Now;
+        }
+
+        return added;
+    }
+
     public static void ReindexBeatOrders(PlotGrowthSession session)
     {
         for (var i = 0; i < session.Beats.Count; i++)

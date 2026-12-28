@@ -1574,5 +1574,6 @@
   "PlotGrowth.Seed.ExpandHint": "Editing does not auto-add beats. Click to structure your seed plot into beats.",
   "PlotGrowth.Status.ExpandingSeed": "AI is structuring the seed plot into beats...",
   "PlotGrowth.Status.SeedExpanded": "Expanded seed plot into {0} beats (confirmed beats preserved).",
-  "PlotGrowth.Status.SeedExpandEmpty": "Please enter a seed plot to expand."
+  "PlotGrowth.Status.SeedExpandEmpty": "Please enter a seed plot to expand.",
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "Expanded seed plot into {0} beats and proposed {1} characters (confirmed beats preserved)."
 }

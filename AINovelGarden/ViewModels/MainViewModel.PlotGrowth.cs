@@ -599,11 +599,15 @@ public sealed partial class MainViewModel
                 ct);
 
             var added = PlotGrowthService.ApplyExpandedSeedBeats(session, result.Beats);
+            var addedChars = PlotGrowthService.EnqueueSeedCharacterProposals(session, novel, consultSession, result.CharacterProposals);
             SyncPlotBeatsToCollection();
+            SyncPlotProposalsToCollections();
             RefreshPlotScaleAndProgress();
             SavePlotGrowthSession(showStatus: false);
-            StatusMessage = loc.Format("PlotGrowth.Status.SeedExpanded", added);
-            return added > 0;
+            StatusMessage = addedChars > 0
+                ? loc.Format("PlotGrowth.Status.SeedExpandedWithCharacters", added, addedChars)
+                : loc.Format("PlotGrowth.Status.SeedExpanded", added);
+            return added > 0 || addedChars > 0;
         }
         catch (OperationCanceledException)
         {

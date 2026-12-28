@@ -427,6 +427,23 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
         },
         "required": ["title", "arcStage", "estimatedEpisodes", "summary"]
       }
+    },
+    "characterProposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "reading": { "type": "string" },
+          "role": { "type": "string" },
+          "appearance": { "type": "string" },
+          "personality": { "type": "string" },
+          "speechStyle": { "type": "string" },
+          "abilities": { "type": "string" },
+          "storyImpact": { "type": "string" }
+        },
+        "required": ["name", "role"]
+      }
     }
   },
   "required": ["beats"]
@@ -2690,6 +2707,8 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
                 }
             }
 
+            var (charProposals, _) = ParsePlotCharacterProposalsArray(root, "characterProposals");
+
             if (beats.Count == 0)
             {
                 throw new InvalidOperationException(LocalizationService.Instance.Get("Service.AiInvalidStructuredResponse"));
@@ -2698,7 +2717,8 @@ public sealed partial class NovelAiService : INovelAiService, IAiGenerationStatu
             return new PlotSeedExpandResult
             {
                 Summary = summary,
-                Beats = beats
+                Beats = beats,
+                CharacterProposals = charProposals
             };
         }
         catch (JsonException)
