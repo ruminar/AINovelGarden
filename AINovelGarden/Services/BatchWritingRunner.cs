@@ -42,7 +42,11 @@ public sealed class BatchWritingRunner
             : null,
         DefaultNovelStyle = source.DefaultNovelStyle,
         DefaultArtStyleHint = source.DefaultArtStyleHint,
-        DefaultEpisodeWordCount = source.DefaultEpisodeWordCount
+        DefaultEpisodeWordCount = source.DefaultEpisodeWordCount,
+        ComfyUiDispatcherDataDirectory = source.ComfyUiDispatcherDataDirectory,
+        ComfyUiRemoteDataRootPath = source.ComfyUiRemoteDataRootPath,
+        ComfyUiDefaultDispatchCount = source.ComfyUiDefaultDispatchCount,
+        GenerateComfyUiPromptOnIllustrationProposal = source.GenerateComfyUiPromptOnIllustrationProposal
     };
 
     public async Task<BatchPreFlightReport> ValidatePreFlightAsync(
@@ -401,6 +405,13 @@ public sealed class BatchWritingRunner
                     nextEpId = ep.Id;
                     nextEpLabel = $"{ep.EpisodeLabel} {ep.DisplayTitle}";
                     nextStage = BatchStage.ProposingIllustrations;
+                    break;
+                }
+                if (state.Options.DispatchToComfyUi && !epProg.ComfyUiDispatchDone)
+                {
+                    nextEpId = ep.Id;
+                    nextEpLabel = $"{ep.EpisodeLabel} {ep.DisplayTitle}";
+                    nextStage = BatchStage.DispatchingComfyUi;
                     break;
                 }
             }
@@ -890,12 +901,44 @@ public sealed class BatchWritingRunner
                             var comparedInfo = recentPrev.Count > 0
                                 ? loc.Format("Writing.Redundancy.ComparedWith", string.Join(" / ", recentPrev.Select(e => e.EpisodeLabel)))
                                 : loc.Get("Writing.Redundancy.ComparedCurrentOnly");
+
+                            var suggestionsToPersist = redAttempt.Value.Suggestions.ToList();
+                            var effectiveBodyAfterRedundancy = snapshotBody;
+                            var autoAppliedCount = 0;
+                            var lockedSkippedCount = 0;
+
+                            // Optional: auto-apply safe suggestions while strictly protecting Revision Mode locked paragraphs
+                            if (state.Options.AutoApplyRedundancySuggestions && suggestionsToPersist.Count > 0)
+                            {
+                                state.CurrentStage = BatchStage.ApplyingRedundancyFixes;
+                                PersistState(novel, state, saveState, onStateUpdated);
+
+                                var revState = _repository.LoadEpisodeRevisionState(novel, episode);
+                                var applyRes = RedundancyAutoApplyService.ApplySafeSuggestions(
+                                    snapshotBody,
+                                    suggestionsToPersist,
+                                    revState);
+
+                                autoAppliedCount = applyRes.AppliedCount;
+                                lockedSkippedCount = applyRes.SkippedLockedCount;
+                                suggestionsToPersist = applyRes.RemainingSuggestions;
+
+                                if (applyRes.AppliedCount > 0)
+                                {
+                                    episode.BodyText = applyRes.UpdatedBodyText;
+                                    episode.CachedWordCount = NovelExportService.CountReadableChars(episode.BodyText);
+                                    effectiveBodyAfterRedundancy = episode.BodyText;
+                                    epProg.BodyHashAfterSave = BatchContextBuilder.ComputeTextSha256(episode.BodyText);
+                                    epProg.WordCount = episode.CachedWordCount ?? 0;
+                                }
+                            }
+
                             episode.LastRedundancyCheck = new PersistedRedundancyCheck
                             {
                                 Summary = redAttempt.Value.Summary,
                                 ComparedEpisodesInfo = comparedInfo,
-                                CheckedBodySnapshot = snapshotBody,
-                                Suggestions = redAttempt.Value.Suggestions.ToList(),
+                                CheckedBodySnapshot = effectiveBodyAfterRedundancy,
+                                Suggestions = suggestionsToPersist,
                                 CheckedAt = DateTimeOffset.Now
                             };
 
@@ -914,15 +957,18 @@ public sealed class BatchWritingRunner
                                     loc.Format("Batch.Error.SaveFailed", saveEx.Message),
                                     loc.Get("Batch.Guidance.CheckDiskSpaceAndPermissions"),
                                     saveState,
-                                    onStateUpdated);
+                                    onStateUpdated,
+                                    isGlobalError: BatchErrorClassifier.Classify(saveEx) == BatchErrorSeverity.GlobalHalt);
                                 return state;
                             }
 
                             epProg.RedundancyCheckDone = true;
                             epProg.RedundancyCheckFailed = false;
                             epProg.RedundancyError = null;
-                            epProg.RedundancySuggestionCount = redAttempt.Value.Suggestions.Count;
-                            AppendSafeLog(state, $"Redundancy check saved epId={episode.Id} ({epProg.RedundancySuggestionCount} suggestions)");
+                            epProg.RedundancySuggestionCount = suggestionsToPersist.Count;
+                            epProg.RedundancyAutoAppliedCount = autoAppliedCount;
+                            epProg.RedundancyLockedSkippedCount = lockedSkippedCount;
+                            AppendSafeLog(state, $"Redundancy check saved epId={episode.Id} (remaining={epProg.RedundancySuggestionCount}, autoApplied={autoAppliedCount}, lockedSkipped={lockedSkippedCount})");
                             PersistState(novel, state, saveState, onStateUpdated);
                         }
                         else
@@ -1048,13 +1094,15 @@ public sealed class BatchWritingRunner
                         }
                     }
 
-                    // 2c. Illustration Proposals (unapproved, NO image generation, deferred marker insertion so body stays unchanged!)
+                    // 2c. Illustration Proposals (optional ComfyUI prompt generation & optional auto-approval)
                     if (state.Options.RunIllustrationProposal && !epProg.IllustrationProposalDone)
                     {
                         state.CurrentEpisodeId = episode.Id;
                         state.CurrentStage = BatchStage.ProposingIllustrations;
                         epProg.Status = BatchEpisodeStatus.InProgress;
                         PersistState(novel, state, saveState, onStateUpdated);
+
+                        lockedSettings.GenerateComfyUiPromptOnIllustrationProposal = state.Options.GenerateComfyUiPrompt;
 
                         var illAttempt = await ExecuteWithFiniteRetryAsync(
                             token => _aiService.ProposeIllustrationsAsync(
@@ -1094,6 +1142,12 @@ public sealed class BatchWritingRunner
                                     continue;
                                 }
 
+                                var comfyPrompt = state.Options.GenerateComfyUiPrompt
+                                    ? (item.ComfyUiPrompt?.Trim() ?? string.Empty)
+                                    : string.Empty;
+                                var autoApproveSlot = state.Options.AutoApproveIllustrations &&
+                                                      (!string.IsNullOrWhiteSpace(item.Prompt) || !string.IsNullOrWhiteSpace(comfyPrompt));
+
                                 var slot = new IllustrationSlot
                                 {
                                     Order = nextOrder++,
@@ -1101,13 +1155,14 @@ public sealed class BatchWritingRunner
                                     PlacementDescription = item.PlacementDescription,
                                     Purpose = item.Purpose,
                                     Prompt = item.Prompt ?? string.Empty,
-                                    ComfyUiPrompt = item.ComfyUiPrompt?.Trim() ?? string.Empty,
+                                    ComfyUiPrompt = comfyPrompt,
                                     Caption = item.Caption ?? string.Empty,
                                     AspectRatio = string.IsNullOrWhiteSpace(item.AspectRatio) ? "16:9" : item.AspectRatio,
                                     IsCoverOrFrontispiece = item.IsCoverOrFrontispiece,
-                                    Status = IllustrationStatus.Proposed,
-                                    // Defer marker insertion until human approves, keeping BodyText identical for proofreading spans!
-                                    IsMarkerInserted = false,
+                                    Status = autoApproveSlot ? IllustrationStatus.Approved : IllustrationStatus.Proposed,
+                                    ApprovedAt = autoApproveSlot ? DateTimeOffset.Now : null,
+                                    // Defer marker insertion until approved so unapproved proposals keep BodyText offsets exact
+                                    IsMarkerInserted = autoApproveSlot,
                                     PendingInsertAfterLine = item.InsertAfterLine
                                 };
 
@@ -1128,7 +1183,24 @@ public sealed class BatchWritingRunner
                                 }
 
                                 episode.Illustrations.Add(slot);
+                                if (autoApproveSlot)
+                                {
+                                    episode.BodyText = NovelExportService.InsertMarkerInBody(
+                                        episode.BodyText ?? string.Empty,
+                                        slot.Id,
+                                        item.InsertAfterLine,
+                                        slot.IsCoverOrFrontispiece);
+                                }
                                 addedCount++;
+                            }
+
+                            // Keep LastRedundancyCheck body snapshot synced when auto-approval inserted markers
+                            if (state.Options.AutoApproveIllustrations &&
+                                addedCount > 0 &&
+                                episode.LastRedundancyCheck is not null)
+                            {
+                                episode.LastRedundancyCheck.CheckedBodySnapshot = episode.BodyText ?? string.Empty;
+                                epProg.BodyHashAfterSave = BatchContextBuilder.ComputeTextSha256(episode.BodyText ?? string.Empty);
                             }
 
                             try
@@ -1146,7 +1218,8 @@ public sealed class BatchWritingRunner
                                     loc.Format("Batch.Error.SaveFailed", saveEx.Message),
                                     loc.Get("Batch.Guidance.CheckDiskSpaceAndPermissions"),
                                     saveState,
-                                    onStateUpdated);
+                                    onStateUpdated,
+                                    isGlobalError: BatchErrorClassifier.Classify(saveEx) == BatchErrorSeverity.GlobalHalt);
                                 return state;
                             }
 
@@ -1154,7 +1227,7 @@ public sealed class BatchWritingRunner
                             epProg.IllustrationProposalFailed = false;
                             epProg.IllustrationError = null;
                             epProg.IllustrationProposalCount = addedCount;
-                            AppendSafeLog(state, $"Illustration proposals saved epId={episode.Id} ({addedCount} slots, unapproved)");
+                            AppendSafeLog(state, $"Illustration proposals saved epId={episode.Id} ({addedCount} slots, autoApproved={state.Options.AutoApproveIllustrations})");
                             PersistState(novel, state, saveState, onStateUpdated);
                         }
                         else
@@ -1172,6 +1245,138 @@ public sealed class BatchWritingRunner
                                 return state;
                             }
                         }
+
+                        if (isPauseRequested())
+                        {
+                            MarkPaused(novel, state, saveState, onStateUpdated);
+                            return state;
+                        }
+                    }
+
+                    // 2d. Per-episode final stage: ComfyUI (WorkflowDispatcher) dispatch for ALL approved ungenerated slots
+                    // (includes both newly proposed/approved slots AND previously approved ungenerated slots; persists per slot to prevent duplicate dispatch on crash/resume!)
+                    if (state.Options.DispatchToComfyUi && !epProg.ComfyUiDispatchDone)
+                    {
+                        state.CurrentEpisodeId = episode.Id;
+                        state.CurrentStage = BatchStage.DispatchingComfyUi;
+                        epProg.Status = BatchEpisodeStatus.InProgress;
+                        epProg.ComfyUiDispatchedSlotIds ??= [];
+                        PersistState(novel, state, saveState, onStateUpdated);
+
+                        var dispatchedSet = new HashSet<string>(epProg.ComfyUiDispatchedSlotIds, StringComparer.Ordinal);
+                        var eligibleSlots = episode.Illustrations
+                            .OrderBy(s => s.Order)
+                            .Where(s => s.Status == IllustrationStatus.Approved &&
+                                        !s.HasImage &&
+                                        !dispatchedSet.Contains(s.Id))
+                            .ToList();
+
+                        var dispatchHadError = false;
+                        string? lastDispatchError = null;
+
+                        foreach (var slot in eligibleSlots)
+                        {
+                            if (ct.IsCancellationRequested)
+                            {
+                                MarkCanceled(novel, state, epProg, saveState, onStateUpdated);
+                                return state;
+                            }
+
+                            // Backfill missing ComfyUI prompt on previously-approved slots when enabled
+                            if (string.IsNullOrWhiteSpace(slot.ComfyUiPrompt) && state.Options.GenerateComfyUiPrompt)
+                            {
+                                var promptAttempt = await ExecuteWithFiniteRetryAsync(
+                                    token => _aiService.GenerateComfyUiPromptAsync(novel, episode, slot, lockedSettings, token),
+                                    state.Options.MaxRetriesPerStep,
+                                    epProg,
+                                    ct);
+
+                                if (ct.IsCancellationRequested)
+                                {
+                                    MarkCanceled(novel, state, epProg, saveState, onStateUpdated);
+                                    return state;
+                                }
+
+                                if (promptAttempt.Success && !string.IsNullOrWhiteSpace(promptAttempt.Value))
+                                {
+                                    slot.ComfyUiPrompt = promptAttempt.Value.Trim();
+                                    saveEpisode(novel, episode);
+                                    onEpisodeSaved?.Invoke(episode);
+                                }
+                                else
+                                {
+                                    dispatchHadError = true;
+                                    lastDispatchError = promptAttempt.ErrorMessage ?? loc.Get("ComfyUi.Error.PromptGenerateEmpty");
+                                    continue;
+                                }
+                            }
+
+                            if (string.IsNullOrWhiteSpace(slot.ComfyUiPrompt))
+                            {
+                                dispatchHadError = true;
+                                lastDispatchError = loc.Get("ComfyUi.Error.PromptEmpty");
+                                continue;
+                            }
+
+                            var dispatchRes = ComfyUiIllustrationService.DispatchSlot(
+                                _paths,
+                                lockedSettings,
+                                novel,
+                                episode,
+                                slot,
+                                state.Options.ComfyUiDispatchCount);
+
+                            if (dispatchRes.Success)
+                            {
+                                // Persist BOTH episode.json (Status = Queued) AND batch-state.json (ComfyUiDispatchedSlotIds)
+                                // immediately after EACH slot so a crash mid-episode never double-dispatches this slot!
+                                epProg.ComfyUiDispatchedSlotIds.Add(slot.Id);
+                                epProg.ComfyUiDispatchedCount += dispatchRes.DispatchedCount;
+                                dispatchedSet.Add(slot.Id);
+                                try
+                                {
+                                    saveEpisode(novel, episode);
+                                    onEpisodeSaved?.Invoke(episode);
+                                }
+                                catch (Exception saveEx)
+                                {
+                                    FailPhase1Episode(
+                                        novel,
+                                        state,
+                                        epProg,
+                                        BatchStage.DispatchingComfyUi,
+                                        loc.Format("Batch.Error.SaveFailed", saveEx.Message),
+                                        loc.Get("Batch.Guidance.CheckDiskSpaceAndPermissions"),
+                                        saveState,
+                                        onStateUpdated,
+                                        isGlobalError: BatchErrorClassifier.Classify(saveEx) == BatchErrorSeverity.GlobalHalt);
+                                    return state;
+                                }
+                                PersistState(novel, state, saveState, onStateUpdated);
+                            }
+                            else
+                            {
+                                dispatchHadError = true;
+                                lastDispatchError = dispatchRes.ErrorMessage;
+                            }
+                        }
+
+                        if (!dispatchHadError)
+                        {
+                            epProg.ComfyUiDispatchDone = true;
+                            epProg.ComfyUiDispatchFailed = false;
+                            epProg.ComfyUiDispatchError = null;
+                            AppendSafeLog(state, $"ComfyUI dispatch completed epId={episode.Id} (slots={epProg.ComfyUiDispatchedSlotIds.Count}, instructions={epProg.ComfyUiDispatchedCount})");
+                        }
+                        else
+                        {
+                            epProg.ComfyUiDispatchFailed = true;
+                            epProg.ComfyUiDispatchError = lastDispatchError;
+                            epProg.FailedStage = BatchStage.DispatchingComfyUi;
+                            epProg.FailureReason = lastDispatchError;
+                            AppendSafeLog(state, $"ComfyUI dispatch partial/failed epId={episode.Id}");
+                        }
+                        PersistState(novel, state, saveState, onStateUpdated);
                     }
 
                     // Finalize episode morning status
@@ -1182,7 +1387,7 @@ public sealed class BatchWritingRunner
 
             // Finalize batch run status
             var anyPostCheckWarnings = state.Episodes.Any(e =>
-                e.RedundancyCheckFailed || e.ConsistencyCheckFailed || e.IllustrationProposalFailed);
+                e.RedundancyCheckFailed || e.ConsistencyCheckFailed || e.IllustrationProposalFailed || e.ComfyUiDispatchFailed);
             state.CurrentEpisodeId = null;
             state.CurrentStage = BatchStage.None;
             state.Status = anyPostCheckWarnings ? BatchRunStatus.CompletedWithWarnings : BatchRunStatus.Completed;
@@ -1400,7 +1605,8 @@ public sealed class BatchWritingRunner
     private static bool HasAnyPostCheckPending(BatchExecutionOptions options, BatchEpisodeProgress epProg) =>
         (options.RunRedundancyCheck && !epProg.RedundancyCheckDone) ||
         (options.RunConsistencyCheck && !epProg.ConsistencyCheckDone) ||
-        (options.RunIllustrationProposal && !epProg.IllustrationProposalDone);
+        (options.RunIllustrationProposal && !epProg.IllustrationProposalDone) ||
+        (options.DispatchToComfyUi && !epProg.ComfyUiDispatchDone);
 
     private static void FinalizeEpisodeStatus(BatchEpisodeProgress epProg)
     {
@@ -1412,6 +1618,7 @@ public sealed class BatchWritingRunner
         var needsReview = epProg.RedundancyCheckFailed ||
                           epProg.ConsistencyCheckFailed ||
                           epProg.IllustrationProposalFailed ||
+                          epProg.ComfyUiDispatchFailed ||
                           epProg.RedundancySuggestionCount > 0 ||
                           epProg.ConsistencyIssueCount > 0 ||
                           epProg.IllustrationProposalCount > 0;
@@ -1428,7 +1635,8 @@ public sealed class BatchWritingRunner
         string reason,
         string guidance,
         Action<NovelProject, BatchRunState> saveState,
-        Action<BatchRunState>? onStateUpdated)
+        Action<BatchRunState>? onStateUpdated,
+        bool? isGlobalError = null)
     {
         epProg.Status = BatchEpisodeStatus.Failed;
         epProg.FailedStage = stage;
@@ -1441,7 +1649,8 @@ public sealed class BatchWritingRunner
         state.Status = BatchRunStatus.Failed;
         state.LastErrorMessage = reason;
         state.LastErrorGuidance = guidance;
-        AppendSafeLog(state, $"Failed epId={epProg.EpisodeId} stage={stage}");
+        state.StoppedByGlobalError = isGlobalError ?? (BatchErrorClassifier.Classify(null, reason) == BatchErrorSeverity.GlobalHalt);
+        AppendSafeLog(state, $"Failed epId={epProg.EpisodeId} stage={stage} global={state.StoppedByGlobalError}");
         PersistState(novel, state, saveState, onStateUpdated);
     }
 
@@ -1454,6 +1663,7 @@ public sealed class BatchWritingRunner
     {
         var loc = LocalizationService.Instance;
         state.Status = BatchRunStatus.Failed;
+        state.StoppedByGlobalError = true;
         state.LastErrorMessage = reason ?? loc.Get("Batch.Error.RepeatedConnectionFailure");
         state.LastErrorGuidance = loc.Get("Batch.Guidance.CheckOllamaServerAndResume");
         AppendSafeLog(state, "Stopped safely after repeated Ollama connection failures");

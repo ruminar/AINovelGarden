@@ -28,8 +28,28 @@ public enum BatchStage
     DraftingBody,
     ExtractingHandover,
     CheckingRedundancy,
+    ApplyingRedundancyFixes,
     CheckingConsistency,
-    ProposingIllustrations
+    ProposingIllustrations,
+    DispatchingComfyUi
+}
+
+public enum BatchErrorSeverity
+{
+    NovelSpecific,
+    GlobalHalt
+}
+
+public enum BatchQueueItemStatus
+{
+    Pending,
+    Running,
+    Paused,
+    Completed,
+    CompletedWithWarnings,
+    Failed,
+    Canceled,
+    Skipped
 }
 
 public enum BatchEpisodeStatus
@@ -47,15 +67,30 @@ public enum BatchEpisodeStatus
 public sealed class BatchExecutionOptions
 {
     public bool RunRedundancyCheck { get; set; } = true;
+    public bool AutoApplyRedundancySuggestions { get; set; }
     public bool RunConsistencyCheck { get; set; } = true;
     public bool RunIllustrationProposal { get; set; } = true;
+    public bool GenerateComfyUiPrompt { get; set; } = true;
+    public bool AutoApproveIllustrations { get; set; }
+    public bool DispatchToComfyUi { get; set; }
+    private int _comfyUiDispatchCount = 1;
+    public int ComfyUiDispatchCount
+    {
+        get => _comfyUiDispatchCount;
+        set => _comfyUiDispatchCount = Math.Clamp(value, 1, 20);
+    }
     public int MaxRetriesPerStep { get; set; } = 2;
 
     public BatchExecutionOptions Clone() => new()
     {
         RunRedundancyCheck = RunRedundancyCheck,
+        AutoApplyRedundancySuggestions = AutoApplyRedundancySuggestions,
         RunConsistencyCheck = RunConsistencyCheck,
         RunIllustrationProposal = RunIllustrationProposal,
+        GenerateComfyUiPrompt = GenerateComfyUiPrompt,
+        AutoApproveIllustrations = AutoApproveIllustrations,
+        DispatchToComfyUi = DispatchToComfyUi,
+        ComfyUiDispatchCount = Math.Clamp(ComfyUiDispatchCount, 1, 20),
         MaxRetriesPerStep = Math.Clamp(MaxRetriesPerStep, 0, 3)
     };
 }
@@ -110,6 +145,8 @@ public sealed class BatchEpisodeProgress
     public bool RedundancyCheckFailed { get; set; }
     public string? RedundancyError { get; set; }
     public int RedundancySuggestionCount { get; set; }
+    public int RedundancyAutoAppliedCount { get; set; }
+    public int RedundancyLockedSkippedCount { get; set; }
 
     public bool ConsistencyCheckDone { get; set; }
     public bool ConsistencyCheckFailed { get; set; }
@@ -120,6 +157,12 @@ public sealed class BatchEpisodeProgress
     public bool IllustrationProposalFailed { get; set; }
     public string? IllustrationError { get; set; }
     public int IllustrationProposalCount { get; set; }
+
+    public bool ComfyUiDispatchDone { get; set; }
+    public bool ComfyUiDispatchFailed { get; set; }
+    public string? ComfyUiDispatchError { get; set; }
+    public List<string> ComfyUiDispatchedSlotIds { get; set; } = [];
+    public int ComfyUiDispatchedCount { get; set; }
 
     [JsonConverter(typeof(JsonStringEnumConverter<BatchEpisodeStatus>))]
     public BatchEpisodeStatus Status { get; set; } = BatchEpisodeStatus.Pending;
@@ -160,6 +203,7 @@ public sealed class BatchRunState
 
     public string? LastErrorMessage { get; set; }
     public string? LastErrorGuidance { get; set; }
+    public bool StoppedByGlobalError { get; set; }
     public List<string> TargetOrderSnapshot { get; set; } = [];
     public string StoryBibleFingerprint { get; set; } = string.Empty;
     public List<BatchEpisodeProgress> Episodes { get; set; } = [];
@@ -255,4 +299,52 @@ public sealed class BatchResumeInspectionResult
     public BatchStage NextStage { get; init; }
     public List<string> Warnings { get; init; } = [];
     public List<string> BlockingReasons { get; init; } = [];
+}
+
+public sealed class BatchQueueItem
+{
+    public string QueueItemId { get; set; } = $"bq-{Guid.NewGuid().ToString("N")[..8]}";
+    public string NovelId { get; set; } = string.Empty;
+    public string NovelTitleSnapshot { get; set; } = string.Empty;
+    public List<string> EpisodeIds { get; set; } = [];
+    public int OrderIndex { get; set; }
+
+    [JsonConverter(typeof(JsonStringEnumConverter<BatchQueueItemStatus>))]
+    public BatchQueueItemStatus Status { get; set; } = BatchQueueItemStatus.Pending;
+
+    public int CompletedEpisodeCount { get; set; }
+    public int TotalEpisodeCount { get; set; }
+    public int WarningCount { get; set; }
+    public int ComfyUiDispatchedCount { get; set; }
+    public string? CurrentEpisodeTitle { get; set; }
+
+    [JsonConverter(typeof(JsonStringEnumConverter<BatchStage>))]
+    public BatchStage CurrentStage { get; set; } = BatchStage.None;
+
+    public string? ErrorMessage { get; set; }
+    public DateTimeOffset EnqueuedAt { get; set; } = DateTimeOffset.Now;
+    public DateTimeOffset? CompletedAt { get; set; }
+}
+
+public sealed class BatchQueueState
+{
+    public int SchemaVersion { get; set; } = 1;
+    public BatchExecutionOptions Options { get; set; } = new();
+    public List<BatchQueueItem> Items { get; set; } = [];
+
+    [JsonConverter(typeof(JsonStringEnumConverter<BatchRunStatus>))]
+    public BatchRunStatus RunStatus { get; set; } = BatchRunStatus.Idle;
+
+    public string? ActiveQueueItemId { get; set; }
+    public string? LastGlobalError { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
+}
+
+public sealed class MultiNovelBatchPreFlightReport
+{
+    public bool CanStart => !BlockingIssues.Any() && EligibleNovelCount > 0;
+    public int EligibleNovelCount { get; init; }
+    public int TotalEligibleEpisodeCount { get; init; }
+    public List<string> BlockingIssues { get; init; } = [];
+    public List<string> Warnings { get; init; } = [];
 }

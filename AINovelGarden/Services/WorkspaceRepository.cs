@@ -535,6 +535,40 @@ public sealed class WorkspaceRepository
         WriteTextAtomic(filePath, json);
     }
 
+    public BatchQueueState LoadBatchQueue()
+    {
+        var filePath = _paths.BatchQueueFilePath;
+        if (!File.Exists(filePath))
+        {
+            return new BatchQueueState();
+        }
+
+        try
+        {
+            var json = File.ReadAllText(filePath, Encoding.UTF8);
+            var state = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.BatchQueueState) ?? new BatchQueueState();
+            state.Options ??= new BatchExecutionOptions();
+            state.Items ??= [];
+            foreach (var item in state.Items)
+            {
+                item.EpisodeIds ??= [];
+            }
+            return state;
+        }
+        catch
+        {
+            return new BatchQueueState();
+        }
+    }
+
+    public void SaveBatchQueue(BatchQueueState state)
+    {
+        _paths.EnsureDirectories();
+        state.UpdatedAt = DateTimeOffset.Now;
+        var json = JsonSerializer.Serialize(state, AppJsonContext.Pretty.BatchQueueState);
+        WriteTextAtomic(_paths.BatchQueueFilePath, json);
+    }
+
     public BatchRunState? LoadBatchRunState(NovelProject novel)
     {
         if (string.IsNullOrWhiteSpace(novel.FolderName))

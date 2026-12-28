@@ -161,7 +161,8 @@ public sealed class BatchPlanItemViewModel : ObservableObject
     public bool HasFailure => Progress?.Status == BatchEpisodeStatus.Failed ||
                               Progress?.RedundancyCheckFailed == true ||
                               Progress?.ConsistencyCheckFailed == true ||
-                              Progress?.IllustrationProposalFailed == true;
+                              Progress?.IllustrationProposalFailed == true ||
+                              Progress?.ComfyUiDispatchFailed == true;
 
     public string StatusBadgeText
     {
@@ -217,6 +218,10 @@ public sealed class BatchPlanItemViewModel : ObservableObject
             if (Progress.RedundancyCheckDone)
             {
                 parts.Add(loc.Format("Batch.Progress.RedundancyCount", Progress.RedundancySuggestionCount));
+                if (Progress.RedundancyAutoAppliedCount > 0)
+                {
+                    parts.Add(loc.Format("Batch.Progress.AutoAppliedCount", Progress.RedundancyAutoAppliedCount));
+                }
             }
             if (Progress.ConsistencyCheckDone)
             {
@@ -226,9 +231,17 @@ public sealed class BatchPlanItemViewModel : ObservableObject
             {
                 parts.Add(loc.Format("Batch.Progress.IllustrationCount", Progress.IllustrationProposalCount));
             }
+            if (Progress.ComfyUiDispatchedCount > 0)
+            {
+                parts.Add(loc.Format("Batch.Progress.ComfyUiDispatchedCount", Progress.ComfyUiDispatchedCount));
+            }
             if (!string.IsNullOrWhiteSpace(Progress.FailureReason))
             {
                 parts.Add(loc.Format("Batch.Progress.ErrorSummary", GetStageDisplayName(Progress.FailedStage), Progress.FailureReason));
+            }
+            else if (Progress.ComfyUiDispatchFailed && !string.IsNullOrWhiteSpace(Progress.ComfyUiDispatchError))
+            {
+                parts.Add(loc.Format("Batch.Progress.ErrorSummary", GetStageDisplayName(BatchStage.DispatchingComfyUi), Progress.ComfyUiDispatchError));
             }
 
             return string.Join(" / ", parts);
@@ -274,9 +287,204 @@ public sealed class BatchPlanItemViewModel : ObservableObject
             BatchStage.DraftingBody => loc.Get("Batch.Stage.DraftingBody"),
             BatchStage.ExtractingHandover => loc.Get("Batch.Stage.ExtractingHandover"),
             BatchStage.CheckingRedundancy => loc.Get("Batch.Stage.CheckingRedundancy"),
+            BatchStage.ApplyingRedundancyFixes => loc.Get("Batch.Stage.ApplyingRedundancyFixes"),
             BatchStage.CheckingConsistency => loc.Get("Batch.Stage.CheckingConsistency"),
             BatchStage.ProposingIllustrations => loc.Get("Batch.Stage.ProposingIllustrations"),
+            BatchStage.DispatchingComfyUi => loc.Get("Batch.Stage.DispatchingComfyUi"),
             _ => loc.Get("Batch.Stage.None")
         };
+    }
+}
+
+public sealed class BatchQueueItemViewModel : ObservableObject
+{
+    private bool _isDropInsertBefore;
+    private bool _isDropInsertAfter;
+
+    public BatchQueueItem Model { get; }
+
+    public BatchQueueItemViewModel(BatchQueueItem model)
+    {
+        Model = model;
+    }
+
+    public string QueueItemId => Model.QueueItemId;
+    public string NovelId => Model.NovelId;
+    public int OrderIndex => Model.OrderIndex;
+    public string OrderDisplay => $"#{Model.OrderIndex + 1}";
+    public string NovelTitle => Model.NovelTitleSnapshot;
+    public int TotalEpisodeCount => Model.TotalEpisodeCount > 0 ? Model.TotalEpisodeCount : Model.EpisodeIds.Count;
+    public int CompletedEpisodeCount => Model.CompletedEpisodeCount;
+    public string ProgressCountText => $"{CompletedEpisodeCount} / {TotalEpisodeCount}";
+    public BatchQueueItemStatus Status => Model.Status;
+    public string? ErrorMessage => Model.ErrorMessage;
+    public bool HasError => !string.IsNullOrWhiteSpace(Model.ErrorMessage);
+    public bool IsRunning => Model.Status == BatchQueueItemStatus.Running;
+    public bool CanResetStatus => Model.Status is BatchQueueItemStatus.Completed
+        or BatchQueueItemStatus.CompletedWithWarnings
+        or BatchQueueItemStatus.Failed
+        or BatchQueueItemStatus.Canceled
+        or BatchQueueItemStatus.Skipped;
+
+    public string StatusDisplayName
+    {
+        get
+        {
+            var loc = LocalizationService.Instance;
+            return Model.Status switch
+            {
+                BatchQueueItemStatus.Pending => loc.Get("Enum.BatchQueueItemStatus.Pending"),
+                BatchQueueItemStatus.Running => loc.Get("Enum.BatchQueueItemStatus.Running"),
+                BatchQueueItemStatus.Paused => loc.Get("Enum.BatchQueueItemStatus.Paused"),
+                BatchQueueItemStatus.Completed => loc.Get("Enum.BatchQueueItemStatus.Completed"),
+                BatchQueueItemStatus.CompletedWithWarnings => loc.Get("Enum.BatchQueueItemStatus.CompletedWithWarnings"),
+                BatchQueueItemStatus.Failed => loc.Get("Enum.BatchQueueItemStatus.Failed"),
+                BatchQueueItemStatus.Canceled => loc.Get("Enum.BatchQueueItemStatus.Canceled"),
+                BatchQueueItemStatus.Skipped => loc.Get("Enum.BatchQueueItemStatus.Skipped"),
+                _ => loc.Get("Enum.BatchQueueItemStatus.Pending")
+            };
+        }
+    }
+
+    public string StatusBadgeKind => Model.Status switch
+    {
+        BatchQueueItemStatus.Running => "Running",
+        BatchQueueItemStatus.Completed => "Completed",
+        BatchQueueItemStatus.CompletedWithWarnings => "Warning",
+        BatchQueueItemStatus.Failed => "Failed",
+        BatchQueueItemStatus.Paused => "Paused",
+        BatchQueueItemStatus.Canceled => "Canceled",
+        _ => "Pending"
+    };
+
+    public string DetailSummaryText
+    {
+        get
+        {
+            var loc = LocalizationService.Instance;
+            if (Model.Status == BatchQueueItemStatus.Running && Model.CurrentStage != BatchStage.None)
+            {
+                return $"{Model.CurrentEpisodeTitle ?? "-"} · {BatchPlanItemViewModel.GetStageDisplayName(Model.CurrentStage)}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+            {
+                return Model.ErrorMessage;
+            }
+
+            if (Model.ComfyUiDispatchedCount > 0)
+            {
+                return loc.Format("Batch.Progress.ComfyUiDispatchedCount", Model.ComfyUiDispatchedCount);
+            }
+
+            return string.Empty;
+        }
+    }
+
+    public bool HasDetailSummary => !string.IsNullOrWhiteSpace(DetailSummaryText);
+
+    public bool IsDropInsertBefore
+    {
+        get => _isDropInsertBefore;
+        set => SetProperty(ref _isDropInsertBefore, value);
+    }
+
+    public bool IsDropInsertAfter
+    {
+        get => _isDropInsertAfter;
+        set => SetProperty(ref _isDropInsertAfter, value);
+    }
+
+    public void NotifyAll()
+    {
+        OnPropertyChanged(nameof(OrderIndex));
+        OnPropertyChanged(nameof(OrderDisplay));
+        OnPropertyChanged(nameof(NovelTitle));
+        OnPropertyChanged(nameof(TotalEpisodeCount));
+        OnPropertyChanged(nameof(CompletedEpisodeCount));
+        OnPropertyChanged(nameof(ProgressCountText));
+        OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(StatusDisplayName));
+        OnPropertyChanged(nameof(StatusBadgeKind));
+        OnPropertyChanged(nameof(ErrorMessage));
+        OnPropertyChanged(nameof(HasError));
+        OnPropertyChanged(nameof(IsRunning));
+        OnPropertyChanged(nameof(CanResetStatus));
+        OnPropertyChanged(nameof(DetailSummaryText));
+        OnPropertyChanged(nameof(HasDetailSummary));
+    }
+}
+
+public sealed class BatchQueueEpisodeResultViewModel : ObservableObject
+{
+    public string NovelId { get; }
+    public BatchEpisodeProgress Progress { get; }
+
+    public BatchQueueEpisodeResultViewModel(string novelId, BatchEpisodeProgress progress)
+    {
+        NovelId = novelId;
+        Progress = progress;
+    }
+
+    public string EpisodeId => Progress.EpisodeId;
+    public string EpisodeTitle => Progress.EpisodeTitleSnapshot;
+    public bool HasRedundancyResults => Progress.RedundancySuggestionCount > 0;
+    public bool HasConsistencyResults => Progress.ConsistencyIssueCount > 0;
+    public bool HasIllustrationProposals => Progress.IllustrationProposalCount > 0 || Progress.ComfyUiDispatchedCount > 0;
+    public bool HasFailure => Progress.Status == BatchEpisodeStatus.Failed ||
+                              Progress.RedundancyCheckFailed ||
+                              Progress.ConsistencyCheckFailed ||
+                              Progress.IllustrationProposalFailed ||
+                              Progress.ComfyUiDispatchFailed;
+
+    public string StatusBadgeText
+    {
+        get
+        {
+            var loc = LocalizationService.Instance;
+            return Progress.Status switch
+            {
+                BatchEpisodeStatus.Pending => loc.Get("Batch.EpisodeStatus.Pending"),
+                BatchEpisodeStatus.SkippedExistingBody => loc.Get("Batch.EpisodeStatus.SkippedExistingBody"),
+                BatchEpisodeStatus.Excluded => loc.Get("Batch.EpisodeStatus.Excluded"),
+                BatchEpisodeStatus.InProgress => loc.Get("Batch.EpisodeStatus.InProgress"),
+                BatchEpisodeStatus.Completed => loc.Get("Batch.EpisodeStatus.Completed"),
+                BatchEpisodeStatus.NeedsReview => loc.Get("Batch.EpisodeStatus.NeedsReview"),
+                BatchEpisodeStatus.Failed => loc.Get("Batch.EpisodeStatus.Failed"),
+                BatchEpisodeStatus.Canceled => loc.Get("Batch.EpisodeStatus.Canceled"),
+                _ => loc.Get("Batch.EpisodeStatus.Pending")
+            };
+        }
+    }
+
+    public string DetailText
+    {
+        get
+        {
+            var loc = LocalizationService.Instance;
+            var parts = new List<string>();
+            if (Progress.WordCount > 0) parts.Add(loc.Format("Batch.Progress.WordCount", Progress.WordCount));
+            if (Progress.CandidateCount > 0) parts.Add(loc.Format("Batch.Progress.Candidates", Progress.CandidateCount));
+            if (Progress.RedundancyCheckDone)
+            {
+                parts.Add(loc.Format("Batch.Progress.RedundancyCount", Progress.RedundancySuggestionCount));
+                if (Progress.RedundancyAutoAppliedCount > 0)
+                {
+                    parts.Add(loc.Format("Batch.Progress.AutoAppliedCount", Progress.RedundancyAutoAppliedCount));
+                }
+            }
+            if (Progress.ConsistencyCheckDone) parts.Add(loc.Format("Batch.Progress.ConsistencyCount", Progress.ConsistencyIssueCount));
+            if (Progress.IllustrationProposalDone) parts.Add(loc.Format("Batch.Progress.IllustrationCount", Progress.IllustrationProposalCount));
+            if (Progress.ComfyUiDispatchedCount > 0) parts.Add(loc.Format("Batch.Progress.ComfyUiDispatchedCount", Progress.ComfyUiDispatchedCount));
+            if (!string.IsNullOrWhiteSpace(Progress.FailureReason))
+            {
+                parts.Add(loc.Format("Batch.Progress.ErrorSummary", BatchPlanItemViewModel.GetStageDisplayName(Progress.FailedStage), Progress.FailureReason));
+            }
+            else if (Progress.ComfyUiDispatchFailed && !string.IsNullOrWhiteSpace(Progress.ComfyUiDispatchError))
+            {
+                parts.Add(loc.Format("Batch.Progress.ErrorSummary", BatchPlanItemViewModel.GetStageDisplayName(BatchStage.DispatchingComfyUi), Progress.ComfyUiDispatchError));
+            }
+            return string.Join(" / ", parts);
+        }
     }
 }

@@ -143,6 +143,24 @@
                                  FontSize="{Binding ConsultationFontSize}"
                                  IsReadOnly="{Binding CanEditPlotGrowth, Converter={StaticResource InverseBool}}"
                                  PreviewMouseWheel="PlotGrowthArea_PreviewMouseWheel" />
+                        <DockPanel Margin="0,6,0,0">
+                            <Button DockPanel.Dock="Right"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Command="{Binding ExpandCoreSeedPlotCommand}"
+                                    Padding="12,5"
+                                    ToolTip="{infra:Loc PlotGrowth.Seed.ExpandTip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="✨ " />
+                                    <TextBlock Text="{infra:Loc PlotGrowth.Seed.ExpandButton}" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="{infra:Loc PlotGrowth.Seed.ExpandHint}"
+                                       FontSize="10.5"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,8,0" />
+                        </DockPanel>
                     </StackPanel>
 
                     <!-- Bottom Actions: Add Beat, Organize, Handoff -->
@@ -240,16 +258,28 @@
                                                 </StackPanel>
                                             </DockPanel>
 
-                                            <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold" Margin="0,0,0,4" />
-                                            <TextBox Text="{Binding Summary, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="46" FontSize="{Binding DataContext.ConsultationFontSize, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="0,0,0,4" />
+                                            <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"
+                                                     infra:TextBoxAssist.Placeholder="{infra:Loc PlotGrowth.Beat.TitlePlaceholder}"
+                                                     FontWeight="SemiBold" Margin="0,0,0,4" />
+                                            <TextBox Text="{Binding Summary, UpdateSourceTrigger=PropertyChanged}"
+                                                     infra:TextBoxAssist.Placeholder="{infra:Loc PlotGrowth.Beat.SummaryPlaceholder}"
+                                                     ToolTip="{infra:Loc PlotGrowth.Beat.SummaryPlaceholder}"
+                                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" MinHeight="46"
+                                                     FontSize="{Binding DataContext.ConsultationFontSize, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="0,0,0,4" />
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="1.4*" />
                                                     <ColumnDefinition Width="6" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBox Grid.Column="0" Text="{Binding StoryValue, UpdateSourceTrigger=PropertyChanged}" FontSize="11" ToolTip="{infra:Loc PlotGrowth.Beat.StoryValueTip}" />
-                                                <TextBox Grid.Column="2" Text="{Binding InvolvedCharactersText, UpdateSourceTrigger=LostFocus}" FontSize="11" ToolTip="{infra:Loc PlotGrowth.Beat.CharsTip}" />
+                                                <TextBox Grid.Column="0"
+                                                         Text="{Binding StoryValue, UpdateSourceTrigger=PropertyChanged}"
+                                                         infra:TextBoxAssist.Placeholder="{infra:Loc PlotGrowth.Beat.StoryValuePlaceholder}"
+                                                         FontSize="11" ToolTip="{infra:Loc PlotGrowth.Beat.StoryValueTip}" />
+                                                <TextBox Grid.Column="2"
+                                                         Text="{Binding InvolvedCharactersText, UpdateSourceTrigger=LostFocus}"
+                                                         infra:TextBoxAssist.Placeholder="{infra:Loc PlotGrowth.Beat.CharsPlaceholder}"
+                                                         FontSize="11" ToolTip="{infra:Loc PlotGrowth.Beat.CharsTip}" />
                                             </Grid>
                                         </StackPanel>
                                     </Border>

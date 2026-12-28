@@ -745,7 +745,7 @@ public sealed partial class MainViewModel
             {
                 SelectNovelWithoutAutoEpisode(node.Novel);
                 SelectTreeNodeWithoutExpanding(node);
-                ActiveTab = LastNovelScopeTab;
+                NavigateToLastNovelScopeTab();
                 break;
             }
 
@@ -754,7 +754,7 @@ public sealed partial class MainViewModel
                 SelectNovelWithoutAutoEpisode(node.Novel);
                 SelectedChapterForManagement = CurrentChapters.FirstOrDefault(c => c.Id == node.Chapter.Id);
                 SelectTreeNodeWithoutExpanding(node);
-                ActiveTab = LastNovelScopeTab;
+                NavigateToLastNovelScopeTab();
                 break;
             }
 
@@ -762,7 +762,7 @@ public sealed partial class MainViewModel
             {
                 SelectNovelWithoutAutoEpisode(node.Novel);
                 SelectTreeNodeWithoutExpanding(node);
-                ActiveTab = LastNovelScopeTab;
+                NavigateToLastNovelScopeTab();
                 break;
             }
 
@@ -799,6 +799,20 @@ public sealed partial class MainViewModel
 
         Settings.TreeNavigation.HasSavedState = true;
         Settings.TreeNavigation.SelectedNodeKey = SelectedTreeNode?.Key ?? node.Key;
+    }
+
+    private void NavigateToLastNovelScopeTab()
+    {
+        var target = LastNovelScopeTab;
+        if (string.Equals(target, "Batch", StringComparison.Ordinal))
+        {
+            ActiveBatchSubTab = "Prepare";
+            ActiveTab = target;
+            EnsureBatchWorkspaceLoaded();
+            return;
+        }
+
+        ActiveTab = target;
     }
 
     private void SelectNovelWithoutAutoEpisode(NovelItemViewModel novelVm)

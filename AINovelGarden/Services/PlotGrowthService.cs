@@ -98,6 +98,150 @@ public static class PlotGrowthService
         ReindexBeatOrders(session);
     }
 
+    /// <summary>
+    /// Applies AI-expanded seed beats to the session without ever deleting or overwriting
+    /// existing confirmed (locked) beats or non-seed user/AI beats.
+    /// Replaces only unlocked previously seed-derived beats so re-expansion stays clean.
+    /// </summary>
+    public static int ApplyExpandedSeedBeats(
+        PlotGrowthSession session,
+        IReadOnlyList<PlotBeat> expandedBeats)
+    {
+        session.EnsureNonNullMembers();
+        if (expandedBeats is null || expandedBeats.Count == 0)
+        {
+            return 0;
+        }
+
+        // Remove only UNLOCKED previously seed-derived beats; preserve ALL confirmed beats and non-seed beats
+        session.Beats.RemoveAll(b => !b.IsConfirmed && (b.IsCoreSeed || b.Source == PlotBeatSource.Seed));
+
+        var confirmedKeys = new HashSet<string>(
+            session.Beats
+                .Where(b => b.IsConfirmed)
+                .Select(b => $"{b.Title.Trim()}|{b.Summary.Trim()}"),
+            StringComparer.OrdinalIgnoreCase);
+
+        var added = 0;
+        var insertIndex = 0;
+        // Place newly expanded seed beats after any leading confirmed core-seed beats, before other beats
+        while (insertIndex < session.Beats.Count && session.Beats[insertIndex].IsConfirmed && session.Beats[insertIndex].IsCoreSeed)
+        {
+            insertIndex++;
+        }
+
+        foreach (var rawBeat in expandedBeats)
+        {
+            var title = (rawBeat.Title ?? string.Empty).Trim();
+            var summary = (rawBeat.Summary ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(summary))
+            {
+                continue;
+            }
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                title = summary.Length > 32 ? summary[..32] + "…" : summary;
+            }
+
+            var key = $"{title}|{summary}";
+            if (confirmedKeys.Contains(key))
+            {
+                continue;
+            }
+
+            var beat = new PlotBeat
+            {
+                IsCoreSeed = true,
+                IsConfirmed = false,
+                Angle = rawBeat.Angle,
+                ArcStage = rawBeat.ArcStage,
+                EstimatedEpisodes = Math.Clamp(rawBeat.EstimatedEpisodes <= 0 ? 1.0 : rawBeat.EstimatedEpisodes, 0.5, 5.0),
+                Title = title,
+                Summary = summary,
+                StoryValue = string.IsNullOrWhiteSpace(rawBeat.StoryValue)
+                    ? LocalizationService.Instance.Get("PlotGrowth.Beat.CoreSeedValue")
+                    : rawBeat.StoryValue.Trim(),
+                InvolvedCharacters = rawBeat.InvolvedCharacters?.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).Distinct(StringComparer.Ordinal).ToList() ?? [],
+                Source = PlotBeatSource.Seed
+            };
+
+            session.Beats.Insert(insertIndex++, beat);
+            added++;
+        }
+
+        if (added > 0)
+        {
+            ReindexBeatOrders(session);
+            session.UpdatedAt = DateTimeOffset.Now;
+        }
+
+        return added;
+    }
+
+    /// <summary>
+    /// Enqueues characters explicitly extracted from the seed plot into PendingCharacterProposals,
+    /// skipping any character already present in AdoptedCharacters, PendingCharacterProposals,
+    /// active Story Bible characters, or Consultation Concept characters.
+    /// </summary>
+    public static int EnqueueSeedCharacterProposals(
+        PlotGrowthSession session,
+        NovelProject novel,
+        ConsultationSession? consultationSession,
+        IReadOnlyList<PlotCharacterProposal>? proposals)
+    {
+        session.EnsureNonNullMembers();
+        if (proposals is null || proposals.Count == 0)
+        {
+            return 0;
+        }
+
+        var existingNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in session.AdoptedCharacters)
+            if (!string.IsNullOrWhiteSpace(c.Name)) existingNames.Add(c.Name.Trim());
+        foreach (var p in session.PendingCharacterProposals.Where(p => p.Status == PlotProposalStatus.Pending))
+            if (!string.IsNullOrWhiteSpace(p.Name)) existingNames.Add(p.Name.Trim());
+        foreach (var c in novel.Bible.Characters.Where(c => c.IsEnabled))
+            if (!string.IsNullOrWhiteSpace(c.Name)) existingNames.Add(c.Name.Trim());
+        if (consultationSession is not null)
+        {
+            foreach (var c in consultationSession.Concept.Characters)
+                if (!string.IsNullOrWhiteSpace(c.Name)) existingNames.Add(c.Name.Trim());
+        }
+
+        var added = 0;
+        foreach (var raw in proposals)
+        {
+            var name = (raw.Name ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(name) || existingNames.Contains(name))
+            {
+                continue;
+            }
+
+            existingNames.Add(name);
+            session.PendingCharacterProposals.Add(new PlotCharacterProposal
+            {
+                Name = name,
+                Reading = (raw.Reading ?? string.Empty).Trim(),
+                Role = (raw.Role ?? string.Empty).Trim(),
+                Appearance = (raw.Appearance ?? string.Empty).Trim(),
+                Personality = (raw.Personality ?? string.Empty).Trim(),
+                SpeechStyle = (raw.SpeechStyle ?? string.Empty).Trim(),
+                Abilities = (raw.Abilities ?? string.Empty).Trim(),
+                StoryImpact = (raw.StoryImpact ?? string.Empty).Trim(),
+                Status = PlotProposalStatus.Pending,
+                CreatedAt = DateTimeOffset.Now
+            });
+            added++;
+        }
+
+        if (added > 0)
+        {
+            session.UpdatedAt = DateTimeOffset.Now;
+        }
+
+        return added;
+    }
+
     public static void ReindexBeatOrders(PlotGrowthSession session)
     {
         for (var i = 0; i < session.Beats.Count; i++)
@@ -107,14 +251,14 @@ public static class PlotGrowthService
     }
 
     /// <summary>
-    /// Clears all unlocked non-core beats, pending beat/character proposals, and any cached chapter structure
-    /// while strictly preserving the core seed beat and every locked (IsConfirmed == true) beat.
+    /// Clears all unlocked beats, pending beat/character proposals, and any cached chapter structure
+    /// while strictly preserving every locked (IsConfirmed == true) beat.
     /// </summary>
     public static int ClearUnlockedItems(PlotGrowthSession session)
     {
         session.EnsureNonNullMembers();
         var cleared = 0;
-        cleared += session.Beats.RemoveAll(b => !b.IsCoreSeed && !b.IsConfirmed);
+        cleared += session.Beats.RemoveAll(b => !b.IsConfirmed);
         ReindexBeatOrders(session);
 
         var pendingBeats = session.PendingProposals.Count(p => p.Status == PlotProposalStatus.Pending);
@@ -337,6 +481,7 @@ public static class PlotGrowthService
             for (var i = 0; i < beats.Count; i++)
             {
                 var beat = beats[i];
+                var beatTitle = ResolveBeatDisplayTitle(beat, loc);
                 var baseMemo = string.IsNullOrWhiteSpace(beat.StoryValue)
                     ? beat.Summary.Trim()
                     : $"{beat.Summary.Trim()}{Environment.NewLine}[{beat.StoryValue.Trim()}]";
@@ -347,6 +492,7 @@ public static class PlotGrowthService
                     beats[i + 1].EstimatedEpisodes <= 0.5)
                 {
                     var next = beats[i + 1];
+                    var nextTitle = ResolveBeatDisplayTitle(next, loc);
                     var nextMemo = string.IsNullOrWhiteSpace(next.StoryValue)
                         ? next.Summary.Trim()
                         : $"{next.Summary.Trim()}{Environment.NewLine}[{next.StoryValue.Trim()}]";
@@ -355,8 +501,8 @@ public static class PlotGrowthService
                     {
                         Order = episodes.Count,
                         IsConfirmed = beat.IsConfirmed && next.IsConfirmed,
-                        Title = $"{beat.Title.Trim()} / {next.Title.Trim()}",
-                        OutlineMemo = $"{beat.Title.Trim()}: {baseMemo}{Environment.NewLine}{Environment.NewLine}{next.Title.Trim()}: {nextMemo}",
+                        Title = $"{beatTitle} / {nextTitle}",
+                        OutlineMemo = $"{beatTitle}: {baseMemo}{Environment.NewLine}{Environment.NewLine}{nextTitle}: {nextMemo}",
                         TargetWordCount = targetWords
                     });
                     i++;
@@ -374,7 +520,7 @@ public static class PlotGrowthService
                     {
                         Order = episodes.Count,
                         IsConfirmed = beat.IsConfirmed,
-                        Title = beat.Title.Trim(),
+                        Title = beatTitle,
                         OutlineMemo = baseMemo,
                         TargetWordCount = targetWords
                     });
@@ -393,7 +539,7 @@ public static class PlotGrowthService
                         {
                             Order = episodes.Count,
                             IsConfirmed = beat.IsConfirmed,
-                            Title = $"{beat.Title.Trim()} ({part}/{partCount})",
+                            Title = $"{beatTitle} ({part}/{partCount})",
                             OutlineMemo = string.IsNullOrWhiteSpace(baseMemo)
                                 ? phaseNote
                                 : $"{phaseNote}{Environment.NewLine}{baseMemo}",
@@ -407,7 +553,7 @@ public static class PlotGrowthService
             {
                 Order = chIdx,
                 Title = chTitle,
-                Summary = string.Join(" / ", beats.Select(b => b.Title)),
+                Summary = string.Join(" / ", beats.Select(b => ResolveBeatDisplayTitle(b, loc))),
                 Episodes = episodes
             };
             chapters.Add(chPlan);
@@ -419,6 +565,24 @@ public static class PlotGrowthService
             Chapters = chapters,
             GeneratedAt = DateTimeOffset.Now
         };
+    }
+
+    private static string ResolveBeatDisplayTitle(PlotBeat beat, LocalizationService loc)
+    {
+        if (!string.IsNullOrWhiteSpace(beat.Title))
+        {
+            return beat.Title.Trim();
+        }
+
+        var firstLine = (beat.Summary ?? string.Empty)
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault()?.Trim();
+        if (!string.IsNullOrWhiteSpace(firstLine))
+        {
+            return firstLine.Length > 32 ? firstLine[..32] + "…" : firstLine;
+        }
+
+        return loc.Get("PlotGrowth.Default.NewBeatTitle");
     }
 
     public static PlotGrowthHandoffResult ApplyHandoff(
