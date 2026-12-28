@@ -289,7 +289,11 @@
                                     </WrapPanel>
                                     <TextBlock Text="{infra:Loc Bible.Char.RefsHeader}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0" />
                                 </DockPanel>
-                                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Background="{DynamicResource SurfaceSubtleBrush}" MaxHeight="160">
+                                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Background="{DynamicResource SurfaceSubtleBrush}" MaxHeight="160"
+                                        AllowDrop="True"
+                                        DragOver="CharRefDropArea_DragOver"
+                                        Drop="CharRefDropArea_Drop"
+                                        ToolTip="{infra:Loc Assets.DropHint}">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                                         <ItemsControl ItemsSource="{Binding DataContext.SelectedCharacterReferenceOptions, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                             <ItemsControl.ItemsPanel>
@@ -303,6 +307,10 @@
                                                             Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                                         <Border.ContextMenu>
                                                             <ContextMenu>
+                                                                <MenuItem Header="{infra:Loc ImagePreview.OpenInNewWindowMenu}"
+                                                                          Command="{Binding PlacementTarget.Tag.OpenReferenceAssetPreviewCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                          CommandParameter="{Binding}" />
+                                                                <Separator />
                                                                 <MenuItem Header="{infra:Loc Bible.Char.DeleteRefMenu}"
                                                                           Command="{Binding PlacementTarget.Tag.DeleteReferenceAssetByIdCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                                           CommandParameter="{Binding}" />

@@ -51,6 +51,37 @@ public partial class IllustrationsView : UserControl
         }
     }
 
+    private void IllustrationPreview_DragOver(object sender, DragEventArgs e)
+    {
+        if (DataContext is MainViewModel vm &&
+            vm.SelectedEpisode is not null &&
+            vm.SelectedIllustration is not null &&
+            !vm.IsSelectedNovelLockedByBatch &&
+            e.Data.GetDataPresent(DataFormats.FileDrop) &&
+            e.Data.GetData(DataFormats.FileDrop) is string[] files &&
+            files.Any(ClipboardImageService.IsSupportedImageFile))
+        {
+            e.Effects = DragDropEffects.Copy;
+            e.Handled = true;
+        }
+    }
+
+    private void IllustrationPreview_Drop(object sender, DragEventArgs e)
+    {
+        if (DataContext is MainViewModel vm &&
+            vm.SelectedEpisode is not null &&
+            vm.SelectedIllustration is not null &&
+            !vm.IsSelectedNovelLockedByBatch &&
+            e.Data.GetDataPresent(DataFormats.FileDrop) &&
+            e.Data.GetData(DataFormats.FileDrop) is string[] files)
+        {
+            if (vm.ImportDroppedImageFileToSelectedIllustration(files))
+            {
+                e.Handled = true;
+            }
+        }
+    }
+
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (_boundViewModel is not null)

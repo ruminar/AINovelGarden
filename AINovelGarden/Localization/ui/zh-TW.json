@@ -1618,5 +1618,14 @@
   "Clipboard.CharacterRefPasted": "已從剪貼簿為《{0}》登錄 {1} 張參考圖。",
   "Clipboard.AssetsPasted": "已從剪貼簿登錄 {0} 張參考圖。",
   "Clipboard.IllustrationPasted": "已用剪貼簿圖片替換《{0}》。",
-  "Bible.Char.DeleteRefMenu": "刪除此參考圖"
+  "Bible.Char.DeleteRefMenu": "刪除此參考圖",
+  "ImagePreview.DefaultTitle": "圖片預覽",
+  "ImagePreview.OpenInNewWindowMenu": "在新視窗中放大檢視",
+  "ImagePreview.ZoomIn": "放大",
+  "ImagePreview.ZoomOut": "縮小",
+  "ImagePreview.FitButton": "符合視窗",
+  "ImagePreview.OpenExternalButton": "用外部程式開啟",
+  "ImagePreview.FooterHint": "Ctrl + 滑鼠滾輪縮放 / 按 Esc 關閉",
+  "ImagePreview.FileMissing": "找不到圖片檔案。",
+  "Assets.DropHint": "可拖放圖片檔案到此處或按 Ctrl+V 新增。"
 }

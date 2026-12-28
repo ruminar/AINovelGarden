@@ -1618,5 +1618,14 @@
   "Clipboard.CharacterRefPasted": "Вставлено референсов для «{0}»: {1}.",
   "Clipboard.AssetsPasted": "Вставлено референсов из буфера: {0}.",
   "Clipboard.IllustrationPasted": "«{0}» заменено изображением из буфера.",
-  "Bible.Char.DeleteRefMenu": "Удалить этот референс"
+  "Bible.Char.DeleteRefMenu": "Удалить этот референс",
+  "ImagePreview.DefaultTitle": "Просмотр изображения",
+  "ImagePreview.OpenInNewWindowMenu": "Открыть крупно в новом окне",
+  "ImagePreview.ZoomIn": "Увеличить",
+  "ImagePreview.ZoomOut": "Уменьшить",
+  "ImagePreview.FitButton": "По размеру",
+  "ImagePreview.OpenExternalButton": "Открыть во внешнем приложении",
+  "ImagePreview.FooterHint": "Ctrl + колесо мыши для масштаба / Esc для закрытия",
+  "ImagePreview.FileMissing": "Файл изображения не найден.",
+  "Assets.DropHint": "Перетащите файлы изображений сюда или нажмите Ctrl+V."
 }

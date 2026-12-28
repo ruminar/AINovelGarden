@@ -16,6 +16,7 @@ public sealed partial class MainViewModel
     public ICommand PasteReferenceAssetsFromClipboardCommand { get; private set; } = null!;
     public ICommand PasteIllustrationImageFromClipboardCommand { get; private set; } = null!;
     public ICommand DeleteReferenceAssetByIdCommand { get; private set; } = null!;
+    public ICommand OpenReferenceAssetPreviewCommand { get; private set; } = null!;
 
     /// <summary>
     /// Optional dialog factory hook for Character Sheet generation (allows headless unit testing).
@@ -50,6 +51,51 @@ public sealed partial class MainViewModel
         DeleteReferenceAssetByIdCommand = new RelayCommand(
             p => DeleteReferenceAssetByParameter(p),
             p => p is not null && !IsSelectedNovelLockedByBatch);
+
+        OpenReferenceAssetPreviewCommand = new RelayCommand(
+            p => OpenReferenceAssetPreview(p),
+            p => ResolveAssetPreviewTarget(p).Path is not null);
+    }
+
+    public void OpenReferenceAssetPreview(object? parameter)
+    {
+        var (path, title) = ResolveAssetPreviewTarget(parameter);
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+
+        var win = new ImagePreviewWindow(path, title);
+        var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
+                    ?? Application.Current?.MainWindow;
+        if (owner is not null && owner != win)
+        {
+            win.Owner = owner;
+        }
+        win.Show();
+    }
+
+    private static (string? Path, string? Title) ResolveAssetPreviewTarget(object? parameter) => parameter switch
+    {
+        SelectableReferenceAssetViewModel sel => (sel.AbsoluteImagePath, sel.Name),
+        ReferenceAssetViewModel vm => (vm.AbsoluteImagePath, vm.Name),
+        string path when !string.IsNullOrWhiteSpace(path) => (path, Path.GetFileName(path)),
+        _ => (null, null)
+    };
+
+    public int ImportDroppedImageFilesToSelectedCharacter(IEnumerable<string> droppedPaths)
+    {
+        var valid = droppedPaths.Where(p => ClipboardImageService.IsSupportedImageFile(p) && File.Exists(p)).ToList();
+        return valid.Count == 0 ? 0 : ImportClipboardPayloadToSelectedCharacter(new ClipboardImagePayload { FilePaths = valid });
+    }
+
+    public int ImportDroppedImageFilesToReferenceAssets(IEnumerable<string> droppedPaths)
+    {
+        var valid = droppedPaths.Where(p => ClipboardImageService.IsSupportedImageFile(p) && File.Exists(p)).ToList();
+        return valid.Count == 0 ? 0 : ImportClipboardPayloadToReferenceAssets(new ClipboardImagePayload { FilePaths = valid });
+    }
+
+    public bool ImportDroppedImageFileToSelectedIllustration(IEnumerable<string> droppedPaths)
+    {
+        var valid = droppedPaths.Where(p => ClipboardImageService.IsSupportedImageFile(p) && File.Exists(p)).ToList();
+        return valid.Count > 0 && ImportClipboardPayloadToSelectedIllustration(new ClipboardImagePayload { FilePaths = valid });
     }
 
     public bool DeleteReferenceAssetByParameter(object? parameter)

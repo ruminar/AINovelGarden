@@ -1618,5 +1618,14 @@
   "Clipboard.CharacterRefPasted": "{1} Referenzbild(er) für „{0}“ aus der Zwischenablage eingefügt.",
   "Clipboard.AssetsPasted": "{0} Referenzbild(er) aus der Zwischenablage eingefügt.",
   "Clipboard.IllustrationPasted": "„{0}“ durch Zwischenablage-Bild ersetzt.",
-  "Bible.Char.DeleteRefMenu": "Dieses Referenzbild löschen"
+  "Bible.Char.DeleteRefMenu": "Dieses Referenzbild löschen",
+  "ImagePreview.DefaultTitle": "Bildvorschau",
+  "ImagePreview.OpenInNewWindowMenu": "In neuem Fenster vergrößern",
+  "ImagePreview.ZoomIn": "Vergrößern",
+  "ImagePreview.ZoomOut": "Verkleinern",
+  "ImagePreview.FitButton": "Einpassen",
+  "ImagePreview.OpenExternalButton": "Extern öffnen",
+  "ImagePreview.FooterHint": "Strg + Mausrad zum Zoomen / Esc zum Schließen",
+  "ImagePreview.FileMissing": "Bilddatei nicht gefunden.",
+  "Assets.DropHint": "Bilddateien hierher ziehen oder Strg+V drücken."
 }

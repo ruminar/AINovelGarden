@@ -382,7 +382,18 @@
                                               HorizontalScrollBarVisibility="Disabled"
                                               Visibility="{Binding IsIllustrationRightPreviewActive, Converter={StaticResource BoolToVis}}">
                                     <StackPanel DataContext="{Binding SelectedIllustration}" Margin="0,0,4,0">
-                                        <Border Background="{DynamicResource SurfaceMutedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Height="240" ClipToBounds="True" Margin="0,0,0,10">
+                                        <Border Background="{DynamicResource SurfaceMutedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Height="240" ClipToBounds="True" Margin="0,0,0,10"
+                                                AllowDrop="True"
+                                                DragOver="IllustrationPreview_DragOver"
+                                                Drop="IllustrationPreview_Drop"
+                                                Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                            <Border.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="{infra:Loc ImagePreview.OpenInNewWindowMenu}"
+                                                              Command="{Binding PlacementTarget.Tag.OpenReferenceAssetPreviewCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding SelectedImageAbsolutePath}" />
+                                                </ContextMenu>
+                                            </Border.ContextMenu>
                                             <Grid>
                                                 <TextBlock Text="{infra:Loc Illustrations.NotGeneratedYet}" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="12"
                                                            Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />

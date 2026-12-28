@@ -1618,5 +1618,14 @@
   "Clipboard.CharacterRefPasted": "{1} image(s) de référence collée(s) pour « {0} ».",
   "Clipboard.AssetsPasted": "{0} image(s) de référence collée(s) depuis le presse-papiers.",
   "Clipboard.IllustrationPasted": "« {0} » remplacé par l'image du presse-papiers.",
-  "Bible.Char.DeleteRefMenu": "Supprimer cette image de référence"
+  "Bible.Char.DeleteRefMenu": "Supprimer cette image de référence",
+  "ImagePreview.DefaultTitle": "Aperçu de l'image",
+  "ImagePreview.OpenInNewWindowMenu": "Agrandir dans une nouvelle fenêtre",
+  "ImagePreview.ZoomIn": "Zoom avant",
+  "ImagePreview.ZoomOut": "Zoom arrière",
+  "ImagePreview.FitButton": "Ajuster",
+  "ImagePreview.OpenExternalButton": "Ouvrir en externe",
+  "ImagePreview.FooterHint": "Ctrl + molette pour zoomer / Échap pour fermer",
+  "ImagePreview.FileMissing": "Fichier image introuvable.",
+  "Assets.DropHint": "Glissez-déposez des images ici ou appuyez sur Ctrl+V."
 }

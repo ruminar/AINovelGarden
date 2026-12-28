@@ -1618,5 +1618,14 @@
   "Clipboard.CharacterRefPasted": "Pasted {1} reference image(s) for \"{0}\" from clipboard.",
   "Clipboard.AssetsPasted": "Pasted {0} reference image(s) from clipboard.",
   "Clipboard.IllustrationPasted": "Replaced \"{0}\" with clipboard image.",
-  "Bible.Char.DeleteRefMenu": "Delete This Reference Image"
+  "Bible.Char.DeleteRefMenu": "Delete This Reference Image",
+  "ImagePreview.DefaultTitle": "Image Preview",
+  "ImagePreview.OpenInNewWindowMenu": "Open Enlarged in New Window",
+  "ImagePreview.ZoomIn": "Zoom In",
+  "ImagePreview.ZoomOut": "Zoom Out",
+  "ImagePreview.FitButton": "Fit",
+  "ImagePreview.OpenExternalButton": "Open Externally",
+  "ImagePreview.FooterHint": "Ctrl + Mouse Wheel to zoom / Esc to close",
+  "ImagePreview.FileMissing": "Image file not found.",
+  "Assets.DropHint": "Drag & drop image files here or press Ctrl+V to add."
 }

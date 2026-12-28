@@ -43,7 +43,11 @@
             <GridSplitter Style="{StaticResource PanelSplitterStyle}" />
 
             <!-- Asset Gallery -->
-            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="12">
+            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="12"
+                    AllowDrop="True"
+                    DragOver="AssetsGallery_DragOver"
+                    Drop="AssetsGallery_Drop"
+                    ToolTip="{infra:Loc Assets.DropHint}">
                 <ListBox ItemsSource="{Binding FilteredReferenceAssets}"
                          SelectedItem="{Binding SelectedReferenceAsset, Mode=TwoWay}"
                          BorderThickness="0"
@@ -56,7 +60,19 @@
                     </ListBox.ItemsPanel>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8" Margin="4" Background="{DynamicResource CardBgBrush}" Width="172">
+                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8" Margin="4" Background="{DynamicResource CardBgBrush}" Width="172"
+                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                <Border.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="{infra:Loc ImagePreview.OpenInNewWindowMenu}"
+                                                  Command="{Binding PlacementTarget.Tag.OpenReferenceAssetPreviewCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}" />
+                                        <Separator />
+                                        <MenuItem Header="{infra:Loc Bible.Char.DeleteRefMenu}"
+                                                  Command="{Binding PlacementTarget.Tag.DeleteReferenceAssetByIdCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}" />
+                                    </ContextMenu>
+                                </Border.ContextMenu>
                                 <StackPanel>
                                     <Border Height="125" CornerRadius="7" Background="{DynamicResource SurfaceMutedBrush}" ClipToBounds="True" Margin="0,0,0,8">
                                         <Image Source="{Binding AbsoluteImagePath, Converter={StaticResource FilePathToImage}, ConverterParameter=320}" Stretch="UniformToFill" />
@@ -82,7 +98,21 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto"
                                   Visibility="{Binding HasSelectedReferenceAsset, Converter={StaticResource BoolToVis}}">
                         <StackPanel DataContext="{Binding SelectedReferenceAsset}">
-                            <Border Height="195" CornerRadius="10" Background="{DynamicResource SurfaceMutedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,12" ClipToBounds="True">
+                            <Border Height="195" CornerRadius="10" Background="{DynamicResource SurfaceMutedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,12" ClipToBounds="True"
+                                    Cursor="Hand"
+                                    MouseLeftButtonDown="DetailPreview_MouseLeftButtonDown"
+                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                <Border.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="{infra:Loc ImagePreview.OpenInNewWindowMenu}"
+                                                  Command="{Binding PlacementTarget.Tag.OpenReferenceAssetPreviewCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}" />
+                                        <Separator />
+                                        <MenuItem Header="{infra:Loc Bible.Char.DeleteRefMenu}"
+                                                  Command="{Binding PlacementTarget.Tag.DeleteReferenceAssetByIdCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}" />
+                                    </ContextMenu>
+                                </Border.ContextMenu>
                                 <Image Source="{Binding AbsoluteImagePath, Converter={StaticResource FilePathToImage}}" Stretch="Uniform" />
                             </Border>
 

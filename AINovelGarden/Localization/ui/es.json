@@ -1618,5 +1618,14 @@
   "Clipboard.CharacterRefPasted": "Se pegaron {1} imágenes de referencia para «{0}».",
   "Clipboard.AssetsPasted": "Se pegaron {0} imágenes de referencia desde el portapapeles.",
   "Clipboard.IllustrationPasted": "Se reemplazó «{0}» con la imagen del portapapeles.",
-  "Bible.Char.DeleteRefMenu": "Eliminar esta imagen de referencia"
+  "Bible.Char.DeleteRefMenu": "Eliminar esta imagen de referencia",
+  "ImagePreview.DefaultTitle": "Vista previa de imagen",
+  "ImagePreview.OpenInNewWindowMenu": "Ampliar en nueva ventana",
+  "ImagePreview.ZoomIn": "Acercar",
+  "ImagePreview.ZoomOut": "Alejar",
+  "ImagePreview.FitButton": "Ajustar",
+  "ImagePreview.OpenExternalButton": "Abrir externamente",
+  "ImagePreview.FooterHint": "Ctrl + rueda del ratón para zoom / Esc para cerrar",
+  "ImagePreview.FileMissing": "Archivo de imagen no encontrado.",
+  "Assets.DropHint": "Arrastra y suelta imágenes aquí o pulsa Ctrl+V."
 }

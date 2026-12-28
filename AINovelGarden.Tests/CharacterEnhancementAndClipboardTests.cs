@@ -260,6 +260,14 @@ public sealed class CharacterEnhancementAndClipboardTests : IDisposable
         Assert.Empty(vm.SelectedCharacter.Model.ReferenceAssetIds);
         Assert.Single(vm.ReferenceAssets);
         Assert.False(File.Exists(charAssetPath));
+
+        // 5. Drag & Drop image files to Character, Reference Assets, and Illustration slot (ignoring non-image files)
+        var nonImage = Path.Combine(_root, "readme.txt");
+        File.WriteAllText(nonImage, "not an image");
+        Assert.Equal(1, vm.ImportDroppedImageFilesToSelectedCharacter([nonImage, extImg]));
+        Assert.Single(vm.SelectedCharacter.Model.ReferenceAssetIds);
+        Assert.Equal(1, vm.ImportDroppedImageFilesToReferenceAssets([nonImage, extImg]));
+        Assert.True(vm.ImportDroppedImageFileToSelectedIllustration([nonImage, extImg]));
     }
 
     [Fact]
@@ -338,6 +346,11 @@ public sealed class CharacterEnhancementAndClipboardTests : IDisposable
 
                 var sheetDlg = new CharacterSheetGenerateWindow("月影", "白い装束のキャラクターシート", hasLinkedReferenceAssets: true);
                 Assert.NotNull(sheetDlg);
+
+                var sampleImg = Path.Combine(_root, "preview_smoke.png");
+                File.WriteAllBytes(sampleImg, SamplePngBytes);
+                var previewWin = new ImagePreviewWindow(sampleImg, "月影 キャラシート");
+                Assert.NotNull(previewWin);
             }
             catch (Exception ex)
             {

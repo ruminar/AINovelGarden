@@ -1618,5 +1618,14 @@
   "Clipboard.CharacterRefPasted": "クリップボードから「{0}」の参考画像を {1} 件登録しました。",
   "Clipboard.AssetsPasted": "クリップボードから参考画像を {0} 件登録しました。",
   "Clipboard.IllustrationPasted": "クリップボード画像で「{0}」を差し替えました。",
-  "Bible.Char.DeleteRefMenu": "この参考画像を削除"
+  "Bible.Char.DeleteRefMenu": "この参考画像を削除",
+  "ImagePreview.DefaultTitle": "画像プレビュー",
+  "ImagePreview.OpenInNewWindowMenu": "別ウィンドウで拡大表示",
+  "ImagePreview.ZoomIn": "拡大",
+  "ImagePreview.ZoomOut": "縮小",
+  "ImagePreview.FitButton": "画面に合わせる",
+  "ImagePreview.OpenExternalButton": "外部アプリで開く",
+  "ImagePreview.FooterHint": "Ctrl + マウスホイールで拡大・縮小 / Esc キーで閉じる",
+  "ImagePreview.FileMissing": "画像ファイルが見つかりません。",
+  "Assets.DropHint": "画像ファイルのドラッグ＆ドロップ、または Ctrl+V で登録できます。"
 }

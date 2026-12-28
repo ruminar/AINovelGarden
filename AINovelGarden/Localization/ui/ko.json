@@ -1618,5 +1618,14 @@
   "Clipboard.CharacterRefPasted": "클립보드에서 \"{0}\"의 참고 이미지 {1}개를 등록했습니다.",
   "Clipboard.AssetsPasted": "클립보드에서 참고 이미지 {0}개를 등록했습니다.",
   "Clipboard.IllustrationPasted": "클립보드 이미지로 \"{0}\"을(를) 교체했습니다.",
-  "Bible.Char.DeleteRefMenu": "이 참고 이미지 삭제"
+  "Bible.Char.DeleteRefMenu": "이 참고 이미지 삭제",
+  "ImagePreview.DefaultTitle": "이미지 미리보기",
+  "ImagePreview.OpenInNewWindowMenu": "새 창에서 크게 보기",
+  "ImagePreview.ZoomIn": "확대",
+  "ImagePreview.ZoomOut": "축소",
+  "ImagePreview.FitButton": "창에 맞춤",
+  "ImagePreview.OpenExternalButton": "외부 앱으로 열기",
+  "ImagePreview.FooterHint": "Ctrl + 마우스 휠로 확대·축소 / Esc 키로 닫기",
+  "ImagePreview.FileMissing": "이미지 파일을 찾을 수 없습니다.",
+  "Assets.DropHint": "이미지 파일을 드래그 앤 드롭하거나 Ctrl+V로 등록할 수 있습니다."
 }
