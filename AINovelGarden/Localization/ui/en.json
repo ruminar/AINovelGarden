@@ -1627,5 +1627,15 @@
   "ImagePreview.OpenExternalButton": "Open Externally",
   "ImagePreview.FooterHint": "Ctrl + Mouse Wheel to zoom / Esc to close",
   "ImagePreview.FileMissing": "Image file not found.",
-  "Assets.DropHint": "Drag & drop image files here or press Ctrl+V to add."
+  "Assets.DropHint": "Drag & drop image files here or press Ctrl+V to add.",
+  "PlotGrowth.Reorder.ListHeader": "Episode Beats",
+  "PlotGrowth.Reorder.Button": "Reorder Plots",
+  "PlotGrowth.Reorder.ButtonTip": "Open a compact list dialog to reorder episode beats by drag & drop.",
+  "PlotGrowth.Reorder.DialogTitle": "Reorder Plot Beats",
+  "PlotGrowth.Reorder.DragHint": "Drag and drop rows to reorder, then click Apply Order.",
+  "PlotGrowth.Reorder.SortByActButton": "Sort by 5 Acts",
+  "PlotGrowth.Reorder.SortByActTip": "Sort beats in order: Opening → Development → Turning Point → Climax → Ending.",
+  "PlotGrowth.Reorder.ApplyButton": "Apply Order",
+  "PlotGrowth.Reorder.AppliedStatus": "Updated plot beat order.",
+  "PlotGrowth.Reorder.EpisodesShort": "{0} ep"
 }

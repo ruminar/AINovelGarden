@@ -1627,5 +1627,15 @@
   "ImagePreview.OpenExternalButton": "Extern öffnen",
   "ImagePreview.FooterHint": "Strg + Mausrad zum Zoomen / Esc zum Schließen",
   "ImagePreview.FileMissing": "Bilddatei nicht gefunden.",
-  "Assets.DropHint": "Bilddateien hierher ziehen oder Strg+V drücken."
+  "Assets.DropHint": "Bilddateien hierher ziehen oder Strg+V drücken.",
+  "PlotGrowth.Reorder.ListHeader": "Episoden-Beats",
+  "PlotGrowth.Reorder.Button": "Reihenfolge ändern",
+  "PlotGrowth.Reorder.ButtonTip": "Öffnet eine kompakte Liste zum Umsortieren per Drag & Drop.",
+  "PlotGrowth.Reorder.DialogTitle": "Plot-Reihenfolge ändern",
+  "PlotGrowth.Reorder.DragHint": "Ziehen Sie die Zeilen an die gewünschte Position und klicken Sie auf Reihenfolge anwenden.",
+  "PlotGrowth.Reorder.SortByActButton": "Nach 5 Akten sortieren",
+  "PlotGrowth.Reorder.SortByActTip": "Sortiert nach: Einstieg → Entwicklung → Wendepunkt → Höhepunkt → Ende.",
+  "PlotGrowth.Reorder.ApplyButton": "Reihenfolge anwenden",
+  "PlotGrowth.Reorder.AppliedStatus": "Reihenfolge der Beats aktualisiert.",
+  "PlotGrowth.Reorder.EpisodesShort": "{0} Kap."
 }

@@ -251,6 +251,57 @@ public static class PlotGrowthService
     }
 
     /// <summary>
+    /// Reorders session.Beats to match the given Beat ID sequence, appending any unlisted beats
+    /// at the end safely. Returns true if the order changed.
+    /// </summary>
+    public static bool ReorderBeatsByIdOrder(PlotGrowthSession session, IReadOnlyList<string> orderedBeatIds)
+    {
+        session.EnsureNonNullMembers();
+        if (session.Beats.Count < 2 || orderedBeatIds is null || orderedBeatIds.Count == 0)
+        {
+            return false;
+        }
+
+        var byId = session.Beats.ToDictionary(b => b.Id, StringComparer.Ordinal);
+        var reordered = new List<PlotBeat>(session.Beats.Count);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var id in orderedBeatIds)
+        {
+            if (!string.IsNullOrWhiteSpace(id) && seen.Add(id) && byId.TryGetValue(id, out var beat))
+            {
+                reordered.Add(beat);
+            }
+        }
+
+        foreach (var beat in session.Beats)
+        {
+            if (seen.Add(beat.Id))
+            {
+                reordered.Add(beat);
+            }
+        }
+
+        var changed = false;
+        for (var i = 0; i < reordered.Count; i++)
+        {
+            if (!ReferenceEquals(reordered[i], session.Beats[i]))
+            {
+                changed = true;
+                break;
+            }
+        }
+
+        if (!changed) return false;
+
+        session.Beats = reordered;
+        ReindexBeatOrders(session);
+        session.OrganizedStructure = null;
+        session.UpdatedAt = DateTimeOffset.Now;
+        return true;
+    }
+
+    /// <summary>
     /// Clears all unlocked beats, pending beat/character proposals, and any cached chapter structure
     /// while strictly preserving every locked (IsConfirmed == true) beat.
     /// </summary>

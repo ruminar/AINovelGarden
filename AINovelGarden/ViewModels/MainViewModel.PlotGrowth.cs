@@ -52,6 +52,7 @@ public sealed partial class MainViewModel
     public ICommand RemovePlotBeatCommand { get; private set; } = null!;
     public ICommand MovePlotBeatUpCommand { get; private set; } = null!;
     public ICommand MovePlotBeatDownCommand { get; private set; } = null!;
+    public ICommand OpenPlotBeatReorderCommand { get; private set; } = null!;
     public ICommand OrganizePlotWithAiCommand { get; private set; } = null!;
     public ICommand OrganizePlotMechanicallyCommand { get; private set; } = null!;
     public ICommand OpenPlotGrowthHandoffCommand { get; private set; } = null!;
@@ -318,6 +319,7 @@ public sealed partial class MainViewModel
         RemovePlotBeatCommand = new RelayCommand(p => { if (p is PlotBeatViewModel vm && vm.CanDelete) RemovePlotBeat(vm); }, p => CanEditPlotGrowth && p is PlotBeatViewModel { CanDelete: true });
         MovePlotBeatUpCommand = new RelayCommand(p => { if (p is PlotBeatViewModel vm) MovePlotBeat(vm, -1); }, p => CanEditPlotGrowth && p is PlotBeatViewModel);
         MovePlotBeatDownCommand = new RelayCommand(p => { if (p is PlotBeatViewModel vm) MovePlotBeat(vm, 1); }, p => CanEditPlotGrowth && p is PlotBeatViewModel);
+        OpenPlotBeatReorderCommand = new RelayCommand(OpenPlotBeatReorderDialog, () => CanEditPlotGrowth && PlotBeats.Count >= 2);
 
         OrganizePlotWithAiCommand = new AsyncRelayCommand(OrganizePlotWithAiAsync, () => CanEditPlotGrowth && !IsBusy && PlotBeats.Count > 0, HandleAsyncError);
         OrganizePlotMechanicallyCommand = new RelayCommand(OrganizePlotMechanically, () => CanEditPlotGrowth && PlotBeats.Count > 0);
@@ -1145,6 +1147,39 @@ public sealed partial class MainViewModel
             PlotBeats[i].NotifyOrderChanged();
         }
         MarkPlotGrowthDirty();
+    }
+
+    private void OpenPlotBeatReorderDialog()
+    {
+        if (_currentPlotGrowthSession is null || _currentPlotGrowthSession.Beats.Count < 2) return;
+        var dlg = new Views.PlotBeatReorderWindow(_currentPlotGrowthSession.Beats);
+        var owner = System.Windows.Application.Current?.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive)
+                    ?? System.Windows.Application.Current?.MainWindow;
+        if (owner is not null && owner != dlg)
+        {
+            dlg.Owner = owner;
+        }
+
+        if (dlg.ShowDialog() == true && dlg.ReorderedBeatIds is { Count: > 0 })
+        {
+            ApplyPlotBeatOrder(dlg.ReorderedBeatIds);
+        }
+    }
+
+    public bool ApplyPlotBeatOrder(IReadOnlyList<string> orderedBeatIds)
+    {
+        if (_currentPlotGrowthSession is null) return false;
+        if (!PlotGrowthService.ReorderBeatsByIdOrder(_currentPlotGrowthSession, orderedBeatIds))
+        {
+            return false;
+        }
+
+        SyncPlotBeatsToCollection();
+        OnPropertyChanged(nameof(HasPlotOrganizedStructure));
+        OnPropertyChanged(nameof(PlotOrganizedStructureSummary));
+        SavePlotGrowthSession(showStatus: false);
+        StatusMessage = LocalizationService.Instance.Get("PlotGrowth.Reorder.AppliedStatus");
+        return true;
     }
 
     public async Task OrganizePlotWithAiAsync()

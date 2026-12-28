@@ -1627,5 +1627,15 @@
   "ImagePreview.OpenExternalButton": "Ouvrir en externe",
   "ImagePreview.FooterHint": "Ctrl + molette pour zoomer / Échap pour fermer",
   "ImagePreview.FileMissing": "Fichier image introuvable.",
-  "Assets.DropHint": "Glissez-déposez des images ici ou appuyez sur Ctrl+V."
+  "Assets.DropHint": "Glissez-déposez des images ici ou appuyez sur Ctrl+V.",
+  "PlotGrowth.Reorder.ListHeader": "Liste des étapes",
+  "PlotGrowth.Reorder.Button": "Réordonner le plan",
+  "PlotGrowth.Reorder.ButtonTip": "Ouvre une liste compacte pour réordonner les étapes par glisser-déposer.",
+  "PlotGrowth.Reorder.DialogTitle": "Réordonner les étapes du plan",
+  "PlotGrowth.Reorder.DragHint": "Glissez-déposez les lignes pour réordonner, puis cliquez sur Appliquer l'ordre.",
+  "PlotGrowth.Reorder.SortByActButton": "Trier par 5 actes",
+  "PlotGrowth.Reorder.SortByActTip": "Trie dans l'ordre : Introduction → Développement → Tournant → Climax → Fin.",
+  "PlotGrowth.Reorder.ApplyButton": "Appliquer l'ordre",
+  "PlotGrowth.Reorder.AppliedStatus": "Ordre des étapes mis à jour.",
+  "PlotGrowth.Reorder.EpisodesShort": "{0} ép."
 }

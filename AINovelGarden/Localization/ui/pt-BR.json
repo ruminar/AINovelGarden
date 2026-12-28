@@ -1627,5 +1627,15 @@
   "ImagePreview.OpenExternalButton": "Abrir externamente",
   "ImagePreview.FooterHint": "Ctrl + roda do mouse para zoom / Esc para fechar",
   "ImagePreview.FileMissing": "Arquivo de imagem não encontrado.",
-  "Assets.DropHint": "Arraste e solte imagens aqui ou pressione Ctrl+V."
+  "Assets.DropHint": "Arraste e solte imagens aqui ou pressione Ctrl+V.",
+  "PlotGrowth.Reorder.ListHeader": "Lista de eventos",
+  "PlotGrowth.Reorder.Button": "Reordenar enredo",
+  "PlotGrowth.Reorder.ButtonTip": "Abre uma lista compacta para reordenar os eventos arrastando e soltando.",
+  "PlotGrowth.Reorder.DialogTitle": "Reordenar eventos do enredo",
+  "PlotGrowth.Reorder.DragHint": "Arraste e solte as linhas para reordenar e clique em Aplicar ordem.",
+  "PlotGrowth.Reorder.SortByActButton": "Ordenar por 5 atos",
+  "PlotGrowth.Reorder.SortByActTip": "Ordena por: Início → Desenvolvimento → Virada → Clímax → Final.",
+  "PlotGrowth.Reorder.ApplyButton": "Aplicar ordem",
+  "PlotGrowth.Reorder.AppliedStatus": "Ordem do enredo atualizada.",
+  "PlotGrowth.Reorder.EpisodesShort": "{0} ep."
 }

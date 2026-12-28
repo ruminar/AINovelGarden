@@ -1627,5 +1627,15 @@
   "ImagePreview.OpenExternalButton": "用外部程式開啟",
   "ImagePreview.FooterHint": "Ctrl + 滑鼠滾輪縮放 / 按 Esc 關閉",
   "ImagePreview.FileMissing": "找不到圖片檔案。",
-  "Assets.DropHint": "可拖放圖片檔案到此處或按 Ctrl+V 新增。"
+  "Assets.DropHint": "可拖放圖片檔案到此處或按 Ctrl+V 新增。",
+  "PlotGrowth.Reorder.ListHeader": "情節點列表",
+  "PlotGrowth.Reorder.Button": "調整劇情順序",
+  "PlotGrowth.Reorder.ButtonTip": "開啟列表視窗，透過拖放批次調整情節點順序。",
+  "PlotGrowth.Reorder.DialogTitle": "調整劇情順序",
+  "PlotGrowth.Reorder.DragHint": "拖曳各列調整順序，然後點擊「套用順序」。",
+  "PlotGrowth.Reorder.SortByActButton": "按五幕排序",
+  "PlotGrowth.Reorder.SortByActTip": "按 引入 → 展開 → 轉折 → 高潮 → 結局 的順序排列。",
+  "PlotGrowth.Reorder.ApplyButton": "套用順序",
+  "PlotGrowth.Reorder.AppliedStatus": "已更新劇情順序。",
+  "PlotGrowth.Reorder.EpisodesShort": "{0}話"
 }

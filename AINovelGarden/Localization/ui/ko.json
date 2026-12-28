@@ -1627,5 +1627,15 @@
   "ImagePreview.OpenExternalButton": "외부 앱으로 열기",
   "ImagePreview.FooterHint": "Ctrl + 마우스 휠로 확대·축소 / Esc 키로 닫기",
   "ImagePreview.FileMissing": "이미지 파일을 찾을 수 없습니다.",
-  "Assets.DropHint": "이미지 파일을 드래그 앤 드롭하거나 Ctrl+V로 등록할 수 있습니다."
+  "Assets.DropHint": "이미지 파일을 드래그 앤 드롭하거나 Ctrl+V로 등록할 수 있습니다.",
+  "PlotGrowth.Reorder.ListHeader": "에피소드 비트 목록",
+  "PlotGrowth.Reorder.Button": "플롯 순서 변경",
+  "PlotGrowth.Reorder.ButtonTip": "목록 대화상자를 열어 드래그 앤 드롭으로 에피소드 순서를 한 번에 변경합니다.",
+  "PlotGrowth.Reorder.DialogTitle": "플롯 순서 변경",
+  "PlotGrowth.Reorder.DragHint": "각 행을 드래그 앤 드롭으로 재배치한 뒤 '이 순서 적용'을 누르세요.",
+  "PlotGrowth.Reorder.SortByActButton": "5막 순으로 정렬",
+  "PlotGrowth.Reorder.SortByActTip": "도입 → 전개 → 전환 → 절정 → 결말 순으로 정렬합니다.",
+  "PlotGrowth.Reorder.ApplyButton": "이 순서 적용",
+  "PlotGrowth.Reorder.AppliedStatus": "플롯 순서를 업데이트했습니다.",
+  "PlotGrowth.Reorder.EpisodesShort": "{0}화"
 }

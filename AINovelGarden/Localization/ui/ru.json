@@ -1627,5 +1627,15 @@
   "ImagePreview.OpenExternalButton": "Открыть во внешнем приложении",
   "ImagePreview.FooterHint": "Ctrl + колесо мыши для масштаба / Esc для закрытия",
   "ImagePreview.FileMissing": "Файл изображения не найден.",
-  "Assets.DropHint": "Перетащите файлы изображений сюда или нажмите Ctrl+V."
+  "Assets.DropHint": "Перетащите файлы изображений сюда или нажмите Ctrl+V.",
+  "PlotGrowth.Reorder.ListHeader": "Список сцен сюжета",
+  "PlotGrowth.Reorder.Button": "Изменить порядок",
+  "PlotGrowth.Reorder.ButtonTip": "Открывает компактный список для сортировки сцен перетаскиванием.",
+  "PlotGrowth.Reorder.DialogTitle": "Изменить порядок сцен",
+  "PlotGrowth.Reorder.DragHint": "Перетащите строки в нужном порядке и нажмите «Применить порядок».",
+  "PlotGrowth.Reorder.SortByActButton": "По 5 актам",
+  "PlotGrowth.Reorder.SortByActTip": "Сортирует по порядку: Завязка → Развитие → Поворот → Кульминация → Развязка.",
+  "PlotGrowth.Reorder.ApplyButton": "Применить порядок",
+  "PlotGrowth.Reorder.AppliedStatus": "Порядок сцен обновлён.",
+  "PlotGrowth.Reorder.EpisodesShort": "{0} гл."
 }

@@ -1627,5 +1627,15 @@
   "ImagePreview.OpenExternalButton": "用外部程序打开",
   "ImagePreview.FooterHint": "Ctrl + 鼠标滚轮缩放 / 按 Esc 关闭",
   "ImagePreview.FileMissing": "找不到图片文件。",
-  "Assets.DropHint": "可拖放图片文件到此处或按 Ctrl+V 添加。"
+  "Assets.DropHint": "可拖放图片文件到此处或按 Ctrl+V 添加。",
+  "PlotGrowth.Reorder.ListHeader": "情节点列表",
+  "PlotGrowth.Reorder.Button": "调整剧情顺序",
+  "PlotGrowth.Reorder.ButtonTip": "打开列表窗口，通过拖放批量调整情节点顺序。",
+  "PlotGrowth.Reorder.DialogTitle": "调整剧情顺序",
+  "PlotGrowth.Reorder.DragHint": "拖动各行调整顺序，然后点击“应用顺序”。",
+  "PlotGrowth.Reorder.SortByActButton": "按五幕排序",
+  "PlotGrowth.Reorder.SortByActTip": "按 引入 → 展开 → 转折 → 高潮 → 结局 的顺序排列。",
+  "PlotGrowth.Reorder.ApplyButton": "应用顺序",
+  "PlotGrowth.Reorder.AppliedStatus": "已更新剧情顺序。",
+  "PlotGrowth.Reorder.EpisodesShort": "{0}话"
 }

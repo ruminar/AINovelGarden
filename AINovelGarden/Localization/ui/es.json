@@ -1627,5 +1627,15 @@
   "ImagePreview.OpenExternalButton": "Abrir externamente",
   "ImagePreview.FooterHint": "Ctrl + rueda del ratón para zoom / Esc para cerrar",
   "ImagePreview.FileMissing": "Archivo de imagen no encontrado.",
-  "Assets.DropHint": "Arrastra y suelta imágenes aquí o pulsa Ctrl+V."
+  "Assets.DropHint": "Arrastra y suelta imágenes aquí o pulsa Ctrl+V.",
+  "PlotGrowth.Reorder.ListHeader": "Lista de escenas",
+  "PlotGrowth.Reorder.Button": "Reordenar trama",
+  "PlotGrowth.Reorder.ButtonTip": "Abre una lista compacta para reordenar las escenas arrastrando y soltando.",
+  "PlotGrowth.Reorder.DialogTitle": "Reordenar escenas de la trama",
+  "PlotGrowth.Reorder.DragHint": "Arrastra y suelta las filas para reordenar y pulsa Aplicar orden.",
+  "PlotGrowth.Reorder.SortByActButton": "Ordenar por 5 actos",
+  "PlotGrowth.Reorder.SortByActTip": "Ordena por: Inicio → Desarrollo → Giro → Clímax → Final.",
+  "PlotGrowth.Reorder.ApplyButton": "Aplicar orden",
+  "PlotGrowth.Reorder.AppliedStatus": "Se actualizó el orden de la trama.",
+  "PlotGrowth.Reorder.EpisodesShort": "{0} ep."
 }

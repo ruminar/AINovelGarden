@@ -221,6 +221,26 @@
                         </DockPanel>
                     </StackPanel>
 
+                    <!-- Beat List Header & Reorder Dialog Trigger -->
+                    <DockPanel DockPanel.Dock="Top" Margin="0,2,0,6">
+                        <Button DockPanel.Dock="Right"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Padding="10,3"
+                                FontSize="11.5"
+                                Command="{Binding OpenPlotBeatReorderCommand}"
+                                ToolTip="{infra:Loc PlotGrowth.Reorder.ButtonTip}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⇅ " />
+                                <TextBlock Text="{infra:Loc PlotGrowth.Reorder.Button}" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Text="{infra:Loc PlotGrowth.Reorder.ListHeader}"
+                                   FontWeight="Bold"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
+
                     <!-- Adopted Plot Beats Board -->
                     <ScrollViewer VerticalScrollBarVisibility="Auto" PreviewMouseWheel="PlotGrowthArea_PreviewMouseWheel">
                         <ItemsControl ItemsSource="{Binding PlotBeats}" IsEnabled="{Binding CanEditPlotGrowth}">
@@ -230,12 +250,6 @@
                                         <StackPanel>
                                             <DockPanel Margin="0,0,0,5">
                                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                    <Button Content="↑" Style="{StaticResource SecondaryButtonStyle}" Padding="5,1" FontSize="10.5" Margin="0,0,3,0"
-                                                            Command="{Binding DataContext.MovePlotBeatUpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                            CommandParameter="{Binding}" />
-                                                    <Button Content="↓" Style="{StaticResource SecondaryButtonStyle}" Padding="5,1" FontSize="10.5" Margin="0,0,6,0"
-                                                            Command="{Binding DataContext.MovePlotBeatDownCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                            CommandParameter="{Binding}" />
                                                     <CheckBox IsChecked="{Binding IsConfirmed, Mode=TwoWay}" Content="{Binding LockLabel}" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,6,0" />
                                                     <Button Content="{infra:Loc Common.Delete}" Style="{StaticResource SecondaryButtonStyle}" Padding="6,1" FontSize="10.5"
                                                             Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}"
