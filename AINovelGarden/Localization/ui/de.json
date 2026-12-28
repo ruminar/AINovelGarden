@@ -1575,5 +1575,9 @@
   "PlotGrowth.Status.ExpandingSeed": "KI strukturiert den Kernplot in Beats...",
   "PlotGrowth.Status.SeedExpanded": "Kernplot in {0} Beats strukturiert (bestätigte Beats erhalten).",
   "PlotGrowth.Status.SeedExpandEmpty": "Bitte geben Sie zuerst einen Kernplot ein.",
-  "PlotGrowth.Status.SeedExpandedWithCharacters": "Kernplot in {0} Beats strukturiert und {1} Figuren vorgeschlagen (bestätigte Beats erhalten)."
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "Kernplot in {0} Beats strukturiert und {1} Figuren vorgeschlagen (bestätigte Beats erhalten).",
+  "PlotGrowth.Beat.TitlePlaceholder": "Titel der Episode",
+  "PlotGrowth.Beat.SummaryPlaceholder": "Handlungsüberblick (was passiert und wer wie handelt)",
+  "PlotGrowth.Beat.StoryValuePlaceholder": "Rolle in der Geschichte (z. B. Vorausdeutung, Konflikt)",
+  "PlotGrowth.Beat.CharsPlaceholder": "Beteiligte Figuren (kommagetrennt)"
 }

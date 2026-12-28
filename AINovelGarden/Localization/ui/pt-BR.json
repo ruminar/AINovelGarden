@@ -1575,5 +1575,9 @@
   "PlotGrowth.Status.ExpandingSeed": "A IA está estruturando o enredo base em eventos...",
   "PlotGrowth.Status.SeedExpanded": "Enredo base estruturado em {0} eventos (confirmados preservados).",
   "PlotGrowth.Status.SeedExpandEmpty": "Digite um enredo base para estruturar.",
-  "PlotGrowth.Status.SeedExpandedWithCharacters": "Enredo base estruturado em {0} eventos e {1} personagens propostos (confirmados preservados)."
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "Enredo base estruturado em {0} eventos e {1} personagens propostos (confirmados preservados).",
+  "PlotGrowth.Beat.TitlePlaceholder": "Título do episódio",
+  "PlotGrowth.Beat.SummaryPlaceholder": "Resumo do evento (o que acontece e quem age)",
+  "PlotGrowth.Beat.StoryValuePlaceholder": "Papel na história (ex.: prenúncio, conflito)",
+  "PlotGrowth.Beat.CharsPlaceholder": "Personagens envolvidos (separados por vírgula)"
 }

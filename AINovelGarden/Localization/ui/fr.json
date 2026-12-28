@@ -1575,5 +1575,9 @@
   "PlotGrowth.Status.ExpandingSeed": "L'IA décompose le pitch en étapes...",
   "PlotGrowth.Status.SeedExpanded": "Pitch décomposé en {0} étapes (étapes confirmées conservées).",
   "PlotGrowth.Status.SeedExpandEmpty": "Veuillez saisir un pitch à décomposer.",
-  "PlotGrowth.Status.SeedExpandedWithCharacters": "Pitch décomposé en {0} étapes avec {1} personnages proposés (étapes confirmées conservées)."
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "Pitch décomposé en {0} étapes avec {1} personnages proposés (étapes confirmées conservées).",
+  "PlotGrowth.Beat.TitlePlaceholder": "Titre de l'épisode",
+  "PlotGrowth.Beat.SummaryPlaceholder": "Résumé de l'événement (ce qui se passe et qui agit)",
+  "PlotGrowth.Beat.StoryValuePlaceholder": "Rôle dans l'histoire (ex. : indice, conflit)",
+  "PlotGrowth.Beat.CharsPlaceholder": "Personnages impliqués (séparés par des virgules)"
 }

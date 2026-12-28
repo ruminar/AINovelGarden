@@ -1575,5 +1575,9 @@
   "PlotGrowth.Status.ExpandingSeed": "La IA está desglosando la trama base en escenas...",
   "PlotGrowth.Status.SeedExpanded": "Trama base desglosada en {0} escenas (escenas confirmadas conservadas).",
   "PlotGrowth.Status.SeedExpandEmpty": "Introduce una trama base para desglosar.",
-  "PlotGrowth.Status.SeedExpandedWithCharacters": "Trama base desglosada en {0} escenas y {1} personajes propuestos (escenas confirmadas conservadas)."
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "Trama base desglosada en {0} escenas y {1} personajes propuestos (escenas confirmadas conservadas).",
+  "PlotGrowth.Beat.TitlePlaceholder": "Título del episodio",
+  "PlotGrowth.Beat.SummaryPlaceholder": "Resumen del suceso (qué ocurre y quién actúa)",
+  "PlotGrowth.Beat.StoryValuePlaceholder": "Rol en la historia (p. ej., presagio, conflicto)",
+  "PlotGrowth.Beat.CharsPlaceholder": "Personajes involucrados (separados por comas)"
 }

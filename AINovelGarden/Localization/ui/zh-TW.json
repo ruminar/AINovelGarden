@@ -1575,5 +1575,9 @@
   "PlotGrowth.Status.ExpandingSeed": "AI 正在將核心大綱拆解為情節點...",
   "PlotGrowth.Status.SeedExpanded": "已將核心大綱拆解為 {0} 條情節點（已保留確認條目）。",
   "PlotGrowth.Status.SeedExpandEmpty": "請先輸入要拆解的核心大綱。",
-  "PlotGrowth.Status.SeedExpandedWithCharacters": "已將核心大綱拆解為 {0} 條情節點，並推薦了 {1} 位登場人物（已保留確認條目）。"
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "已將核心大綱拆解為 {0} 條情節點，並推薦了 {1} 位登場人物（已保留確認條目）。",
+  "PlotGrowth.Beat.TitlePlaceholder": "情節標題",
+  "PlotGrowth.Beat.SummaryPlaceholder": "事件概要（發生什麼、誰做什麼、如何發展）",
+  "PlotGrowth.Beat.StoryValuePlaceholder": "劇情作用與目的（例：埋下伏筆、引發衝突）",
+  "PlotGrowth.Beat.CharsPlaceholder": "登場人物（逗號分隔）"
 }

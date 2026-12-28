@@ -1575,5 +1575,9 @@
   "PlotGrowth.Status.ExpandingSeed": "AIが核プロットをビートへ展開しています...",
   "PlotGrowth.Status.SeedExpanded": "核プロットを {0} 件のビートへ展開しました（確定済みビートは保持）。",
   "PlotGrowth.Status.SeedExpandEmpty": "展開する核プロットを入力してください。",
-  "PlotGrowth.Status.SeedExpandedWithCharacters": "核プロットを {0} 件のビートへ展開し、登場人物 {1} 名を提案しました（確定済みビートは保持）。"
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "核プロットを {0} 件のビートへ展開し、登場人物 {1} 名を提案しました（確定済みビートは保持）。",
+  "PlotGrowth.Beat.TitlePlaceholder": "エピソードのタイトル",
+  "PlotGrowth.Beat.SummaryPlaceholder": "出来事の概要（何が起き、誰がどう動くか）",
+  "PlotGrowth.Beat.StoryValuePlaceholder": "物語上の役割・狙い（例：伏線の提示、対立の発生）",
+  "PlotGrowth.Beat.CharsPlaceholder": "登場人物（カンマ区切り）"
 }

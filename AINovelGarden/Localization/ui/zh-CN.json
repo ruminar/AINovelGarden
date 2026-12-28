@@ -1575,5 +1575,9 @@
   "PlotGrowth.Status.ExpandingSeed": "AI 正在将核心大纲拆解为情节点...",
   "PlotGrowth.Status.SeedExpanded": "已将核心大纲拆解为 {0} 条情节点（已保留确认条目）。",
   "PlotGrowth.Status.SeedExpandEmpty": "请先输入要拆解的核心大纲。",
-  "PlotGrowth.Status.SeedExpandedWithCharacters": "已将核心大纲拆解为 {0} 条情节点，并推荐了 {1} 位登场人物（已保留确认条目）。"
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "已将核心大纲拆解为 {0} 条情节点，并推荐了 {1} 位登场人物（已保留确认条目）。",
+  "PlotGrowth.Beat.TitlePlaceholder": "情节标题",
+  "PlotGrowth.Beat.SummaryPlaceholder": "事件概要（发生什么、谁做什么、如何发展）",
+  "PlotGrowth.Beat.StoryValuePlaceholder": "剧情作用与目的（例：埋下伏笔、引发冲突）",
+  "PlotGrowth.Beat.CharsPlaceholder": "登场人物（逗号分隔）"
 }

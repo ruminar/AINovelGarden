@@ -1575,5 +1575,9 @@
   "PlotGrowth.Status.ExpandingSeed": "AI가 핵심 플롯을 비트로 전개하고 있습니다...",
   "PlotGrowth.Status.SeedExpanded": "핵심 플롯을 {0}개의 비트로 전개했습니다(확정된 비트 유지).",
   "PlotGrowth.Status.SeedExpandEmpty": "전개할 핵심 플롯을 입력해 주세요.",
-  "PlotGrowth.Status.SeedExpandedWithCharacters": "핵심 플롯을 {0}개의 비트로 전개하고 등장인물 {1}명을 제안했습니다(확정된 비트 유지)."
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "핵심 플롯을 {0}개의 비트로 전개하고 등장인물 {1}명을 제안했습니다(확정된 비트 유지).",
+  "PlotGrowth.Beat.TitlePlaceholder": "에피소드 제목",
+  "PlotGrowth.Beat.SummaryPlaceholder": "사건 개요 (무슨 일이 일어나고 누가 어떻게 움직이는지)",
+  "PlotGrowth.Beat.StoryValuePlaceholder": "이야기상의 역할·의도 (예: 복선 제시, 대립 발생)",
+  "PlotGrowth.Beat.CharsPlaceholder": "등장인물 (쉼표로 구분)"
 }

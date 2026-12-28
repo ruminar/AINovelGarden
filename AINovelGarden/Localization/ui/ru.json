@@ -1575,5 +1575,9 @@
   "PlotGrowth.Status.ExpandingSeed": "ИИ разбивает исходный сюжет на сцены...",
   "PlotGrowth.Status.SeedExpanded": "Сюжет разбит на {0} сцен (закреплённые сцены сохранены).",
   "PlotGrowth.Status.SeedExpandEmpty": "Введите исходный сюжет для разбивки.",
-  "PlotGrowth.Status.SeedExpandedWithCharacters": "Сюжет разбит на {0} сцен, предложено персонажей: {1} (закреплённые сцены сохранены)."
+  "PlotGrowth.Status.SeedExpandedWithCharacters": "Сюжет разбит на {0} сцен, предложено персонажей: {1} (закреплённые сцены сохранены).",
+  "PlotGrowth.Beat.TitlePlaceholder": "Заголовок сцены",
+  "PlotGrowth.Beat.SummaryPlaceholder": "Краткое содержание события (что происходит и кто действует)",
+  "PlotGrowth.Beat.StoryValuePlaceholder": "Роль в сюжете (напр.: намёк, завязка конфликта)",
+  "PlotGrowth.Beat.CharsPlaceholder": "Персонажи (через запятую)"
 }
