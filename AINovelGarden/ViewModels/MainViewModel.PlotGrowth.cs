@@ -1103,7 +1103,7 @@ public sealed partial class MainViewModel
             Angle = PlotExpansionAngle.FreeIdea,
             ArcStage = progress.RecommendedFocusStage,
             EstimatedEpisodes = 1.0,
-            Title = LocalizationService.Instance.Get("PlotGrowth.Default.NewBeatTitle"),
+            Title = string.Empty,
             Source = PlotBeatSource.User
         };
         _currentPlotGrowthSession.Beats.Add(beat);

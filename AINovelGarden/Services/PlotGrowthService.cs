@@ -481,6 +481,7 @@ public static class PlotGrowthService
             for (var i = 0; i < beats.Count; i++)
             {
                 var beat = beats[i];
+                var beatTitle = ResolveBeatDisplayTitle(beat, loc);
                 var baseMemo = string.IsNullOrWhiteSpace(beat.StoryValue)
                     ? beat.Summary.Trim()
                     : $"{beat.Summary.Trim()}{Environment.NewLine}[{beat.StoryValue.Trim()}]";
@@ -491,6 +492,7 @@ public static class PlotGrowthService
                     beats[i + 1].EstimatedEpisodes <= 0.5)
                 {
                     var next = beats[i + 1];
+                    var nextTitle = ResolveBeatDisplayTitle(next, loc);
                     var nextMemo = string.IsNullOrWhiteSpace(next.StoryValue)
                         ? next.Summary.Trim()
                         : $"{next.Summary.Trim()}{Environment.NewLine}[{next.StoryValue.Trim()}]";
@@ -499,8 +501,8 @@ public static class PlotGrowthService
                     {
                         Order = episodes.Count,
                         IsConfirmed = beat.IsConfirmed && next.IsConfirmed,
-                        Title = $"{beat.Title.Trim()} / {next.Title.Trim()}",
-                        OutlineMemo = $"{beat.Title.Trim()}: {baseMemo}{Environment.NewLine}{Environment.NewLine}{next.Title.Trim()}: {nextMemo}",
+                        Title = $"{beatTitle} / {nextTitle}",
+                        OutlineMemo = $"{beatTitle}: {baseMemo}{Environment.NewLine}{Environment.NewLine}{nextTitle}: {nextMemo}",
                         TargetWordCount = targetWords
                     });
                     i++;
@@ -518,7 +520,7 @@ public static class PlotGrowthService
                     {
                         Order = episodes.Count,
                         IsConfirmed = beat.IsConfirmed,
-                        Title = beat.Title.Trim(),
+                        Title = beatTitle,
                         OutlineMemo = baseMemo,
                         TargetWordCount = targetWords
                     });
@@ -537,7 +539,7 @@ public static class PlotGrowthService
                         {
                             Order = episodes.Count,
                             IsConfirmed = beat.IsConfirmed,
-                            Title = $"{beat.Title.Trim()} ({part}/{partCount})",
+                            Title = $"{beatTitle} ({part}/{partCount})",
                             OutlineMemo = string.IsNullOrWhiteSpace(baseMemo)
                                 ? phaseNote
                                 : $"{phaseNote}{Environment.NewLine}{baseMemo}",
@@ -551,7 +553,7 @@ public static class PlotGrowthService
             {
                 Order = chIdx,
                 Title = chTitle,
-                Summary = string.Join(" / ", beats.Select(b => b.Title)),
+                Summary = string.Join(" / ", beats.Select(b => ResolveBeatDisplayTitle(b, loc))),
                 Episodes = episodes
             };
             chapters.Add(chPlan);
@@ -563,6 +565,24 @@ public static class PlotGrowthService
             Chapters = chapters,
             GeneratedAt = DateTimeOffset.Now
         };
+    }
+
+    private static string ResolveBeatDisplayTitle(PlotBeat beat, LocalizationService loc)
+    {
+        if (!string.IsNullOrWhiteSpace(beat.Title))
+        {
+            return beat.Title.Trim();
+        }
+
+        var firstLine = (beat.Summary ?? string.Empty)
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault()?.Trim();
+        if (!string.IsNullOrWhiteSpace(firstLine))
+        {
+            return firstLine.Length > 32 ? firstLine[..32] + "…" : firstLine;
+        }
+
+        return loc.Get("PlotGrowth.Default.NewBeatTitle");
     }
 
     public static PlotGrowthHandoffResult ApplyHandoff(
