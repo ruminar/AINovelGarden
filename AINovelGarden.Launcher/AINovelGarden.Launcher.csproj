@@ -10,6 +10,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <ApplicationIcon>..\AINovelGarden\Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

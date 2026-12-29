@@ -309,6 +309,41 @@ public sealed class CharacterEnhancementAndClipboardTests : IDisposable
     }
 
     [Fact]
+    public void AppIconService_SeedsDefaultOnce_NeverOverwritesUserIcon_DoesNotLockFile_AndFallsBackWhenCorrupt()
+    {
+        var portableRoot = Path.Combine(_root, "icon-portable-root");
+        Directory.CreateDirectory(portableRoot);
+        var iconPath = AppIconService.GetPortableIconPath(portableRoot);
+
+        // 1. Read-only probe mode MUST NOT write app.ico
+        Assert.False(AppIconService.EnsureDefaultAppIconFile(portableRoot, readOnly: true));
+        Assert.False(File.Exists(iconPath));
+
+        // 2. First normal startup seeds default app.ico from embedded resource
+        Assert.True(AppIconService.EnsureDefaultAppIconFile(portableRoot, readOnly: false));
+        Assert.True(File.Exists(iconPath));
+        var defaultBytes = File.ReadAllBytes(iconPath);
+        Assert.True(defaultBytes.Length > 100);
+
+        // 3. Load effective icon -> succeeds and does NOT lock app.ico on disk!
+        var loadedDefault = AppIconService.LoadEffectiveIcon(portableRoot);
+        Assert.NotNull(loadedDefault);
+
+        // 4. User replaces app.ico with custom icon (even PNG bytes work or custom ICO) -> NEVER overwritten!
+        File.WriteAllBytes(iconPath, SamplePngBytes);
+        Assert.False(AppIconService.EnsureDefaultAppIconFile(portableRoot, readOnly: false));
+        Assert.Equal(SamplePngBytes, File.ReadAllBytes(iconPath));
+
+        var loadedCustom = AppIconService.LoadEffectiveIcon(portableRoot);
+        Assert.NotNull(loadedCustom);
+
+        // 5. Corrupt app.ico -> gracefully falls back to embedded default icon without throwing
+        File.WriteAllText(iconPath, "corrupted-icon-data");
+        var fallback = AppIconService.LoadEffectiveIcon(portableRoot);
+        Assert.NotNull(fallback);
+    }
+
+    [Fact]
     public void ViewsAndCharacterSheetDialog_StaSmokeTest()
     {
         Exception? captured = null;
