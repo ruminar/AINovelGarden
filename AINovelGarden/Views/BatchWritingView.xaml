@@ -938,6 +938,15 @@
                                    VerticalAlignment="Center" />
                     </Grid>
 
+                    <!-- Live / Preview ETA Line -->
+                    <TextBlock Text="{Binding BatchQueueEtaText}"
+                               Visibility="{Binding HasBatchQueueEtaText, Converter={StaticResource BoolToVis}}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,4" />
+
                     <!-- Queue Error Banner -->
                     <Border Background="{DynamicResource DangerBgBrush}"
                             BorderBrush="{DynamicResource DangerBorderBrush}"

@@ -429,6 +429,13 @@ public sealed class MultiNovelBatchTests : IDisposable
             Assert.Equal(IllustrationStatus.Queued, slot.Status);
             Assert.False(string.IsNullOrWhiteSpace(slot.ComfyUiPrompt));
         });
+
+        // Verify per-stage timing telemetry was automatically persisted to batch-timing-history.json
+        var timingHistory = repo.LoadBatchTimingHistory();
+        Assert.Contains(timingHistory.Samples, s => s.Stage == BatchStage.DraftingBody && s.ModelName == settings.OllamaModel);
+        Assert.Contains(timingHistory.Samples, s => s.Stage == BatchStage.ExtractingHandover && s.ModelName == settings.OllamaModel);
+        Assert.Contains(timingHistory.Samples, s => s.Stage == BatchStage.ProposingIllustrations && s.ModelName == settings.OllamaModel);
+        Assert.Contains(timingHistory.Samples, s => s.Stage == BatchStage.DispatchingComfyUi && s.ModelName == settings.OllamaModel);
     }
 
     [Fact]

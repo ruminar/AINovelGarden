@@ -13,8 +13,12 @@ namespace AINovelGarden.Services;
 public sealed class WorkspaceRepository
 {
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+    private const int MaxTimingSamplesPerModelStage = 30;
+    private const int MaxTotalTimingSamples = 600;
+    private const double MaxValidTimingSampleSeconds = 3600.0;
 
     private readonly PortablePathService _paths;
+    private readonly object _timingHistoryLock = new();
 
     public WorkspaceRepository(PortablePathService paths)
     {
@@ -567,6 +571,102 @@ public sealed class WorkspaceRepository
         state.UpdatedAt = DateTimeOffset.Now;
         var json = JsonSerializer.Serialize(state, AppJsonContext.Pretty.BatchQueueState);
         WriteTextAtomic(_paths.BatchQueueFilePath, json);
+    }
+
+    public BatchTimingHistory LoadBatchTimingHistory()
+    {
+        lock (_timingHistoryLock)
+        {
+            var filePath = _paths.BatchTimingHistoryFilePath;
+            if (!File.Exists(filePath))
+            {
+                return new BatchTimingHistory();
+            }
+
+            try
+            {
+                var json = File.ReadAllText(filePath, Encoding.UTF8);
+                var history = JsonSerializer.Deserialize(json, AppJsonContext.Pretty.BatchTimingHistory) ?? new BatchTimingHistory();
+                history.Samples ??= [];
+                return history;
+            }
+            catch
+            {
+                return new BatchTimingHistory();
+            }
+        }
+    }
+
+    public void SaveBatchTimingHistory(BatchTimingHistory history)
+    {
+        lock (_timingHistoryLock)
+        {
+            _paths.EnsureDirectories();
+            history.UpdatedAt = DateTimeOffset.Now;
+            history.Samples ??= [];
+            var json = JsonSerializer.Serialize(history, AppJsonContext.Pretty.BatchTimingHistory);
+            WriteTextAtomic(_paths.BatchTimingHistoryFilePath, json);
+        }
+    }
+
+    public void AppendBatchTimingSample(BatchTimingSample sample)
+    {
+        if (sample is null ||
+            string.IsNullOrWhiteSpace(sample.ModelName) ||
+            sample.Stage == BatchStage.None ||
+            double.IsNaN(sample.DurationSeconds) ||
+            double.IsInfinity(sample.DurationSeconds) ||
+            sample.DurationSeconds <= 0.0 ||
+            sample.DurationSeconds > MaxValidTimingSampleSeconds)
+        {
+            return;
+        }
+
+        lock (_timingHistoryLock)
+        {
+            var history = LoadBatchTimingHistory();
+            var normalized = new BatchTimingSample
+            {
+                ModelName = sample.ModelName.Trim(),
+                Stage = sample.Stage,
+                DurationSeconds = Math.Round(sample.DurationSeconds, 3),
+                TargetWordCount = Math.Max(0, sample.TargetWordCount),
+                ActualWordCount = Math.Max(0, sample.ActualWordCount),
+                IncludedComfyUiPrompt = sample.IncludedComfyUiPrompt,
+                RecordedAt = sample.RecordedAt == default ? DateTimeOffset.Now : sample.RecordedAt
+            };
+
+            history.Samples.Add(normalized);
+
+            // Keep only the latest N samples per (ModelName, Stage) so estimates stay fresh and compact
+            var trimmed = history.Samples
+                .GroupBy(s => (Model: (s.ModelName ?? string.Empty).Trim().ToLowerInvariant(), s.Stage))
+                .SelectMany(g => g.OrderByDescending(x => x.RecordedAt).Take(MaxTimingSamplesPerModelStage))
+                .OrderByDescending(x => x.RecordedAt)
+                .Take(MaxTotalTimingSamples)
+                .OrderBy(x => x.RecordedAt)
+                .ToList();
+
+            history.Samples = trimmed;
+            SaveBatchTimingHistory(history);
+        }
+    }
+
+    public void ClearBatchTimingHistory(string? modelName = null)
+    {
+        lock (_timingHistoryLock)
+        {
+            if (string.IsNullOrWhiteSpace(modelName))
+            {
+                SaveBatchTimingHistory(new BatchTimingHistory());
+                return;
+            }
+
+            var target = modelName.Trim();
+            var history = LoadBatchTimingHistory();
+            history.Samples.RemoveAll(s => string.Equals((s.ModelName ?? string.Empty).Trim(), target, StringComparison.OrdinalIgnoreCase));
+            SaveBatchTimingHistory(history);
+        }
     }
 
     public BatchRunState? LoadBatchRunState(NovelProject novel)
