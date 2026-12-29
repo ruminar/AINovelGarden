@@ -1,0 +1,99 @@
+<Window x:Class="AINovelGarden.Views.CharacterSheetGenerateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:infra="clr-namespace:AINovelGarden.Infrastructure"
+        Title="{infra:Loc Bible.CharSheet.DialogTitle}"
+        Width="600"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip"
+        MinWidth="460"
+        Background="{DynamicResource CanvasBgBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}">
+    <Border Margin="16" Style="{StaticResource CardBorderStyle}" Padding="18">
+        <StackPanel>
+            <TextBlock Text="{infra:Loc Bible.CharSheet.DialogTitle}"
+                       FontSize="16"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock x:Name="TargetCharacterText"
+                       FontSize="12.5"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       Margin="0,4,0,10" />
+
+            <Separator Background="{DynamicResource BorderBrush}" Margin="0,0,0,12" />
+
+            <!-- Editable Art Direction Prompt -->
+            <DockPanel Margin="0,0,0,4">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{infra:Loc Illustrations.AspectRatio}"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,6,0" />
+                    <ComboBox x:Name="AspectRatioCombo"
+                              Width="76"
+                              FontSize="11.5"
+                              Padding="6,2">
+                        <ComboBoxItem Content="16:9" IsSelected="True" />
+                        <ComboBoxItem Content="4:3" />
+                        <ComboBoxItem Content="3:4" />
+                        <ComboBoxItem Content="1:1" />
+                    </ComboBox>
+                </StackPanel>
+                <TextBlock Text="{infra:Loc Bible.CharSheet.PromptLabel}"
+                           Style="{StaticResource FieldLabelStyle}"
+                           VerticalAlignment="Center"
+                           Margin="0" />
+            </DockPanel>
+            <TextBox x:Name="PromptTextBox"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     VerticalContentAlignment="Top"
+                     VerticalScrollBarVisibility="Auto"
+                     Height="120"
+                     Margin="0,0,0,12" />
+
+            <!-- Optional Additional Art Direction -->
+            <TextBlock Text="{infra:Loc Bible.CharSheet.AdditionalLabel}"
+                       Style="{StaticResource FieldLabelStyle}"
+                       Margin="0,0,0,4" />
+            <TextBox x:Name="AdditionalTextBox"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     VerticalContentAlignment="Top"
+                     VerticalScrollBarVisibility="Auto"
+                     Height="68"
+                     infra:TextBoxAssist.Placeholder="{infra:Loc Bible.CharSheet.AdditionalPlaceholder}"
+                     Margin="0,0,0,8" />
+
+            <CheckBox x:Name="AppendToAppearanceCheckBox"
+                      Content="{infra:Loc Bible.CharSheet.AppendToAppearance}"
+                      IsChecked="False"
+                      FontSize="12"
+                      Margin="0,0,0,6" />
+
+            <CheckBox x:Name="UseLinkedRefsCheckBox"
+                      Content="{infra:Loc Bible.CharSheet.UseLinkedRefs}"
+                      IsChecked="True"
+                      FontSize="12"
+                      Margin="0,0,0,12" />
+
+            <Separator Background="{DynamicResource BorderBrush}" Margin="0,0,0,12" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="{infra:Loc Common.Cancel}"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Padding="14,6"
+                        Margin="0,0,8,0"
+                        IsCancel="True"
+                        Click="CancelButton_Click" />
+                <Button Content="{infra:Loc Bible.CharSheet.GenerateButton}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Padding="16,6"
+                        IsDefault="True"
+                        Click="GenerateButton_Click" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

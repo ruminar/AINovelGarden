@@ -1,7 +1,8 @@
 <UserControl x:Class="AINovelGarden.Views.IllustrationsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:infra="clr-namespace:AINovelGarden.Infrastructure">
+             xmlns:infra="clr-namespace:AINovelGarden.Infrastructure"
+             PreviewKeyDown="IllustrationsView_PreviewKeyDown">
     <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -314,6 +315,17 @@
                                                     Command="{Binding DataContext.PickFromEpisodeImagesCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                                         </Grid>
 
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Padding="10,6"
+                                                Margin="0,8,0,0"
+                                                ToolTip="{infra:Loc Clipboard.PasteImageTip}"
+                                                Command="{Binding DataContext.PasteIllustrationImageFromClipboardCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                <TextBlock Text="📋 " />
+                                                <TextBlock Text="{infra:Loc Clipboard.PasteIllustrationButton}" />
+                                            </StackPanel>
+                                        </Button>
+
                                         <TextBlock Text="{Binding ComfyUiDispatchedInfo}"
                                                    Visibility="{Binding HasComfyUiDispatchedInfo, Converter={StaticResource BoolToVis}}"
                                                    FontSize="11"
@@ -370,7 +382,18 @@
                                               HorizontalScrollBarVisibility="Disabled"
                                               Visibility="{Binding IsIllustrationRightPreviewActive, Converter={StaticResource BoolToVis}}">
                                     <StackPanel DataContext="{Binding SelectedIllustration}" Margin="0,0,4,0">
-                                        <Border Background="{DynamicResource SurfaceMutedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Height="240" ClipToBounds="True" Margin="0,0,0,10">
+                                        <Border Background="{DynamicResource SurfaceMutedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Height="240" ClipToBounds="True" Margin="0,0,0,10"
+                                                AllowDrop="True"
+                                                DragOver="IllustrationPreview_DragOver"
+                                                Drop="IllustrationPreview_Drop"
+                                                Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                            <Border.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="{infra:Loc ImagePreview.OpenInNewWindowMenu}"
+                                                              Command="{Binding PlacementTarget.Tag.OpenReferenceAssetPreviewCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding SelectedImageAbsolutePath}" />
+                                                </ContextMenu>
+                                            </Border.ContextMenu>
                                             <Grid>
                                                 <TextBlock Text="{infra:Loc Illustrations.NotGeneratedYet}" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="12"
                                                            Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />

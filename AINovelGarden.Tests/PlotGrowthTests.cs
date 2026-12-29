@@ -1305,6 +1305,11 @@ public sealed class PlotGrowthTests : IDisposable
         Assert.Contains(vm.PlotBeats, b => b.IsConfirmed && b.Summary.Contains("確定版"));
         // Re-expanding MUST NOT re-propose already-adopted "桃太郎"
         Assert.Empty(vm.PlotPendingCharacterProposals);
+
+        // 4. Reorder beats via ApplyPlotBeatOrder (used by PlotBeatReorderWindow)
+        var reversedIds = vm.PlotBeats.Select(b => b.Id).Reverse().ToList();
+        Assert.True(vm.ApplyPlotBeatOrder(reversedIds));
+        Assert.Equal(reversedIds, vm.PlotBeats.Select(b => b.Id).ToList());
     }
 
     [Fact]

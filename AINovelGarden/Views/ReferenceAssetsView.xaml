@@ -1,7 +1,8 @@
 <UserControl x:Class="AINovelGarden.Views.ReferenceAssetsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:infra="clr-namespace:AINovelGarden.Infrastructure">
+             xmlns:infra="clr-namespace:AINovelGarden.Infrastructure"
+             PreviewKeyDown="ReferenceAssetsView_PreviewKeyDown">
     <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -12,6 +13,12 @@
             <DockPanel>
                 <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">
                     <Button Content="{infra:Loc Assets.ImportButton}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ImportReferenceAssetsCommand}" Margin="0,0,8,4" />
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding PasteReferenceAssetsFromClipboardCommand}" ToolTip="{infra:Loc Clipboard.PasteImageTip}" Margin="0,0,8,4">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="📋 " />
+                            <TextBlock Text="{infra:Loc Clipboard.PasteButton}" />
+                        </StackPanel>
+                    </Button>
                     <Button Content="{infra:Loc Assets.SaveButton}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SaveReferenceAssetsCommand}" Margin="0,0,0,4" />
                 </WrapPanel>
                 <WrapPanel VerticalAlignment="Center">
@@ -36,7 +43,11 @@
             <GridSplitter Style="{StaticResource PanelSplitterStyle}" />
 
             <!-- Asset Gallery -->
-            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="12">
+            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="12"
+                    AllowDrop="True"
+                    DragOver="AssetsGallery_DragOver"
+                    Drop="AssetsGallery_Drop"
+                    ToolTip="{infra:Loc Assets.DropHint}">
                 <ListBox ItemsSource="{Binding FilteredReferenceAssets}"
                          SelectedItem="{Binding SelectedReferenceAsset, Mode=TwoWay}"
                          BorderThickness="0"
@@ -49,7 +60,19 @@
                     </ListBox.ItemsPanel>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8" Margin="4" Background="{DynamicResource CardBgBrush}" Width="172">
+                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8" Margin="4" Background="{DynamicResource CardBgBrush}" Width="172"
+                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                <Border.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="{infra:Loc ImagePreview.OpenInNewWindowMenu}"
+                                                  Command="{Binding PlacementTarget.Tag.OpenReferenceAssetPreviewCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}" />
+                                        <Separator />
+                                        <MenuItem Header="{infra:Loc Bible.Char.DeleteRefMenu}"
+                                                  Command="{Binding PlacementTarget.Tag.DeleteReferenceAssetByIdCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}" />
+                                    </ContextMenu>
+                                </Border.ContextMenu>
                                 <StackPanel>
                                     <Border Height="125" CornerRadius="7" Background="{DynamicResource SurfaceMutedBrush}" ClipToBounds="True" Margin="0,0,0,8">
                                         <Image Source="{Binding AbsoluteImagePath, Converter={StaticResource FilePathToImage}, ConverterParameter=320}" Stretch="UniformToFill" />
@@ -75,7 +98,21 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto"
                                   Visibility="{Binding HasSelectedReferenceAsset, Converter={StaticResource BoolToVis}}">
                         <StackPanel DataContext="{Binding SelectedReferenceAsset}">
-                            <Border Height="195" CornerRadius="10" Background="{DynamicResource SurfaceMutedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,12" ClipToBounds="True">
+                            <Border Height="195" CornerRadius="10" Background="{DynamicResource SurfaceMutedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,12" ClipToBounds="True"
+                                    Cursor="Hand"
+                                    MouseLeftButtonDown="DetailPreview_MouseLeftButtonDown"
+                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                <Border.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="{infra:Loc ImagePreview.OpenInNewWindowMenu}"
+                                                  Command="{Binding PlacementTarget.Tag.OpenReferenceAssetPreviewCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}" />
+                                        <Separator />
+                                        <MenuItem Header="{infra:Loc Bible.Char.DeleteRefMenu}"
+                                                  Command="{Binding PlacementTarget.Tag.DeleteReferenceAssetByIdCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}" />
+                                    </ContextMenu>
+                                </Border.ContextMenu>
                                 <Image Source="{Binding AbsoluteImagePath, Converter={StaticResource FilePathToImage}}" Stretch="Uniform" />
                             </Border>
 

@@ -23,6 +23,61 @@ public partial class StoryBibleView : UserControl
         InitializeComponent();
     }
 
+    private void StoryBibleView_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.IsRepeat ||
+            e.Key != Key.V ||
+            (Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control ||
+            (Keyboard.Modifiers & (ModifierKeys.Alt | ModifierKeys.Shift)) != 0)
+        {
+            return;
+        }
+
+        if (DataContext is not MainViewModel vm ||
+            !vm.IsBibleCharactersActive ||
+            vm.SelectedCharacter is null ||
+            vm.IsSelectedNovelLockedByBatch)
+        {
+            return;
+        }
+
+        var isTextInput = Keyboard.FocusedElement is TextBoxBase;
+        if (ClipboardImageService.HasPasteableImage(ignoreIfTextPresent: isTextInput))
+        {
+            vm.PasteCharacterReferenceImageFromClipboard();
+            e.Handled = true;
+        }
+    }
+
+    private void CharRefDropArea_DragOver(object sender, DragEventArgs e)
+    {
+        if (DataContext is MainViewModel vm &&
+            vm.SelectedCharacter is not null &&
+            !vm.IsSelectedNovelLockedByBatch &&
+            e.Data.GetDataPresent(DataFormats.FileDrop) &&
+            e.Data.GetData(DataFormats.FileDrop) is string[] files &&
+            files.Any(ClipboardImageService.IsSupportedImageFile))
+        {
+            e.Effects = DragDropEffects.Copy;
+            e.Handled = true;
+        }
+    }
+
+    private void CharRefDropArea_Drop(object sender, DragEventArgs e)
+    {
+        if (DataContext is MainViewModel vm &&
+            vm.SelectedCharacter is not null &&
+            !vm.IsSelectedNovelLockedByBatch &&
+            e.Data.GetDataPresent(DataFormats.FileDrop) &&
+            e.Data.GetData(DataFormats.FileDrop) is string[] files)
+        {
+            if (vm.ImportDroppedImageFilesToSelectedCharacter(files) > 0)
+            {
+                e.Handled = true;
+            }
+        }
+    }
+
     private void CharacterCard_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         if (sender is not FrameworkElement container ||

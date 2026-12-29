@@ -72,6 +72,11 @@ public partial class App : Application
             var preloadedSettings = new WorkspaceRepository(paths).LoadSettings(readOnly: IsProbe);
             LocalizationService.Instance.ApplyLanguage(preloadedSettings.UiLanguage);
             ThemeService.ApplyTheme(preloadedSettings.ThemeMode);
+            AppIconService.Initialize(PortableRootDirectory, readOnly: IsProbe);
+            EventManager.RegisterClassHandler(
+                typeof(Window),
+                FrameworkElement.LoadedEvent,
+                new RoutedEventHandler((s, _) => AppIconService.ApplyToWindow(s as Window)));
 
             if (!IsProbe)
             {
@@ -93,6 +98,7 @@ public partial class App : Application
             }
 
             var window = new MainWindow(paths, preloadedSettings, WindowCoordinator, detachedNovelId: null);
+            AppIconService.ApplyToWindow(window);
             MainWindow = window;
             window.Title = FormatMainWindowTitle();
 

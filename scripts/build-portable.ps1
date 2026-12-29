@@ -316,11 +316,17 @@ try {
             }
         }
 
-        Get-ChildItem -LiteralPath $portableFolder -Force | Where-Object { $_.Name -ne 'data' } | ForEach-Object {
+        Get-ChildItem -LiteralPath $portableFolder -Force | Where-Object { $_.Name -notin @('data', 'app.ico') } | ForEach-Object {
             Remove-Item -LiteralPath $_.FullName -Recurse -Force
         }
         Get-ChildItem -LiteralPath $PublishRoot -Force | ForEach-Object {
             Copy-Item -LiteralPath $_.FullName -Destination $portableFolder -Recurse -Force
+        }
+
+        $defaultIconSrc = Join-Path $RepoRoot 'AINovelGarden\Assets\app.ico'
+        $portableIconDst = Join-Path $portableFolder 'app.ico'
+        if ((Test-Path -LiteralPath $defaultIconSrc) -and -not (Test-Path -LiteralPath $portableIconDst)) {
+            Copy-Item -LiteralPath $defaultIconSrc -Destination $portableIconDst
         }
 
         $zipSizeMB = [Math]::Round((Get-Item -LiteralPath $finalZip).Length / 1MB, 2)
