@@ -1637,5 +1637,11 @@
   "PlotGrowth.Reorder.SortByActTip": "Ordena por: Início → Desenvolvimento → Virada → Clímax → Final.",
   "PlotGrowth.Reorder.ApplyButton": "Aplicar ordem",
   "PlotGrowth.Reorder.AppliedStatus": "Ordem do enredo atualizada.",
-  "PlotGrowth.Reorder.EpisodesShort": "{0} ep."
+  "PlotGrowth.Reorder.EpisodesShort": "{0} ep.",
+  "Assets.DeleteInUseTitle": "Excluir imagem referenciada",
+  "Assets.DeleteInUseMessage": "A imagem de referência \"{0}\" está marcada/em uso em {1} local(is).\nExcluí-la também removerá essas referências. Excluir mesmo assim?\n\n{2}",
+  "Assets.DeleteInUseCharEntry": "\"{0}\" Personagem: {1}",
+  "Assets.DeleteInUseIllEntry": "\"{0}\" {1} Ilustração: {2}",
+  "Assets.DeleteInUseStandaloneIllEntry": "(Avulso) \"{0}\" Ilustração: {1}",
+  "Assets.DeleteInUseMore": "...e mais {0}"
 }

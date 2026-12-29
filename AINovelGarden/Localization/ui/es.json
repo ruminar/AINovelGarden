@@ -1637,5 +1637,11 @@
   "PlotGrowth.Reorder.SortByActTip": "Ordena por: Inicio → Desarrollo → Giro → Clímax → Final.",
   "PlotGrowth.Reorder.ApplyButton": "Aplicar orden",
   "PlotGrowth.Reorder.AppliedStatus": "Se actualizó el orden de la trama.",
-  "PlotGrowth.Reorder.EpisodesShort": "{0} ep."
+  "PlotGrowth.Reorder.EpisodesShort": "{0} ep.",
+  "Assets.DeleteInUseTitle": "Eliminar imagen referenciada",
+  "Assets.DeleteInUseMessage": "La imagen de referencia «{0}» está marcada/en uso en {1} lugar(es).\nAl eliminarla se quitarán esas referencias. ¿Eliminar de todos modos?\n\n{2}",
+  "Assets.DeleteInUseCharEntry": "«{0}» Personaje: {1}",
+  "Assets.DeleteInUseIllEntry": "«{0}» {1} Ilustración: {2}",
+  "Assets.DeleteInUseStandaloneIllEntry": "(Independiente) «{0}» Ilustración: {1}",
+  "Assets.DeleteInUseMore": "...y {0} más"
 }

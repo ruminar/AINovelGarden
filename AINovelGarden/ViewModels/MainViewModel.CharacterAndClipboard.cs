@@ -24,6 +24,12 @@ public sealed partial class MainViewModel
     /// </summary>
     public Func<string, string, bool, CharacterSheetGenerationOptions?>? ShowCharacterSheetDialogHandler { get; set; }
 
+    /// <summary>
+    /// Optional confirmation hook when deleting a ReferenceAsset that is still checked/referenced
+    /// by a character or illustration slot (defaults to Yes/No warning MessageBox in UI).
+    /// </summary>
+    public Func<string, string, bool>? ConfirmReferenceAssetDeleteHandler { get; set; }
+
     private void InitializeCharacterAndClipboardCommands()
     {
         CompleteSelectedCharacterWithAiCommand = new AsyncRelayCommand(
@@ -98,6 +104,49 @@ public sealed partial class MainViewModel
         return valid.Count > 0 && ImportClipboardPayloadToSelectedIllustration(new ClipboardImagePayload { FilePaths = valid });
     }
 
+    public List<string> FindReferenceAssetUsages(string assetId)
+    {
+        var usages = new List<string>();
+        if (string.IsNullOrWhiteSpace(assetId)) return usages;
+
+        var loc = LocalizationService.Instance;
+        foreach (var novelVm in Novels)
+        {
+            var novel = novelVm.Model;
+            foreach (var ch in novel.Bible.Characters)
+            {
+                if (ch.ReferenceAssetIds.Contains(assetId, StringComparer.Ordinal))
+                {
+                    usages.Add(loc.Format("Assets.DeleteInUseCharEntry", novel.DisplayTitle, ch.DisplayName));
+                }
+            }
+
+            foreach (var ep in GetOrLoadCachedEpisodes(novel))
+            {
+                foreach (var slot in ep.Illustrations)
+                {
+                    if (slot.ReferenceAssetIds.Contains(assetId, StringComparer.Ordinal))
+                    {
+                        usages.Add(loc.Format("Assets.DeleteInUseIllEntry", novel.DisplayTitle, ep.EpisodeLabel, slot.Title));
+                    }
+                }
+            }
+        }
+
+        foreach (var ep in _standaloneEpisodes)
+        {
+            foreach (var slot in ep.Illustrations)
+            {
+                if (slot.ReferenceAssetIds.Contains(assetId, StringComparer.Ordinal))
+                {
+                    usages.Add(loc.Format("Assets.DeleteInUseStandaloneIllEntry", ep.DisplayTitle, slot.Title));
+                }
+            }
+        }
+
+        return usages;
+    }
+
     public bool DeleteReferenceAssetByParameter(object? parameter)
     {
         var assetId = parameter switch
@@ -112,6 +161,41 @@ public sealed partial class MainViewModel
         var target = ReferenceAssets.FirstOrDefault(a => string.Equals(a.Id, assetId, StringComparison.Ordinal));
         if (target is null) return false;
 
+        var loc = LocalizationService.Instance;
+        var usages = FindReferenceAssetUsages(assetId);
+        if (usages.Count > 0)
+        {
+            const int maxDisplay = 8;
+            var lines = usages.Take(maxDisplay).Select(u => $"・{u}").ToList();
+            if (usages.Count > maxDisplay)
+            {
+                lines.Add(loc.Format("Assets.DeleteInUseMore", usages.Count - maxDisplay));
+            }
+
+            var title = loc.Get("Assets.DeleteInUseTitle");
+            var body = loc.Format("Assets.DeleteInUseMessage", target.Name, usages.Count, string.Join("\n", lines));
+
+            bool confirmed;
+            if (ConfirmReferenceAssetDeleteHandler is not null)
+            {
+                confirmed = ConfirmReferenceAssetDeleteHandler(title, body);
+            }
+            else
+            {
+                var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
+                            ?? Application.Current?.MainWindow;
+                var result = owner is not null
+                    ? MessageBox.Show(owner, body, title, MessageBoxButton.YesNo, MessageBoxImage.Warning)
+                    : MessageBox.Show(body, title, MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                confirmed = result == MessageBoxResult.Yes;
+            }
+
+            if (!confirmed)
+            {
+                return false;
+            }
+        }
+
         Repository.DeleteReferenceAssetFileIfExists(target.Model);
         ReferenceAssets.Remove(target);
         if (ReferenceEquals(SelectedReferenceAsset, target))
@@ -119,11 +203,12 @@ public sealed partial class MainViewModel
             SelectedReferenceAsset = null;
         }
 
-        // Clean up links from characters in the current novel
-        var novelModified = false;
-        if (SelectedNovel is not null)
+        // Clean up links across ALL novels (characters & episodes) and standalone episodes
+        foreach (var novelVm in Novels)
         {
-            foreach (var ch in SelectedNovel.Model.Bible.Characters)
+            var novel = novelVm.Model;
+            var novelModified = false;
+            foreach (var ch in novel.Bible.Characters)
             {
                 if (ch.ReferenceAssetIds.RemoveAll(id => string.Equals(id, assetId, StringComparison.Ordinal)) > 0)
                 {
@@ -132,11 +217,49 @@ public sealed partial class MainViewModel
             }
             if (novelModified)
             {
-                SaveCurrentNovel(showStatus: false);
-                foreach (var chVm in BibleCharacters)
+                var eps = GetOrLoadCachedEpisodes(novel);
+                Repository.SaveNovel(novel, eps);
+                if (SelectedNovel is not null && string.Equals(SelectedNovel.Id, novel.Id, StringComparison.Ordinal))
                 {
-                    chVm.RefreshAssetCount();
+                    foreach (var chVm in BibleCharacters)
+                    {
+                        chVm.RefreshAssetCount();
+                    }
                 }
+            }
+
+            foreach (var ep in GetOrLoadCachedEpisodes(novel))
+            {
+                var epModified = false;
+                foreach (var slot in ep.Illustrations)
+                {
+                    if (slot.ReferenceAssetIds.RemoveAll(id => string.Equals(id, assetId, StringComparison.Ordinal)) > 0)
+                    {
+                        epModified = true;
+                    }
+                }
+                if (epModified)
+                {
+                    Repository.EnsureEpisodeBodyLoaded(novel, ep);
+                    Repository.SaveEpisode(novel, ep);
+                }
+            }
+        }
+
+        foreach (var ep in _standaloneEpisodes)
+        {
+            var epModified = false;
+            foreach (var slot in ep.Illustrations)
+            {
+                if (slot.ReferenceAssetIds.RemoveAll(id => string.Equals(id, assetId, StringComparison.Ordinal)) > 0)
+                {
+                    epModified = true;
+                }
+            }
+            if (epModified)
+            {
+                Repository.EnsureEpisodeBodyLoaded(null, ep);
+                Repository.SaveEpisode(null, ep);
             }
         }
 
@@ -145,7 +268,7 @@ public sealed partial class MainViewModel
         RefreshFilteredReferenceAssets();
         RebuildSelectedSlotReferenceOptions();
         RebuildSelectedCharacterReferenceOptions();
-        StatusMessage = LocalizationService.Instance.Format("Status.AssetDeleted", target.Name);
+        StatusMessage = loc.Format("Status.AssetDeleted", target.Name);
         return true;
     }
 

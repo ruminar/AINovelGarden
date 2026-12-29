@@ -253,13 +253,38 @@ public sealed class CharacterEnhancementAndClipboardTests : IDisposable
         Assert.Equal(IllustrationStatus.Generated, vm.SelectedIllustration.Model.Status);
         Assert.Single(vm.SelectedIllustration.Model.Versions);
 
-        // 4. Right-click DeleteReferenceAssetByIdCommand from Character profile removes asset, file, and character link
+        // 4. Deleting a referenced asset triggers warning confirmation:
+        //    - Also link it to the illustration slot to verify multi-location detection!
+        var charAssetId = vm.ReferenceAssets[0].Id;
         var charAssetPath = vm.ReferenceAssets[0].AbsoluteImagePath;
-        var selOpt = vm.SelectedCharacterReferenceOptions.First(o => o.Asset.Id == vm.ReferenceAssets[0].Id);
+        vm.SelectedIllustration.Model.ReferenceAssetIds.Add(charAssetId);
+        var selOpt = vm.SelectedCharacterReferenceOptions.First(o => o.Asset.Id == charAssetId);
+
+        string? capturedWarningBody = null;
+        vm.ConfirmReferenceAssetDeleteHandler = (_, body) => { capturedWarningBody = body; return false; };
+        // Declining (No) MUST preserve file, asset, and all references!
+        Assert.False(vm.DeleteReferenceAssetByParameter(selOpt));
+        Assert.NotNull(capturedWarningBody);
+        Assert.Contains("かぐや姫", capturedWarningBody);
+        Assert.Contains("月下の情景", capturedWarningBody);
+        Assert.True(File.Exists(charAssetPath));
+        Assert.Single(vm.SelectedCharacter.Model.ReferenceAssetIds);
+        Assert.Single(vm.SelectedIllustration.Model.ReferenceAssetIds);
+
+        // Confirming (Yes) removes file, asset, AND references on both character and illustration slot!
+        vm.ConfirmReferenceAssetDeleteHandler = (_, _) => true;
         Assert.True(vm.DeleteReferenceAssetByParameter(selOpt));
         Assert.Empty(vm.SelectedCharacter.Model.ReferenceAssetIds);
+        Assert.Empty(vm.SelectedIllustration.Model.ReferenceAssetIds);
         Assert.Single(vm.ReferenceAssets);
         Assert.False(File.Exists(charAssetPath));
+
+        // Deleting an UNREFERENCED asset does NOT prompt for confirmation
+        var promptCalledForUnreferenced = false;
+        vm.ConfirmReferenceAssetDeleteHandler = (_, _) => { promptCalledForUnreferenced = true; return true; };
+        Assert.True(vm.DeleteReferenceAssetByParameter(vm.ReferenceAssets[0]));
+        Assert.False(promptCalledForUnreferenced);
+        Assert.Empty(vm.ReferenceAssets);
 
         // 5. Drag & Drop image files to Character, Reference Assets, and Illustration slot (ignoring non-image files)
         var nonImage = Path.Combine(_root, "readme.txt");

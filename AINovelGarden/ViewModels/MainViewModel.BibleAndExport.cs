@@ -2136,15 +2136,7 @@ public sealed partial class MainViewModel
     private void DeleteSelectedReferenceAsset()
     {
         if (SelectedReferenceAsset is null) return;
-        var target = SelectedReferenceAsset;
-        Repository.DeleteReferenceAssetFileIfExists(target.Model);
-        ReferenceAssets.Remove(target);
-        Repository.SaveReferenceAssets(ReferenceAssets.Select(a => a.Model));
-        _windowCoordinator?.NotifyReferenceAssetsChanged(WindowId);
-        RefreshFilteredReferenceAssets();
-        RebuildSelectedSlotReferenceOptions();
-        RebuildSelectedCharacterReferenceOptions();
-        StatusMessage = LocalizationService.Instance.Format("Status.AssetDeleted", target.Name);
+        DeleteReferenceAssetByParameter(SelectedReferenceAsset);
     }
 
     // --- Settings, Secrets, CLI Diagnostics, Auto-Update ---

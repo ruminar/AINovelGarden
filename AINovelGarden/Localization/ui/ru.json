@@ -1637,5 +1637,11 @@
   "PlotGrowth.Reorder.SortByActTip": "Сортирует по порядку: Завязка → Развитие → Поворот → Кульминация → Развязка.",
   "PlotGrowth.Reorder.ApplyButton": "Применить порядок",
   "PlotGrowth.Reorder.AppliedStatus": "Порядок сцен обновлён.",
-  "PlotGrowth.Reorder.EpisodesShort": "{0} гл."
+  "PlotGrowth.Reorder.EpisodesShort": "{0} гл.",
+  "Assets.DeleteInUseTitle": "Удаление используемого референса",
+  "Assets.DeleteInUseMessage": "Референс «{0}» используется в {1} местах.\nПри удалении эти ссылки также будут сняты. Всё равно удалить?\n\n{2}",
+  "Assets.DeleteInUseCharEntry": "«{0}» Персонаж: {1}",
+  "Assets.DeleteInUseIllEntry": "«{0}» {1} Иллюстрация: {2}",
+  "Assets.DeleteInUseStandaloneIllEntry": "(Отдельная глава) «{0}» Иллюстрация: {1}",
+  "Assets.DeleteInUseMore": "...и ещё {0}"
 }

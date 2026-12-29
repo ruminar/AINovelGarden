@@ -1637,5 +1637,11 @@
   "PlotGrowth.Reorder.SortByActTip": "도입 → 전개 → 전환 → 절정 → 결말 순으로 정렬합니다.",
   "PlotGrowth.Reorder.ApplyButton": "이 순서 적용",
   "PlotGrowth.Reorder.AppliedStatus": "플롯 순서를 업데이트했습니다.",
-  "PlotGrowth.Reorder.EpisodesShort": "{0}화"
+  "PlotGrowth.Reorder.EpisodesShort": "{0}화",
+  "Assets.DeleteInUseTitle": "참조 중인 참고 이미지 삭제",
+  "Assets.DeleteInUseMessage": "참고 이미지 \"{0}\"이(가) 아래 {1}곳에서 참조(체크됨)되고 있습니다.\n삭제하면 참조 연결도 해제됩니다. 정말 삭제하시겠습니까?\n\n{2}",
+  "Assets.DeleteInUseCharEntry": "\"{0}\" 등장인물: {1}",
+  "Assets.DeleteInUseIllEntry": "\"{0}\" {1} 삽화: {2}",
+  "Assets.DeleteInUseStandaloneIllEntry": "(미소속 화) \"{0}\" 삽화: {1}",
+  "Assets.DeleteInUseMore": "...외 {0}건"
 }

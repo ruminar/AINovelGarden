@@ -1637,5 +1637,11 @@
   "PlotGrowth.Reorder.SortByActTip": "Trie dans l'ordre : Introduction → Développement → Tournant → Climax → Fin.",
   "PlotGrowth.Reorder.ApplyButton": "Appliquer l'ordre",
   "PlotGrowth.Reorder.AppliedStatus": "Ordre des étapes mis à jour.",
-  "PlotGrowth.Reorder.EpisodesShort": "{0} ép."
+  "PlotGrowth.Reorder.EpisodesShort": "{0} ép.",
+  "Assets.DeleteInUseTitle": "Supprimer l'image référencée",
+  "Assets.DeleteInUseMessage": "L'image de référence « {0} » est actuellement utilisée à {1} endroit(s).\nLa supprimer retirera ces références. Continuer ?\n\n{2}",
+  "Assets.DeleteInUseCharEntry": "« {0} » Personnage : {1}",
+  "Assets.DeleteInUseIllEntry": "« {0} » {1} Illustration : {2}",
+  "Assets.DeleteInUseStandaloneIllEntry": "(Indépendant) « {0} » Illustration : {1}",
+  "Assets.DeleteInUseMore": "...et {0} autre(s)"
 }

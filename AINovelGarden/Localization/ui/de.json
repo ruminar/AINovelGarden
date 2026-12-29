@@ -1637,5 +1637,11 @@
   "PlotGrowth.Reorder.SortByActTip": "Sortiert nach: Einstieg → Entwicklung → Wendepunkt → Höhepunkt → Ende.",
   "PlotGrowth.Reorder.ApplyButton": "Reihenfolge anwenden",
   "PlotGrowth.Reorder.AppliedStatus": "Reihenfolge der Beats aktualisiert.",
-  "PlotGrowth.Reorder.EpisodesShort": "{0} Kap."
+  "PlotGrowth.Reorder.EpisodesShort": "{0} Kap.",
+  "Assets.DeleteInUseTitle": "Referenziertes Bild löschen",
+  "Assets.DeleteInUseMessage": "Das Referenzbild „{0}“ wird derzeit an {1} Stelle(n) verwendet.\nBeim Löschen werden diese Verknüpfungen entfernt. Trotzdem löschen?\n\n{2}",
+  "Assets.DeleteInUseCharEntry": "„{0}“ Figur: {1}",
+  "Assets.DeleteInUseIllEntry": "„{0}“ {1} Illustration: {2}",
+  "Assets.DeleteInUseStandaloneIllEntry": "(Eigenständig) „{0}“ Illustration: {1}",
+  "Assets.DeleteInUseMore": "...und {0} weitere"
 }

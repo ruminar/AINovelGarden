@@ -1637,5 +1637,11 @@
   "PlotGrowth.Reorder.SortByActTip": "按 引入 → 展開 → 轉折 → 高潮 → 結局 的順序排列。",
   "PlotGrowth.Reorder.ApplyButton": "套用順序",
   "PlotGrowth.Reorder.AppliedStatus": "已更新劇情順序。",
-  "PlotGrowth.Reorder.EpisodesShort": "{0}話"
+  "PlotGrowth.Reorder.EpisodesShort": "{0}話",
+  "Assets.DeleteInUseTitle": "刪除正在被引用的參考圖",
+  "Assets.DeleteInUseMessage": "參考圖《{0}》目前在以下 {1} 處被引用（已勾選）。\n刪除後將同時解除這些引用。確定要刪除嗎？\n\n{2}",
+  "Assets.DeleteInUseCharEntry": "《{0}》登場人物：{1}",
+  "Assets.DeleteInUseIllEntry": "《{0}》{1} 插畫：{2}",
+  "Assets.DeleteInUseStandaloneIllEntry": "（未歸屬話）《{0}》插畫：{1}",
+  "Assets.DeleteInUseMore": "……以及其他 {0} 處"
 }
