@@ -26,6 +26,7 @@ public sealed partial class PortablePathService
     public string SettingsFilePath => Path.Combine(ConfigDirectory, "settings.json");
     public string SecretsFilePath => Path.Combine(ConfigDirectory, "secrets.dat");
     public string BatchQueueFilePath => Path.Combine(ConfigDirectory, "batch-queue.json");
+    public string BatchTimingHistoryFilePath => Path.Combine(ConfigDirectory, "batch-timing-history.json");
     public string AssetsIndexFilePath => Path.Combine(AssetsDirectory, "assets.json");
 
     public PortablePathService(string? appBaseDirectory = null, bool readOnly = false)

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using AINovelGarden.Models;
@@ -576,6 +577,7 @@ public sealed class BatchWritingRunner
                         AdditionalPromptGuidance = builtContext.AdditionalGuidance
                     };
 
+                    var draftSw = Stopwatch.StartNew();
                     var draftAttempt = await ExecuteWithFiniteRetryAsync(
                         async token =>
                         {
@@ -586,6 +588,7 @@ public sealed class BatchWritingRunner
                         state.Options.MaxRetriesPerStep,
                         epProg,
                         ct);
+                    draftSw.Stop();
 
                     // CRITICAL: If canceled while awaiting, discard response immediately without saving!
                     if (ct.IsCancellationRequested)
@@ -659,6 +662,12 @@ public sealed class BatchWritingRunner
                     epProg.BodyHashAfterSave = BatchContextBuilder.ComputeTextSha256(episode.BodyText);
                     epProg.WordCount = episode.CachedWordCount ?? 0;
                     epProg.UpdatedAt = DateTimeOffset.Now;
+                    TryRecordStageTiming(
+                        lockedSettings.OllamaModel,
+                        BatchStage.DraftingBody,
+                        draftSw.Elapsed.TotalSeconds,
+                        targetWordCount: draftReq.TargetWordCount,
+                        actualWordCount: epProg.WordCount);
                     AppendSafeLog(state, $"Body saved epId={episode.Id} ({epProg.WordCount} chars)");
                     PersistState(novel, state, saveState, onStateUpdated);
 
@@ -683,6 +692,7 @@ public sealed class BatchWritingRunner
                     epProg.Status = BatchEpisodeStatus.InProgress;
                     PersistState(novel, state, saveState, onStateUpdated);
 
+                    var handoverSw = Stopwatch.StartNew();
                     var summary = freshDraft?.Summary?.Trim() ?? string.Empty;
                     var keyEvents = freshDraft?.KeyEventsAndChanges?.Trim() ?? string.Empty;
                     var candidates = freshDraft?.NewSettingCandidates ?? [];
@@ -804,6 +814,13 @@ public sealed class BatchWritingRunner
                         ? BatchEpisodeStatus.InProgress
                         : BatchEpisodeStatus.Completed;
                     epProg.UpdatedAt = DateTimeOffset.Now;
+                    handoverSw.Stop();
+                    TryRecordStageTiming(
+                        lockedSettings.OllamaModel,
+                        BatchStage.ExtractingHandover,
+                        handoverSw.Elapsed.TotalSeconds,
+                        targetWordCount: episode.TargetWordCount,
+                        actualWordCount: epProg.WordCount);
                     AppendSafeLog(state, $"Handover saved epId={episode.Id} (candidates={epProg.CandidateCount})");
                     PersistState(novel, state, saveState, onStateUpdated);
 
@@ -875,6 +892,7 @@ public sealed class BatchWritingRunner
                         }
 
                         var snapshotBody = episode.BodyText ?? string.Empty;
+                        var redSw = Stopwatch.StartNew();
                         var redAttempt = await ExecuteWithFiniteRetryAsync(
                             token => _aiService.CheckRedundancyAsync(
                                 new RedundancyCheckRequest
@@ -888,6 +906,7 @@ public sealed class BatchWritingRunner
                             state.Options.MaxRetriesPerStep,
                             epProg,
                             ct);
+                        redSw.Stop();
 
                         if (ct.IsCancellationRequested)
                         {
@@ -968,6 +987,12 @@ public sealed class BatchWritingRunner
                             epProg.RedundancySuggestionCount = suggestionsToPersist.Count;
                             epProg.RedundancyAutoAppliedCount = autoAppliedCount;
                             epProg.RedundancyLockedSkippedCount = lockedSkippedCount;
+                            TryRecordStageTiming(
+                                lockedSettings.OllamaModel,
+                                BatchStage.CheckingRedundancy,
+                                redSw.Elapsed.TotalSeconds,
+                                targetWordCount: episode.TargetWordCount,
+                                actualWordCount: epProg.WordCount);
                             AppendSafeLog(state, $"Redundancy check saved epId={episode.Id} (remaining={epProg.RedundancySuggestionCount}, autoApplied={autoAppliedCount}, lockedSkipped={lockedSkippedCount})");
                             PersistState(novel, state, saveState, onStateUpdated);
                         }
@@ -1004,6 +1029,7 @@ public sealed class BatchWritingRunner
 
                         var precedingWritten = BatchContextBuilder.GetPrecedingWrittenEpisodes(ordered, episode.Id);
                         var snapshotBody = episode.BodyText ?? string.Empty;
+                        var consSw = Stopwatch.StartNew();
                         var consAttempt = await ExecuteWithFiniteRetryAsync(
                             token => _aiService.CheckConsistencyAsync(
                                 novel,
@@ -1014,6 +1040,7 @@ public sealed class BatchWritingRunner
                             state.Options.MaxRetriesPerStep,
                             epProg,
                             ct);
+                        consSw.Stop();
 
                         if (ct.IsCancellationRequested)
                         {
@@ -1068,6 +1095,12 @@ public sealed class BatchWritingRunner
                             epProg.ConsistencyCheckFailed = false;
                             epProg.ConsistencyError = null;
                             epProg.ConsistencyIssueCount = consAttempt.Value.Issues.Count;
+                            TryRecordStageTiming(
+                                lockedSettings.OllamaModel,
+                                BatchStage.CheckingConsistency,
+                                consSw.Elapsed.TotalSeconds,
+                                targetWordCount: episode.TargetWordCount,
+                                actualWordCount: epProg.WordCount);
                             AppendSafeLog(state, $"Consistency check saved epId={episode.Id} ({epProg.ConsistencyIssueCount} issues)");
                             PersistState(novel, state, saveState, onStateUpdated);
                         }
@@ -1104,6 +1137,7 @@ public sealed class BatchWritingRunner
 
                         lockedSettings.GenerateComfyUiPromptOnIllustrationProposal = state.Options.GenerateComfyUiPrompt;
 
+                        var illSw = Stopwatch.StartNew();
                         var illAttempt = await ExecuteWithFiniteRetryAsync(
                             token => _aiService.ProposeIllustrationsAsync(
                                 novel,
@@ -1114,6 +1148,7 @@ public sealed class BatchWritingRunner
                             state.Options.MaxRetriesPerStep,
                             epProg,
                             ct);
+                        illSw.Stop();
 
                         if (ct.IsCancellationRequested)
                         {
@@ -1227,6 +1262,13 @@ public sealed class BatchWritingRunner
                             epProg.IllustrationProposalFailed = false;
                             epProg.IllustrationError = null;
                             epProg.IllustrationProposalCount = addedCount;
+                            TryRecordStageTiming(
+                                lockedSettings.OllamaModel,
+                                BatchStage.ProposingIllustrations,
+                                illSw.Elapsed.TotalSeconds,
+                                targetWordCount: episode.TargetWordCount,
+                                actualWordCount: epProg.WordCount,
+                                includedComfyUiPrompt: state.Options.GenerateComfyUiPrompt);
                             AppendSafeLog(state, $"Illustration proposals saved epId={episode.Id} ({addedCount} slots, autoApproved={state.Options.AutoApproveIllustrations})");
                             PersistState(novel, state, saveState, onStateUpdated);
                         }
@@ -1271,6 +1313,7 @@ public sealed class BatchWritingRunner
                                         !dispatchedSet.Contains(s.Id))
                             .ToList();
 
+                        var comfySw = Stopwatch.StartNew();
                         var dispatchHadError = false;
                         string? lastDispatchError = null;
 
@@ -1361,11 +1404,19 @@ public sealed class BatchWritingRunner
                             }
                         }
 
+                        comfySw.Stop();
                         if (!dispatchHadError)
                         {
                             epProg.ComfyUiDispatchDone = true;
                             epProg.ComfyUiDispatchFailed = false;
                             epProg.ComfyUiDispatchError = null;
+                            if (eligibleSlots.Count > 0)
+                            {
+                                TryRecordStageTiming(
+                                    lockedSettings.OllamaModel,
+                                    BatchStage.DispatchingComfyUi,
+                                    comfySw.Elapsed.TotalSeconds);
+                            }
                             AppendSafeLog(state, $"ComfyUI dispatch completed epId={episode.Id} (slots={epProg.ComfyUiDispatchedSlotIds.Count}, instructions={epProg.ComfyUiDispatchedCount})");
                         }
                         else
@@ -1401,6 +1452,33 @@ public sealed class BatchWritingRunner
             var currentEp = state.Episodes.FirstOrDefault(e => string.Equals(e.EpisodeId, state.CurrentEpisodeId, StringComparison.Ordinal));
             MarkCanceled(novel, state, currentEp, saveState, onStateUpdated);
             return state;
+        }
+    }
+
+    private void TryRecordStageTiming(
+        string modelName,
+        BatchStage stage,
+        double durationSeconds,
+        int targetWordCount = 0,
+        int actualWordCount = 0,
+        bool includedComfyUiPrompt = false)
+    {
+        try
+        {
+            _repository.AppendBatchTimingSample(new BatchTimingSample
+            {
+                ModelName = modelName,
+                Stage = stage,
+                DurationSeconds = durationSeconds,
+                TargetWordCount = targetWordCount,
+                ActualWordCount = actualWordCount,
+                IncludedComfyUiPrompt = includedComfyUiPrompt,
+                RecordedAt = DateTimeOffset.Now
+            });
+        }
+        catch
+        {
+            // Never let timing telemetry disrupt unattended batch writing
         }
     }
 

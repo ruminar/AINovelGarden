@@ -441,7 +441,7 @@
                     </DockPanel>
 
                     <!-- Error / Uncommitted Guidance Banner -->
-                    <Border Background="{DynamicResource DangerBgBrush}"
+                    <Border Background="{DynamicResource DangerSoftBrush}"
                             BorderBrush="{DynamicResource DangerBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="6"
@@ -450,7 +450,7 @@
                             Visibility="{Binding HasBatchErrorBanner, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="{Binding BatchErrorBanner}"
                                    FontSize="12"
-                                   Foreground="{DynamicResource DangerTextBrush}"
+                                   Foreground="{DynamicResource DangerBrush}"
                                    TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
@@ -938,8 +938,17 @@
                                    VerticalAlignment="Center" />
                     </Grid>
 
+                    <!-- Live / Preview ETA Line -->
+                    <TextBlock Text="{Binding BatchQueueEtaText}"
+                               Visibility="{Binding HasBatchQueueEtaText, Converter={StaticResource BoolToVis}}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,4" />
+
                     <!-- Queue Error Banner -->
-                    <Border Background="{DynamicResource DangerBgBrush}"
+                    <Border Background="{DynamicResource DangerSoftBrush}"
                             BorderBrush="{DynamicResource DangerBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="6"
@@ -948,7 +957,7 @@
                             Visibility="{Binding HasBatchQueueErrorBanner, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="{Binding BatchQueueErrorBanner}"
                                    FontSize="12"
-                                   Foreground="{DynamicResource DangerTextBrush}"
+                                   Foreground="{DynamicResource DangerBrush}"
                                    TextWrapping="Wrap" />
                     </Border>
 

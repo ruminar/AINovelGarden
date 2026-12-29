@@ -919,6 +919,7 @@ public sealed partial class MainViewModel
         var commitResult = BatchPlanService.CommitPlan(Repository, novel, cached, _currentBatchDraft);
 
         // Sync live episode/chapter collections and Explorer tree immediately
+        BatchErrorBanner = string.Empty;
         SyncChaptersFromSelectedNovel();
         ReloadCurrentEpisodesListFromCache(novel);
         RefreshBatchTargetChapterOptions();

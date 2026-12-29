@@ -14,7 +14,12 @@ public sealed partial class MainViewModel
     private string _activeBatchSubTab = "Prepare";
     private BatchQueueItemViewModel? _selectedBatchQueueItem;
     private string _batchQueueProgressHeadline = string.Empty;
+    private string _batchQueueEtaText = string.Empty;
     private string _batchQueueErrorBanner = string.Empty;
+    private BatchRunState? _activeLiveBatchRunState;
+    private string? _liveTrackedStageKey;
+    private DateTimeOffset _liveTrackedStageStartedAt;
+    private System.Windows.Threading.DispatcherTimer? _batchEtaRefreshTimer;
 
     public ObservableCollection<BatchQueueItemViewModel> BatchQueueItems { get; } = [];
     public ObservableCollection<BatchQueueEpisodeResultViewModel> SelectedQueueItemEpisodes { get; } = [];
@@ -59,6 +64,7 @@ public sealed partial class MainViewModel
             {
                 EnsureBatchQueueLoaded();
                 RefreshSelectedQueueItemEpisodes();
+                RefreshBatchQueueEtaText();
             }
         }
     }
@@ -116,6 +122,7 @@ public sealed partial class MainViewModel
             }
             OnPropertyChanged();
             SaveBatchQueueIfReady();
+            RefreshBatchQueueEtaText();
         }
     }
 
@@ -133,6 +140,7 @@ public sealed partial class MainViewModel
             }
             OnPropertyChanged();
             SaveBatchQueueIfReady();
+            RefreshBatchQueueEtaText();
         }
     }
 
@@ -145,6 +153,7 @@ public sealed partial class MainViewModel
             _batchQueueState.Options.RunConsistencyCheck = value;
             OnPropertyChanged();
             SaveBatchQueueIfReady();
+            RefreshBatchQueueEtaText();
         }
     }
 
@@ -157,6 +166,7 @@ public sealed partial class MainViewModel
             _batchQueueState.Options.RunIllustrationProposal = value;
             OnPropertyChanged();
             SaveBatchQueueIfReady();
+            RefreshBatchQueueEtaText();
         }
     }
 
@@ -169,6 +179,7 @@ public sealed partial class MainViewModel
             _batchQueueState.Options.GenerateComfyUiPrompt = value;
             OnPropertyChanged();
             SaveBatchQueueIfReady();
+            RefreshBatchQueueEtaText();
         }
     }
 
@@ -193,6 +204,7 @@ public sealed partial class MainViewModel
             _batchQueueState.Options.DispatchToComfyUi = value;
             OnPropertyChanged();
             SaveBatchQueueIfReady();
+            RefreshBatchQueueEtaText();
         }
     }
 
@@ -214,6 +226,20 @@ public sealed partial class MainViewModel
         get => _batchQueueProgressHeadline;
         private set => SetProperty(ref _batchQueueProgressHeadline, value);
     }
+
+    public string BatchQueueEtaText
+    {
+        get => _batchQueueEtaText;
+        private set
+        {
+            if (SetProperty(ref _batchQueueEtaText, value))
+            {
+                OnPropertyChanged(nameof(HasBatchQueueEtaText));
+            }
+        }
+    }
+
+    public bool HasBatchQueueEtaText => !string.IsNullOrWhiteSpace(BatchQueueEtaText);
 
     public string BatchQueueErrorBanner
     {
@@ -361,14 +387,14 @@ public sealed partial class MainViewModel
             HandleAsyncError);
 
         StartBatchQueueCommand = new AsyncRelayCommand(
-            async () => { await StartBatchQueueAsync(); },
+            async () => { await StartOrResumeBatchQueueWithConfirmAsync(isResume: false); },
             () => CanStartBatchQueue,
             HandleAsyncError);
 
         PauseBatchQueueCommand = new RelayCommand(RequestPauseBatchWriting, () => CanPauseBatchQueue);
 
         ResumeBatchQueueCommand = new AsyncRelayCommand(
-            async () => { await StartBatchQueueAsync(); },
+            async () => { await StartOrResumeBatchQueueWithConfirmAsync(isResume: true); },
             () => CanResumeBatchQueue,
             HandleAsyncError);
 
@@ -403,6 +429,7 @@ public sealed partial class MainViewModel
             RefreshBatchQueueNovelSnapshots();
             RebuildBatchQueueItemViewModels();
             UpdateBatchQueueHeadlineFromState();
+            RefreshBatchQueueEtaText();
             NotifyAllBatchQueueProperties();
         }
         finally
@@ -660,17 +687,47 @@ public sealed partial class MainViewModel
         return report;
     }
 
-    public async Task<BatchQueueState?> StartBatchQueueAsync(
-        Action<NovelProject, NovelEpisode>? saveEpisodeAction = null,
-        Action<NovelProject, BatchRunState>? saveNovelStateAction = null,
-        Action<BatchQueueState>? saveQueueAction = null)
+    public BatchExecutionEstimate BuildBatchQueueEstimate(bool includeRunning = false)
+    {
+        if (!_batchQueueLoaded)
+        {
+            EnsureBatchQueueLoaded();
+        }
+        var novelById = Novels.ToDictionary(n => n.Id, n => n.Model, StringComparer.Ordinal);
+        var history = Repository.LoadBatchTimingHistory();
+
+        var elapsedSec = 0.0;
+        if (includeRunning && _isBatchRunningLocally && !string.IsNullOrWhiteSpace(_liveTrackedStageKey))
+        {
+            elapsedSec = Math.Max(0.0, (DateTimeOffset.Now - _liveTrackedStageStartedAt).TotalSeconds);
+        }
+
+        return BatchTimingEstimator.EstimateQueue(
+            _batchQueueState,
+            novelLookup: id => novelById.TryGetValue(id, out var n) ? n : null,
+            episodesLookup: n => GetOrLoadCachedEpisodes(n),
+            savedRunStateLookup: n => Repository.LoadBatchRunState(n),
+            hasExistingBodyOnDisk: (n, ep) => Repository.HasExistingEpisodeBody(n, ep),
+            hasUnsavedBodyInEditor: HasUnsavedNonEmptyEditorBody,
+            settings: Settings,
+            history: history,
+            includeRunningItems: includeRunning,
+            liveActiveNovelId: _activeLocalBatchNovelId,
+            liveActiveRunState: _activeLiveBatchRunState,
+            liveActiveStageElapsedSeconds: elapsedSec);
+    }
+
+    public async Task<BatchQueueState?> StartOrResumeBatchQueueWithConfirmAsync(bool isResume)
     {
         EnsureBatchQueueLoaded();
-        if (!CanStartBatchQueue) return null;
+        if (isResume ? !CanResumeBatchQueue : !CanStartBatchQueue)
+        {
+            return null;
+        }
 
         var loc = LocalizationService.Instance;
 
-        // Flush any dirty edits before starting unattended queue execution
+        // Flush any dirty edits before pre-flight and confirmation
         SaveCurrentEpisodeIfDirty();
         SaveCurrentNovelIfDirty();
 
@@ -682,11 +739,70 @@ public sealed partial class MainViewModel
             return null;
         }
 
+        var estimate = BuildBatchQueueEstimate(includeRunning: false);
+        var app = System.Windows.Application.Current;
+        if (app is not null)
+        {
+            var dlg = new Views.BatchExecutionConfirmWindow(
+                estimate,
+                report,
+                isResume,
+                rebuildEstimate: () => BuildBatchQueueEstimate(includeRunning: false),
+                clearTimingHistory: modelName =>
+                {
+                    Repository.ClearBatchTimingHistory(modelName);
+                    RefreshBatchQueueEtaText();
+                });
+
+            var owner = app.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive)
+                        ?? app.MainWindow;
+            if (owner is not null && owner != dlg)
+            {
+                dlg.Owner = owner;
+            }
+
+            if (dlg.ShowDialog() != true)
+            {
+                return null;
+            }
+        }
+
+        return await StartBatchQueueAsync(preFlightOverride: report);
+    }
+
+    public async Task<BatchQueueState?> StartBatchQueueAsync(
+        Action<NovelProject, NovelEpisode>? saveEpisodeAction = null,
+        Action<NovelProject, BatchRunState>? saveNovelStateAction = null,
+        Action<BatchQueueState>? saveQueueAction = null,
+        MultiNovelBatchPreFlightReport? preFlightOverride = null)
+    {
+        EnsureBatchQueueLoaded();
+        if (!CanStartBatchQueue) return null;
+
+        var loc = LocalizationService.Instance;
+
+        // Flush any dirty edits before starting unattended queue execution
+        SaveCurrentEpisodeIfDirty();
+        SaveCurrentNovelIfDirty();
+
+        var report = preFlightOverride ?? await RunBatchQueuePreFlightAsync();
+        if (report is null || !report.CanStart)
+        {
+            BatchQueueErrorBanner = report?.BlockingIssues.FirstOrDefault()
+                                    ?? loc.Get("Batch.Queue.PreFlight.NoRunnableItems");
+            return null;
+        }
+
         _batchPauseRequested = false;
         _batchRunCts?.Dispose();
         _batchRunCts = new CancellationTokenSource();
         _isBatchRunningLocally = true;
+        _activeLiveBatchRunState = null;
+        _liveTrackedStageKey = null;
+        _liveTrackedStageStartedAt = DateTimeOffset.Now;
         BatchQueueErrorBanner = string.Empty;
+        StartBatchEtaTimer();
+        RefreshBatchQueueEtaText();
         NotifyAllBatchQueueProperties();
         NotifyBatchLockAndControlStates();
 
@@ -727,6 +843,14 @@ public sealed partial class MainViewModel
                 onQueueUpdated: q => PostToUiThread(() => ApplyLiveBatchQueueToUi(q)),
                 onNovelRunStateUpdated: (novel, rs) => PostToUiThread(() =>
                 {
+                    _activeLiveBatchRunState = rs;
+                    var stageKey = $"{novel.Id}|{rs.CurrentEpisodeId}|{rs.CurrentStage}";
+                    if (!string.Equals(_liveTrackedStageKey, stageKey, StringComparison.Ordinal))
+                    {
+                        _liveTrackedStageKey = stageKey;
+                        _liveTrackedStageStartedAt = DateTimeOffset.Now;
+                    }
+
                     if (SelectedNovel is not null && string.Equals(SelectedNovel.Id, novel.Id, StringComparison.Ordinal))
                     {
                         _currentBatchRunState = rs;
@@ -736,6 +860,7 @@ public sealed partial class MainViewModel
                     {
                         RefreshSelectedQueueItemEpisodes(rs);
                     }
+                    RefreshBatchQueueEtaText();
                 }),
                 onEpisodeSaved: (novel, ep) => PostToUiThread(() => SyncBatchSavedEpisodeToUi(novel, ep)),
                 saveEpisodeAction: saveEpisodeAction,
@@ -756,11 +881,15 @@ public sealed partial class MainViewModel
 
             _isBatchRunningLocally = false;
             _activeLocalBatchNovelId = null;
+            _activeLiveBatchRunState = null;
+            _liveTrackedStageKey = null;
             _batchPauseRequested = false;
+            StopBatchEtaTimer();
 
             await RunOnUiThreadAsync(() =>
             {
                 UpdateBatchQueueHeadlineFromState();
+                RefreshBatchQueueEtaText();
                 RefreshSelectedQueueItemEpisodes();
                 NotifyAllBatchQueueProperties();
                 NotifyBatchLockAndControlStates();
@@ -781,6 +910,7 @@ public sealed partial class MainViewModel
             itemVm.NotifyAll();
         }
         UpdateBatchQueueHeadlineFromState();
+        RefreshBatchQueueEtaText();
         OnPropertyChanged(nameof(BatchQueueProgressPercent));
         OnPropertyChanged(nameof(BatchQueueSummaryLine));
         RelayCommand.RaiseCanExecuteChanged();
@@ -948,8 +1078,126 @@ public sealed partial class MainViewModel
         Repository.SaveBatchQueue(_batchQueueState);
     }
 
+    private void StartBatchEtaTimer()
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null) return;
+
+        void InitTimer()
+        {
+            _batchEtaRefreshTimer?.Stop();
+            _batchEtaRefreshTimer = new System.Windows.Threading.DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(5)
+            };
+            _batchEtaRefreshTimer.Tick += (_, _) =>
+            {
+                if (_isBatchRunningLocally)
+                {
+                    RefreshBatchQueueEtaText();
+                }
+                else
+                {
+                    _batchEtaRefreshTimer?.Stop();
+                }
+            };
+            _batchEtaRefreshTimer.Start();
+        }
+
+        if (dispatcher.CheckAccess()) InitTimer();
+        else dispatcher.BeginInvoke(InitTimer);
+    }
+
+    private void StopBatchEtaTimer()
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null || _batchEtaRefreshTimer is null) return;
+
+        void Stop()
+        {
+            _batchEtaRefreshTimer?.Stop();
+            _batchEtaRefreshTimer = null;
+        }
+
+        if (dispatcher.CheckAccess()) Stop();
+        else dispatcher.BeginInvoke(Stop);
+    }
+
+    internal void RefreshBatchQueueEtaText()
+    {
+        if (!_batchQueueLoaded)
+        {
+            BatchQueueEtaText = string.Empty;
+            return;
+        }
+
+        var loc = LocalizationService.Instance;
+        if (_isBatchRunningLocally)
+        {
+            var est = BuildBatchQueueEstimate(includeRunning: true);
+            if (est.Status == BatchEstimateStatus.Ready &&
+                est.EstimatedTotalSeconds.HasValue &&
+                est.EstimatedCompletionAt.HasValue)
+            {
+                var dur = BatchTimingEstimator.FormatDurationApprox(est.EstimatedTotalSeconds.Value, loc);
+                var clock = BatchTimingEstimator.FormatCompletionClock(est.EstimatedCompletionAt.Value);
+                BatchQueueEtaText = loc.Format("Batch.Queue.EtaRunning", dur, clock);
+            }
+            else if (est.Status == BatchEstimateStatus.Partial &&
+                     est.EstimatedTotalSeconds.HasValue &&
+                     est.EstimatedCompletionAt.HasValue)
+            {
+                var dur = BatchTimingEstimator.FormatDurationApprox(est.EstimatedTotalSeconds.Value, loc);
+                var clock = BatchTimingEstimator.FormatCompletionClock(est.EstimatedCompletionAt.Value);
+                BatchQueueEtaText = loc.Format("Batch.Queue.EtaRunningPartial", dur, clock);
+            }
+            else
+            {
+                BatchQueueEtaText = loc.Get("Batch.Queue.EtaMeasuring");
+            }
+            return;
+        }
+
+        var hasRunnable = _batchQueueState.Items.Any(i =>
+            i.Status is BatchQueueItemStatus.Pending or BatchQueueItemStatus.Paused);
+        if (!hasRunnable)
+        {
+            BatchQueueEtaText = string.Empty;
+            return;
+        }
+
+        var preview = BuildBatchQueueEstimate(includeRunning: false);
+        if (preview.RemainingEpisodeCount == 0)
+        {
+            BatchQueueEtaText = string.Empty;
+            return;
+        }
+
+        if (preview.Status == BatchEstimateStatus.Ready &&
+            preview.EstimatedTotalSeconds.HasValue &&
+            preview.EstimatedCompletionAt.HasValue)
+        {
+            var dur = BatchTimingEstimator.FormatDurationApprox(preview.EstimatedTotalSeconds.Value, loc);
+            var clock = BatchTimingEstimator.FormatCompletionClock(preview.EstimatedCompletionAt.Value);
+            BatchQueueEtaText = loc.Format("Batch.Queue.EtaPreview", dur, clock);
+        }
+        else if (preview.Status == BatchEstimateStatus.Partial &&
+                 preview.EstimatedTotalSeconds.HasValue &&
+                 preview.EstimatedCompletionAt.HasValue)
+        {
+            var dur = BatchTimingEstimator.FormatDurationApprox(preview.EstimatedTotalSeconds.Value, loc);
+            var clock = BatchTimingEstimator.FormatCompletionClock(preview.EstimatedCompletionAt.Value);
+            BatchQueueEtaText = loc.Format("Batch.Queue.EtaPreviewPartial", dur, clock);
+        }
+        else
+        {
+            BatchQueueEtaText = loc.Get("Batch.Queue.EtaPreviewNoData");
+        }
+    }
+
     private void NotifyAllBatchQueueProperties()
     {
+        RefreshBatchQueueEtaText();
         OnPropertyChanged(nameof(BatchQueueBadgeCount));
         OnPropertyChanged(nameof(BatchExecuteTabLabel));
         OnPropertyChanged(nameof(IsCurrentNovelInBatchQueue));
